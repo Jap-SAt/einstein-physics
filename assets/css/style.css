@@ -120,6 +120,7 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .fig .pt{fill:var(--card);stroke:currentColor;stroke-width:1.3}
 .fig .flowH{fill:var(--macc);opacity:.45;stroke:none}
 .fig .flowW{fill:var(--macc);stroke:none}
+.fig .guide2{stroke:var(--text2);opacity:.75}
 .fig .flowC{fill:var(--muted);opacity:.45;stroke:none}
 .fig figcaption{max-width:560px;margin:10px auto 0;font-size:14px;line-height:1.7;color:var(--muted);text-align:center}
 .eq{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 18px;margin:20px 0;overflow-x:auto}
