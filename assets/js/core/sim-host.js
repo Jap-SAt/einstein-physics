@@ -52,7 +52,13 @@ function makeUI(panel) {
     head(t, s) { panel.insertAdjacentHTML('beforeend', `<div class="p-title">${t}</div>${s ? `<div class="p-sub">${s}</div>` : ''}`); },
     group(t) { panel.insertAdjacentHTML('beforeend', `<div class="p-group">${t}</div>`); },
     html(h) { panel.insertAdjacentHTML('beforeend', h); return panel.lastElementChild; },
-    note(h) { panel.insertAdjacentHTML('beforeend', `<div class="note">${h}</div>`); return panel.lastElementChild; },
+    // note(h, more): h is always shown; optional `more` (details a learner may skip) folds behind "อ่านต่อ"
+    note(h, more) {
+      panel.insertAdjacentHTML('beforeend', more
+        ? `<div class="note">${h}<details class="note-more"><summary>อ่านต่อ</summary>${more}</details></div>`
+        : `<div class="note">${h}</div>`);
+      return panel.lastElementChild;
+    },
     slider(o, cb) {
       const id = nid();
       panel.insertAdjacentHTML('beforeend', `<div class="ctl"><div class="ctl-row"><label for="${id}">${o.label}</label><span class="mono ctl-val" id="${id}v"></span></div><input type="range" id="${id}" min="${o.min}" max="${o.max}" step="${o.step}" value="${o.value}"></div>`);
@@ -75,7 +81,9 @@ function makeUI(panel) {
       const el = document.getElementById(id); el.addEventListener('change', () => cb(el.checked)); cb(val); return el;
     },
     readouts(title, items) {
-      panel.insertAdjacentHTML('beforeend', `<div class="ro-box"><div class="ro-title">${title}</div>${items.map(([k, l]) => `<div class="ro"><span>${l}</span><span class="mono" data-k="${k}">—</span></div>`).join('')}</div>`);
+      // the first readout box is the sim's key numbers: .ro-key keeps it on screen while the learner moves sliders
+      const key = !panel.querySelector('.ro-key');
+      panel.insertAdjacentHTML('beforeend', `<div class="ro-box${key ? ' ro-key' : ''}"><div class="ro-title">${title}</div>${items.map(([k, l]) => `<div class="ro"><span>${l}</span><span class="mono" data-k="${k}">—</span></div>`).join('')}</div>`);
       const box = panel.lastElementChild, map = {};
       items.forEach(([k]) => map[k] = box.querySelector(`[data-k="${k}"]`)); return map;
     }

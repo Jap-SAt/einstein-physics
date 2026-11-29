@@ -108,7 +108,7 @@ var PracticeUI = (function () {
         (isRec ? '<span class="px-rec">แนะนำ</span>' : '') + '<div class="px-sub">' + sub + '</div></div>' +
         '<div class="px-dots" aria-label="ถูก ' + (r.ok + r.okHelp) + ' ยังผิด ' + r.wrong + ' ยังไม่ทำ ' + r.todo + '">' + dots + '</div>' +
         '<span class="px-count mono">' + (r.ok + r.okHelp) + '/' + r.total + '</span>' +
-        '<button class="btn btn-sm px-go ' + (isRec ? 'btn-primary' : 'btn-ghost') + '">' + go + '</button></div>';
+        '<button class="btn btn-sm px-go ' + (isRec ? 'btn-primary' : 'btn-ghost') + '" aria-label="' + go + ' ระดับ ' + r.level + '">' + go + '</button></div>';
     }).join('');
 
     var foot = '';
@@ -225,9 +225,12 @@ var PracticeUI = (function () {
         if (oi === inst.a) x.classList.add('right'); else if (oi === st.pick) x.classList.add('wrong');
       });
       var fb = q('.px-fb');
-      fb.innerHTML = '<div class="fb ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'ถูกต้อง' : 'ยังไม่ถูก') + '</b>' +
-        (ok ? '' : '<div class="px-why"><span class="px-lab">ทำไมข้อ ' + chosen.dataset.k + ' จึงไม่ถูก</span>' + inst.options[st.pick].why + '</div>') +
-        '<div class="px-e"><span class="px-lab">' + (ok ? 'เหตุผล' : 'คำตอบที่ถูกและเหตุผล') + '</span>' + inst.e + '</div></div>';
+      // a wrong pick: the red panel says why that choice fails; the right reasoning gets its own neutral box
+      fb.innerHTML = ok
+        ? '<div class="fb ok"><b>ถูกต้อง</b><div class="px-e"><span class="px-lab">เหตุผล</span>' + inst.e + '</div></div>'
+        : '<div class="fb no"><b>ยังไม่ถูก</b><div class="px-why"><span class="px-lab">ทำไมข้อ ' + chosen.dataset.k + ' จึงไม่ถูก</span>' +
+            inst.options[st.pick].why + '</div></div>' +
+          '<div class="fb ans"><div class="px-e"><span class="px-lab">คำตอบที่ถูกและเหตุผล</span>' + inst.e + '</div></div>';
       q('.px-check').hidden = true;
       var nb = q('.px-next'); nb.hidden = false; nb.onclick = goNext;
       focusTo(nb);

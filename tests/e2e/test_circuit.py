@@ -395,6 +395,81 @@ async def test_mobile_layout():
         await s.close()
 
 
+async def test_lecture_section_nav():
+    """TOC entries are real links with reading times; on phones a sticky bar names the current section."""
+    s = await open_page('circuit')
+    try:
+        toc = await s.page.evaluate("""() => [...document.querySelectorAll('#tocl a')].map(a => [a.getAttribute('href'), a.querySelector('.toc-min').textContent])""")
+        assert [t[0] for t in toc] == ['#circuit?s=s%d' % i for i in range(1, 6)], toc
+        assert all(t[1].startswith('~') and t[1].endswith('นาที') for t in toc), toc
+        await s.page.focus('#tocl a[data-t="s3"]')
+        await s.page.keyboard.press('Enter')
+        await s.page.wait_for_timeout(900)
+        assert s.page.url.endswith('#circuit?s=s3'), s.page.url
+        top = await s.page.evaluate("() => document.querySelector('#lec #s3').getBoundingClientRect().top")
+        assert 0 <= top < 200, top
+    finally:
+        await s.close()
+    s = await open_page('circuit', viewport=(390, 844))
+    try:
+        assert await s.page.evaluate("() => getComputedStyle(document.querySelector('.secbar')).display") != 'none'
+        for y, want in [(0, '1/5'), (999999, '5/5')]:
+            await s.page.evaluate("(y) => window.scrollTo(0, y)", y)
+            await s.page.wait_for_timeout(300)
+            assert await s.page.inner_text('#sbN') == want, (y, want)
+        await s.page.evaluate("() => window.scrollTo(0, 0)")
+        await s.page.click('#secbtn')
+        assert await s.page.get_attribute('#secbtn', 'aria-expanded') == 'true'
+        await s.page.click('#secmenu a[data-t="s2"]')
+        await s.page.wait_for_timeout(900)
+        assert await s.page.is_hidden('#secmenu')
+        assert await s.page.inner_text('#sbN') == '2/5'
+        r = await s.page.evaluate("""() => [document.querySelector('#lec #s2').getBoundingClientRect().top,
+                                            document.querySelector('.secbar').getBoundingClientRect().bottom]""")
+        assert r[1] <= r[0] < r[1] + 80, r          # heading lands just below the bars, not under them
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+async def test_document_title_names_the_chapter():
+    s = await open_page('home')
+    try:
+        home = await s.page.title()
+        assert 'อนุภาค' not in home and 'Einstein' in home, home
+        await s.page.evaluate("() => { location.hash = '#circuit-sim'; }")
+        await s.page.wait_for_timeout(400)
+        assert await s.page.title() == 'บทที่ 05 ไฟฟ้ากระแสและวงจร · Einstein'
+        await s.page.evaluate("() => { location.hash = '#home'; }")
+        await s.page.wait_for_timeout(300)
+        assert await s.page.title() == home
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+async def test_mobile_scene_controls_readouts_together():
+    """On a phone the scene, the slider being moved and the key readouts share one screen."""
+    s = await open_sim(viewport=(390, 844))
+    try:
+        for i in range(3):
+            r = await s.page.evaluate("""(i) => {
+                const sl = [...document.querySelectorAll('#panel input[type=range]')].filter(e => e.offsetParent)[i];
+                const box = e => { const b = e.getBoundingClientRect(); return [b.top, b.bottom]; };
+                // scroll the slider to just below the scene, as a learner would before dragging it
+                window.scrollBy(0, box(sl)[0] - box(document.querySelector('#stage'))[1] - 24);
+                return { vh: innerHeight, stage: box(document.querySelector('#stage')), slider: box(sl),
+                         key: box(document.querySelector('.ro-key')) };
+            }""", i)
+            vh = r['vh']
+            assert r['stage'][0] >= 0 and r['stage'][1] <= vh, r          # scene fully on screen
+            assert r['stage'][1] <= r['slider'][0] and r['slider'][1] <= vh, r   # slider visible below it
+            assert r['key'][0] >= r['stage'][1] - 1 and r['key'][1] <= vh + 1, r  # key readouts on screen
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
 async def test_pick_by_pointer():
     s = await open_sim()
     try:
