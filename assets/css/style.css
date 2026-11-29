@@ -209,6 +209,9 @@ input[type=range]{width:100%;accent-color:var(--macc);height:18px}
 .fb{margin-top:18px;padding:16px 18px;border-radius:12px;font-size:15.5px;line-height:1.75}
 .fb.ok{background:var(--ok-tint)}
 .fb.no{background:var(--no-tint)}
+.fb.ans{margin-top:10px;background:var(--card);border:1px solid var(--line)}
+.fb.ans .px-e{margin-top:0}
+.fb.ans .px-lab{color:var(--ok)}
 .fb b{display:block;margin-bottom:2px}
 
 /* ── practice ladder (practice-ui.js) ── */

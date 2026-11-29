@@ -69,6 +69,10 @@ async def test_mcq_why():
         assert why and why in txt, (why, txt)
         assert e and e in txt, (e, txt)
         assert 'px-why' in html, html
+        # the right answer's explanation sits in its own neutral box, not inside the red "wrong" panel
+        assert await s.page.locator('.px-fb .fb.no .px-why').count() == 1
+        assert await s.page.locator('.px-fb .fb.no .px-e').count() == 0
+        assert await s.page.locator('.px-fb .fb.ans .px-e').count() == 1
         rec = await s.page.evaluate(REC)
         assert rec['items'][it['id']]['s'] == 'wrong', rec
         assert await s.page.locator('.opt.right').count() == 1
