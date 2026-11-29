@@ -73,6 +73,24 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .toc{position:sticky;top:96px;align-self:start;font-size:13.5px}
 .toc .kicker{margin-bottom:10px}
 .toc a{cursor:pointer;display:block;padding:7px 0 7px 14px;border-left:2px solid var(--line);color:var(--muted);text-decoration:none;line-height:1.4}
+.toc a span{display:block}
+.toc-min{font-size:11.5px;color:var(--muted);margin-top:1px;font-weight:400}
+.toc a:focus-visible,.secmenu a:focus-visible,.secbtn:focus-visible{outline:2px solid var(--macc);outline-offset:2px;border-radius:6px}
+/* section bar: phones and tablets, where the TOC column is hidden */
+.secbar{display:none;position:sticky;top:65px;z-index:30;background:var(--topbar);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line)}
+.secbar-in{position:relative}
+.secbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 0;text-align:left;font-size:14px}
+.sb-n{font-size:12px;color:var(--macc);flex:none}
+.sb-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.sb-min{flex:none;font-size:12px;color:var(--muted)}
+.sb-chev{flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s ease}
+.secbtn[aria-expanded=true] .sb-chev{transform:rotate(-135deg) translateY(-1px)}
+.secmenu{position:absolute;left:12px;right:12px;top:100%;margin-top:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(20,20,10,.14);padding:8px;max-height:70svh;overflow-y:auto}
+.secmenu-h{font-size:12px;font-weight:600;color:var(--muted);padding:6px 10px 4px}
+.secmenu a{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:11px 10px;border-radius:10px;text-decoration:none;color:var(--text2);font-size:15px;line-height:1.4}
+.secmenu a:hover{background:var(--soft)}
+.secmenu a.on{background:var(--msoft);color:var(--ink);font-weight:500}
+.secmenu .toc-min{flex:none;margin:0}
 .toc a:hover{color:var(--ink)}
 .toc a.on{border-color:var(--macc);color:var(--ink);font-weight:500}
 .lec{font-size:17.5px;line-height:1.9}
@@ -282,8 +300,7 @@ input[type=range]{width:100%;accent-color:var(--macc);height:18px}
 }
 
 /* ── focus mode ── */
-body.focus #mainnav, body.focus .toc, body.focus footer, body.focus .hidefocus{display:none !important}
-body.focus .lec-grid{grid-template-columns:minmax(0,680px)}
+body.focus #mainnav, body.focus footer, body.focus .hidefocus{display:none !important}   /* the TOC stays: it is navigation, not clutter */
 body.focus .lec{font-size:18.5px}
 #focusExit{display:none}
 body.focus #focusExit{display:inline-flex}
@@ -300,6 +317,8 @@ body.focus #focusExit{display:inline-flex}
   .ro-key .ro .mono{font-size:11.5px;white-space:nowrap}
   .lec-grid{grid-template-columns:minmax(0,1fr);padding-top:30px;gap:0}
   .toc{display:none}
+  .secbar{display:block}
+  .lec h2{scroll-margin-top:130px}   /* clear the top bar and the section bar */
   .nextcards{grid-template-columns:1fr}
   .qcard{padding:22px}
 }

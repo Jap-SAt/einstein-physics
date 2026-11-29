@@ -6,10 +6,10 @@ function stopSim() { if (currentSim) { try { currentSim.dispose(); } catch (e) {
 
 $('#mainnav').innerHTML = MODS.map(m => `<a class="navlink" data-id="${m.id}" href="#${m.id}" title="${m.title}">${m.short}</a>`).join('');
 
-function setFocus(on) { document.body.classList.toggle('focus', on); store.set('focus', on); }
+function setFocus(on) { document.body.classList.toggle('focus', on); store.set('focus', on); $('#focusBtn').setAttribute('aria-pressed', on); }
 $('#focusBtn').onclick = () => setFocus(!document.body.classList.contains('focus'));
 $('#focusExit').onclick = () => setFocus(false);
-if (store.get('focus', false)) setFocus(true);
+setFocus(store.get('focus', false));
 
 $('#themeBtn').onclick = () => Theme.toggle();
 // 3D scenes pick colours when they are built, so rebuild the open view after a theme switch
@@ -115,13 +115,52 @@ function renderLecture(tv, m, sec) {
      <a href="#${m.id}-sim"><b>ลองในการจำลอง 3D →</b><span>ปรับค่าเองแล้วสังเกตผล</span></a>
      <a href="#${m.id}-quiz"><b>ทำแบบฝึกหัด →</b><span>${(PRACTICE[m.id] || []).length ? `แบบฝึกหัด ${PRACTICE[m.id].length} ข้อ · ทำถูกแล้ว ${PracticeUI.solved(m.id).done}` : 'กำลังจัดทำ'}</span></a></div>`);
   const hs = [...art.querySelectorAll('h2')];
-  $('#tocl').innerHTML = hs.map(h => `<a role="button" tabindex="0" data-t="${h.id}">${h.textContent.replace(/^\d+/, '')}</a>`).join('');
-  $('#tocl').onclick = e => { const a = e.target.closest('a'); if (a) document.getElementById(a.dataset.t).scrollIntoView({ behavior: 'smooth' }); };
+  // reading time per section: technical Thai prose read with care, about 600 characters a minute;
+  // each formula counts as a short phrase (its TeX source would overstate it)
+  const mins = hs.map(h => {
+    let n = 0;
+    for (let el = h.nextElementSibling; el && el.tagName !== 'H2' && !el.classList.contains('nextcards'); el = el.nextElementSibling) {
+      const math = el.textContent.match(/\\\(|\\\[/g) || [];
+      n += el.textContent.replace(/\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g, '').length + 12 * math.length;
+    }
+    return Math.max(1, Math.round(n / 600));
+  });
+  const total = mins.reduce((a, b) => a + b, 0);
+  const title = h => h.textContent.replace(/^\d+/, '');
+  const links = hs.map((h, i) => `<a href="#${m.id}?s=${h.id}" data-t="${h.id}"><span>${title(h)}</span><span class="toc-min">~${mins[i]} นาที</span></a>`).join('');
+  $('#tocl').innerHTML = links;
+  tv.querySelector('.toc .kicker').textContent = `ในบทนี้ · ~${total} นาที`;
+  // phones and tablets: the TOC column is hidden, so a sticky bar names the current section and opens the list
+  tv.insertAdjacentHTML('afterbegin', `<nav class="secbar" aria-label="หัวข้อในบทนี้"><div class="wrap secbar-in">
+    <button class="secbtn" id="secbtn" aria-expanded="false" aria-controls="secmenu">
+      <span class="mono sb-n" id="sbN">1/${hs.length}</span><span class="sb-t" id="sbT">${title(hs[0])}</span><span class="sb-min" id="sbM">~${mins[0]} นาที</span><span class="sb-chev" aria-hidden="true"></span></button>
+    <div class="secmenu" id="secmenu" hidden><div class="secmenu-h">ในบทนี้ · ~${total} นาที</div>${links}</div></div></nav>`);
+  const secbtn = $('#secbtn'), secmenu = $('#secmenu');
+  const openMenu = on => { secmenu.hidden = !on; secbtn.setAttribute('aria-expanded', on); };
+  secbtn.onclick = () => openMenu(secmenu.hidden);
+  const jump = e => {   // section links scroll in place; the hash records the section so a refresh returns to it
+    const a = e.target.closest('a[data-t]'); if (!a) return;
+    e.preventDefault(); openMenu(false);
+    history.replaceState(null, '', a.getAttribute('href'));
+    document.getElementById(a.dataset.t).scrollIntoView({ behavior: 'smooth' });
+  };
+  $('#tocl').onclick = jump; secmenu.onclick = jump;
+  tv.querySelector('.secbar').onkeydown = e => { if (e.key === 'Escape' && !secmenu.hidden) { openMenu(false); secbtn.focus(); } };
+  // the current section is the last heading above the upper third of the screen, in either scroll direction
+  let shown = -1, raf = 0;
+  const sync = () => {
+    raf = 0;
+    let i = 0;
+    hs.forEach((h, k) => { if (h.getBoundingClientRect().top <= innerHeight * 0.3) i = k; });
+    if (i === shown) return; shown = i;
+    document.querySelectorAll('.toc a, .secmenu a').forEach(a => a.classList.toggle('on', a.dataset.t === hs[i].id));
+    $('#sbN').textContent = `${i + 1}/${hs.length}`; $('#sbT').textContent = title(hs[i]); $('#sbM').textContent = `~${mins[i]} นาที`;
+  };
+  const onScroll = () => { if (!raf) raf = requestAnimationFrame(sync); };
   if (lecObs) lecObs.disconnect();
-  lecObs = new IntersectionObserver(es => {
-    es.forEach(en => { if (en.isIntersecting) document.querySelectorAll('#tocl a').forEach(a => a.classList.toggle('on', a.dataset.t === en.target.id)); });
-  }, { rootMargin: '-20% 0px -70% 0px' });
-  hs.forEach(h => lecObs.observe(h));
+  window.addEventListener('scroll', onScroll, { passive: true });
+  lecObs = { disconnect() { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); } };
+  sync();
   if (typeof PracticeUI !== 'undefined') PracticeUI.enhanceWorked(art);
   typeset(art);
   if (sec) {
@@ -133,6 +172,11 @@ function renderLecture(tv, m, sec) {
     cancelRescroll = cancel;
   }
 }
+// a click anywhere outside the open section menu closes it
+document.addEventListener('click', e => {
+  const menu = $('#secmenu');
+  if (menu && !menu.hidden && !e.target.closest('.secbar')) { menu.hidden = true; $('#secbtn').setAttribute('aria-expanded', 'false'); }
+});
 function goSection(sec) { const h = document.querySelector('#lec #' + sec); if (h) h.scrollIntoView(); }   // h2 has scroll-margin-top (sticky header)
 // a link to the section of the lecture that is already open does not fire hashchange: just scroll
 document.addEventListener('click', e => {
