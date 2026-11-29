@@ -138,6 +138,10 @@ html.dark .fig .qsign{fill:#0c0d10}
 .fig .qnl{color:#3a6fd8;fill:#3a6fd8;stroke:#3a6fd8}
 html.dark .fig .qnl{color:#7aa2ff;fill:#7aa2ff;stroke:#7aa2ff}
 .fig .back{opacity:.4}
+.fig .band{fill:var(--soft);stroke:none}
+.fig .band2{fill:var(--msoft);stroke:none}
+.fig .beam{fill:var(--macc);opacity:.18;stroke:none}
+.fig .beamA{fill:var(--macc);stroke:none}
 .fig .flowC{fill:var(--muted);opacity:.45;stroke:none}
 .fig figcaption{max-width:560px;margin:10px auto 0;font-size:14px;line-height:1.7;color:var(--muted);text-align:center}
 .eq{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 18px;margin:20px 0;overflow-x:auto}
