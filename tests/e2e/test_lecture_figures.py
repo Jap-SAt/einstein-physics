@@ -3,7 +3,7 @@ Run: python3 tests/e2e/test_lecture_figures.py [test_name ...]"""
 from harness import open_page, run_tests
 
 
-FIGURED = {'mech': 6, 'thermo': 5, 'waves': 5, 'estat': 5}   # chapters whose lectures carry one figure per section
+FIGURED = {'mech': 6, 'thermo': 5, 'waves': 5, 'estat': 5, 'circuit': 5}   # chapters whose lectures carry one figure per section
 
 
 async def test_figure_per_section():
