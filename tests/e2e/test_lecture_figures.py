@@ -1,0 +1,59 @@
+"""Browser tests for lecture figures and the simulation try-cards.
+Run: python3 tests/e2e/test_lecture_figures.py [test_name ...]"""
+from harness import open_page, run_tests
+
+
+async def test_mech_figure_per_section():
+    """Every mechanics section carries one labelled figure with a caption."""
+    s = await open_page('mech')
+    try:
+        r = await s.page.evaluate("""() => [...document.querySelectorAll('#lec h2')].map(h => {
+            let n = 0, ok = true;
+            for (let el = h.nextElementSibling; el && el.tagName !== 'H2'; el = el.nextElementSibling)
+                if (el.matches('figure.fig')) {
+                    n++;
+                    const svg = el.querySelector(':scope > svg');
+                    ok = ok && !!svg && (svg.getAttribute('aria-label') || '').length > 20 && svg.getAttribute('role') === 'img'
+                         && el.querySelector('figcaption').textContent.trim().length > 20;
+                }
+            return [h.id, n, ok];
+        })""")
+        assert [x[0] for x in r] == ['s1', 's2', 's3', 's4', 's5', 's6'], r
+        assert all(x[1] == 1 and x[2] for x in r), r
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+async def test_figures_fit_phone_and_math_stays_inline():
+    s = await open_page('mech', viewport=(390, 844))
+    try:
+        await s.page.wait_for_timeout(1500)   # MathJax
+        r = await s.page.evaluate("""() => ({
+            w: document.documentElement.scrollWidth,
+            figs: [...document.querySelectorAll('.fig > svg')].map(e => e.getBoundingClientRect().width),
+            capMath: [...document.querySelectorAll('.fig figcaption mjx-container svg')].map(e => e.getBoundingClientRect().height) })""")
+        assert r['w'] <= 390, r
+        assert r['figs'] and all(0 < w <= 390 - 32 for w in r['figs']), r
+        # figure CSS must not stretch MathJax's own <svg> inside captions to full width
+        assert r['capMath'] and all(h < 40 for h in r['capMath']), r
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+async def test_try_link_is_a_card():
+    s = await open_page('mech')
+    try:
+        r = await s.page.evaluate("""() => { const a = document.querySelector('#lec a.try'); const c = getComputedStyle(a);
+            return { href: a.getAttribute('href'), display: c.display, border: c.borderTopWidth, h: a.getBoundingClientRect().height }; }""")
+        assert r['href'] == '#mech-sim', r
+        assert r['display'] == 'flex' and r['border'] == '1px' and r['h'] >= 44, r
+        await s.page.click('#lec a.try')
+        await s.page.wait_for_timeout(600)
+        assert s.page.url.endswith('#mech-sim'), s.page.url
+    finally:
+        await s.close()
+
+
+run_tests(globals())
