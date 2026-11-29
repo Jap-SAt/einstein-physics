@@ -3,9 +3,17 @@ Run: python3 tests/e2e/test_lecture_figures.py [test_name ...]"""
 from harness import open_page, run_tests
 
 
-async def test_mech_figure_per_section():
-    """Every mechanics section carries one labelled figure with a caption."""
-    s = await open_page('mech')
+FIGURED = {'mech': 6, 'thermo': 5}   # chapters whose lectures carry one figure per section
+
+
+async def test_figure_per_section():
+    """Every section of an illustrated chapter carries one labelled figure with a caption."""
+    for ch, n_sec in FIGURED.items():
+        await check_figures(ch, n_sec)
+
+
+async def check_figures(ch, n_sec):
+    s = await open_page(ch)
     try:
         r = await s.page.evaluate("""() => [...document.querySelectorAll('#lec h2')].map(h => {
             let n = 0, ok = true;
@@ -18,22 +26,27 @@ async def test_mech_figure_per_section():
                 }
             return [h.id, n, ok];
         })""")
-        assert [x[0] for x in r] == ['s1', 's2', 's3', 's4', 's5', 's6'], r
-        assert all(x[1] == 1 and x[2] for x in r), r
+        assert [x[0] for x in r] == ['s%d' % i for i in range(1, n_sec + 1)], (ch, r)
+        assert all(x[1] == 1 and x[2] for x in r), (ch, r)
         assert not s.errors, s.errors
     finally:
         await s.close()
 
 
 async def test_figures_fit_phone_and_math_stays_inline():
-    s = await open_page('mech', viewport=(390, 844))
+    for ch in FIGURED:
+        await check_fit(ch)
+
+
+async def check_fit(ch):
+    s = await open_page(ch, viewport=(390, 844))
     try:
         await s.page.wait_for_timeout(1500)   # MathJax
         r = await s.page.evaluate("""() => ({
             w: document.documentElement.scrollWidth,
             figs: [...document.querySelectorAll('.fig > svg')].map(e => e.getBoundingClientRect().width),
             capMath: [...document.querySelectorAll('.fig figcaption mjx-container svg')].map(e => e.getBoundingClientRect().height) })""")
-        assert r['w'] <= 390, r
+        assert r['w'] <= 390, (ch, r)
         assert r['figs'] and all(0 < w <= 390 - 32 for w in r['figs']), r
         # figure CSS must not stretch MathJax's own <svg> inside captions to full width
         assert r['capMath'] and all(h < 40 for h in r['capMath']), r
