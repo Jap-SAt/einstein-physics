@@ -121,6 +121,20 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .fig .flowH{fill:var(--macc);opacity:.45;stroke:none}
 .fig .flowW{fill:var(--macc);stroke:none}
 .fig .guide2{stroke:var(--text2);opacity:.75}
+.fig .qpos{fill:#d94f3d;stroke:none}
+.fig .qneg{fill:#3a6fd8;stroke:none}
+.fig .qsign{fill:#fff;font-weight:700;font-size:15px}
+.fig .qp{stroke:#d94f3d}
+.fig .qn{stroke:#3a6fd8}
+.fig .fl{color:var(--text2);opacity:.85}
+.fig .plpos{fill:#d94f3d;opacity:.85;stroke:none}
+.fig .plneg{fill:#3a6fd8;opacity:.85;stroke:none}
+.fig .rod{fill:var(--soft);stroke:currentColor;stroke-width:1.2}
+html.dark .fig .qpos,html.dark .fig .plpos{fill:#ef7a6a}
+html.dark .fig .qneg,html.dark .fig .plneg{fill:#7aa2ff}
+html.dark .fig .qp{stroke:#ef7a6a}
+html.dark .fig .qn{stroke:#7aa2ff}
+html.dark .fig .qsign{fill:#0c0d10}
 .fig .flowC{fill:var(--muted);opacity:.45;stroke:none}
 .fig figcaption{max-width:560px;margin:10px auto 0;font-size:14px;line-height:1.7;color:var(--muted);text-align:center}
 .eq{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 18px;margin:20px 0;overflow-x:auto}
