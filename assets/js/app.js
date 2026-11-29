@@ -158,7 +158,7 @@ function renderSim(tv, m) {
         <button class="tool" id="tReset">↺ มุมมองเริ่มต้น</button>
       </div>
       <div class="zoomtag mono"></div>
-      <div class="sim-hint">ลาก: หมุน · ล้อเมาส์ / สองนิ้ว: ซูม · คลิกขวาลาก: เลื่อน</div>
+      <div class="sim-hint">${matchMedia('(pointer:coarse)').matches ? 'ลากนิ้ว: หมุน · สองนิ้ว: ซูมและเลื่อน' : 'ลาก: หมุน · ล้อเมาส์: ซูม · คลิกขวาลาก: เลื่อน'}</div>
     </div>
     <aside class="sim-panel" id="panel"></aside></div>`;
   const wrap = $('#simwrap'), stage = $('#stage'), panel = $('#panel');

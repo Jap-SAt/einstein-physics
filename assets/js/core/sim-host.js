@@ -75,7 +75,9 @@ function makeUI(panel) {
       const el = document.getElementById(id); el.addEventListener('change', () => cb(el.checked)); cb(val); return el;
     },
     readouts(title, items) {
-      panel.insertAdjacentHTML('beforeend', `<div class="ro-box"><div class="ro-title">${title}</div>${items.map(([k, l]) => `<div class="ro"><span>${l}</span><span class="mono" data-k="${k}">—</span></div>`).join('')}</div>`);
+      // the first readout box is the sim's key numbers: .ro-key keeps it on screen while the learner moves sliders
+      const key = !panel.querySelector('.ro-key');
+      panel.insertAdjacentHTML('beforeend', `<div class="ro-box${key ? ' ro-key' : ''}"><div class="ro-title">${title}</div>${items.map(([k, l]) => `<div class="ro"><span>${l}</span><span class="mono" data-k="${k}">—</span></div>`).join('')}</div>`);
       const box = panel.lastElementChild, map = {};
       items.forEach(([k]) => map[k] = box.querySelector(`[data-k="${k}"]`)); return map;
     }

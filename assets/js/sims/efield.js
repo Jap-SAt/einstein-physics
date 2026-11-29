@@ -491,7 +491,9 @@ function simEField(host, U) {
   U.note('ประจุทดสอบเป็น<b>ภาพเชิงคุณภาพ</b>: เราใส่แรงหน่วงให้มันไหลไปตามแรง F = qE อย่างช้า ๆ ส่วนประจุจริงมีความเฉื่อย (มวล) จึงไม่จำเป็นต้องเดินตามเส้นสนามพอดี โดยเฉพาะตรงที่เส้นโค้งมาก');
 
   const hintEl = stage && stage.querySelector('.sim-hint');
-  if (hintEl) hintEl.textContent = 'ลากลูกประจุ: ย้าย · ลากพื้น: หมุน · ล้อเมาส์ / สองนิ้ว: ซูม';
+  if (hintEl) hintEl.textContent = matchMedia('(pointer:coarse)').matches
+    ? 'ลากลูกประจุ: ย้าย · ลากพื้น: หมุน · สองนิ้ว: ซูม'
+    : 'ลากลูกประจุ: ย้าย · ลากพื้น: หมุน · ล้อเมาส์: ซูม';
 
   /* ── pointer: place / select / drag / probe ── */
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hv = new THREE.Vector3();
