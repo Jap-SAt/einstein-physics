@@ -432,6 +432,22 @@ async def test_lecture_section_nav():
         await s.close()
 
 
+async def test_document_title_names_the_chapter():
+    s = await open_page('home')
+    try:
+        home = await s.page.title()
+        assert 'อนุภาค' not in home and 'Einstein' in home, home
+        await s.page.evaluate("() => { location.hash = '#circuit-sim'; }")
+        await s.page.wait_for_timeout(400)
+        assert await s.page.title() == 'บทที่ 05 ไฟฟ้ากระแสและวงจร · Einstein'
+        await s.page.evaluate("() => { location.hash = '#home'; }")
+        await s.page.wait_for_timeout(300)
+        assert await s.page.title() == home
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
 async def test_mobile_scene_controls_readouts_together():
     """On a phone the scene, the slider being moved and the key readouts share one screen."""
     s = await open_sim(viewport=(390, 844))

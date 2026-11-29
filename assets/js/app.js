@@ -19,6 +19,7 @@ window.addEventListener('themechange', () => {
   if (!h || h === 'home' || h.endsWith('-sim')) route(true);
 });
 
+const HOME_TITLE = document.title;
 function route(keepScroll) {
   stopSim();
   if (cancelRescroll) { cancelRescroll(); cancelRescroll = null; }
@@ -31,7 +32,8 @@ function route(keepScroll) {
   $('#readbar').style.width = '0';
   if (keepScroll !== true) window.scrollTo(0, 0);
   const root = document.documentElement.style;
-  if (!m) { root.setProperty('--macc', 'var(--ink)'); root.setProperty('--msoft', 'var(--soft)'); return renderHome(); }
+  if (!m) { document.title = HOME_TITLE; root.setProperty('--macc', 'var(--ink)'); root.setProperty('--msoft', 'var(--soft)'); return renderHome(); }
+  document.title = `บทที่ ${m.no} ${m.title} · Einstein`;   // the tab and history name the chapter
   root.setProperty('--macc', m.acc);
   root.setProperty('--msoft', m.soft);
   renderModule(m, tab === 'sim' || tab === 'quiz' ? tab : 'learn', sec);
@@ -42,10 +44,11 @@ window.addEventListener('hashchange', () => route());
 function renderHome() {
   const pick = m => {
     const t = PracticeUI.progressText(m.id);
-    const badge = `<span class="badge${/^\d/.test(t) ? ' mono' : ''}">${t}</span>`;
+    // a progress badge only once the learner has started; nine identical 'not started' pills say nothing
+    const badge = /^\d/.test(t) ? `<span class="badge mono">${t}</span>` : '';
     return `<a class="pick compact" href="#${m.id}">
       <span class="ic" style="background:${m.soft};color:${m.acc}">${ICONS[m.id]}</span>
-      <span class="flex-1 min-w-0"><span class="t block truncate">${m.title}<span class="en">${m.en}</span></span><span class="s block truncate">${m.sub}</span></span>
+      <span class="flex-1 min-w-0"><span class="t block">${m.title}<span class="en">${m.en}</span></span><span class="s block truncate">${m.sub}</span></span>
       ${badge}
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${m.acc}" stroke-width="2" style="flex:none"><path d="m9 6 6 6-6 6"/></svg></a>`;
   };
@@ -57,7 +60,7 @@ function renderHome() {
       <div class="kicker mb-5">ฟิสิกส์ ม.ปลาย</div>
       <div class="hero-head">
         <h1>เห็นฟิสิกส์<br>ก่อน<span class="soft">จำสูตร</span></h1>
-        <button class="atom-btn" id="heroAtom" aria-label="คลิกเพื่อย้อนชมกำเนิดจักรวาล" title="คลิกเพื่อย้อนชมกำเนิดจักรวาล"><span class="atom-tip">คลิกเพื่อย้อนสู่กำเนิดจักรวาล</span></button>
+        <button class="atom-btn" id="heroAtom" aria-label="คลิกเพื่อย้อนชมกำเนิดจักรวาล" title="คลิกเพื่อย้อนชมกำเนิดจักรวาล"><span class="atom-tip">${matchMedia('(hover:none)').matches ? 'แตะอะตอมเพื่อย้อนสู่กำเนิดจักรวาล' : 'คลิกเพื่อย้อนสู่กำเนิดจักรวาล'}</span></button>
       </div>
       <p class="mt-6 text-[18px] leading-8 max-w-[540px]" style="color:var(--text2)">เริ่มจากกลศาสตร์ ความร้อน คลื่น ไฟฟ้าสถิต และไฟฟ้ากระแส แล้วต่อไปถึงอนุภาค คลื่นแม่เหล็กไฟฟ้า อะตอม และนิวเคลียส ผ่านบทเรียนสั้นที่อ่านจบได้ในครั้งเดียว แบบจำลองสามมิติที่หมุน ซูม และปรับค่าได้เอง แล้วฝึกทำโจทย์ทีละระดับด้วยแบบฝึกหัด</p>
       <div class="flex flex-wrap gap-3 mt-8">
@@ -75,7 +78,7 @@ function renderHome() {
     </div>
   </section>
   <footer class="border-t border-[var(--line)]"><div class="wrap py-8 text-[13px] text-[var(--muted)] flex flex-wrap gap-x-6 gap-y-2">
-    <span>ค่าคงที่อ้างอิง CODATA 2022 (NIST)</span><span>ใช้งานได้ดีที่สุดบนคอมพิวเตอร์หรือแท็บเล็ต</span></div></footer>`;
+    <span>ค่าคงที่อ้างอิง CODATA 2022 (NIST)</span></div></footer>`;
   const btn = $('#heroAtom');
   btn.addEventListener('click', () => Cosmos.primeAudio());   // create the AudioContext inside the click (Safari)
   if (window.THREE) {

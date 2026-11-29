@@ -108,7 +108,7 @@ var PracticeUI = (function () {
         (isRec ? '<span class="px-rec">แนะนำ</span>' : '') + '<div class="px-sub">' + sub + '</div></div>' +
         '<div class="px-dots" aria-label="ถูก ' + (r.ok + r.okHelp) + ' ยังผิด ' + r.wrong + ' ยังไม่ทำ ' + r.todo + '">' + dots + '</div>' +
         '<span class="px-count mono">' + (r.ok + r.okHelp) + '/' + r.total + '</span>' +
-        '<button class="btn btn-sm px-go ' + (isRec ? 'btn-primary' : 'btn-ghost') + '">' + go + '</button></div>';
+        '<button class="btn btn-sm px-go ' + (isRec ? 'btn-primary' : 'btn-ghost') + '" aria-label="' + go + ' ระดับ ' + r.level + '">' + go + '</button></div>';
     }).join('');
 
     var foot = '';

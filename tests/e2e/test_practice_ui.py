@@ -531,4 +531,14 @@ async def test_all_chapters_have_practice():
             await s.close()
 
 
+
+async def test_ladder_buttons_name_their_level():
+    s = await open_page('mech-quiz')
+    try:
+        labels = await s.page.evaluate("() => [...document.querySelectorAll('.px-go')].map(b => b.getAttribute('aria-label'))")
+        assert labels == ['เริ่ม ระดับ 1', 'เริ่ม ระดับ 2', 'เริ่ม ระดับ 3'], labels
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
 run_tests(globals())

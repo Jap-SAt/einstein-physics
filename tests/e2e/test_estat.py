@@ -102,7 +102,8 @@ async def test_no_hardcoded_count():
     try:
         txt = await s.page.inner_text('body')
         assert '7 บท' not in txt, 'home text'
-        assert await s.page.evaluate("() => document.querySelector('a.pick[href=\"#estat\"] .badge').textContent") == 'ยังไม่เริ่ม'
+        # an untouched chapter shows no progress badge at all (polish: nine 'not started' pills carried no information)
+        assert await s.page.evaluate("() => document.querySelector('a.pick[href=\"#estat\"] .badge')") is None
     finally:
         await s.close()
     html = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
