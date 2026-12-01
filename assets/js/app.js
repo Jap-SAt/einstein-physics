@@ -46,28 +46,66 @@ function route(keepScroll) {
 window.addEventListener('hashchange', () => route());
 
 /* ════════════════ home ════════════════ */
+const secTitle = h => h.textContent.replace(/^\d+/, '');
+// how far the learner has read a chapter: sections reached, out of all
+function readOf(m) {
+  const tpl = document.getElementById('lec-' + m.id), n = tpl ? tpl.content.querySelectorAll('h2').length : 0;
+  return { n, read: Math.min(n, store.get('max_' + m.id, 0)) };
+}
+// the place to pick up: the section (or rest point) last read in the chapter last read
+function resumePoint() {
+  const m = MODS.find(x => x.id === store.get('last_ch', '')); if (!m) return null;
+  const tpl = document.getElementById('lec-' + m.id); if (!tpl) return null;
+  const hs = [...tpl.content.querySelectorAll('h2')], sec = store.get('sec_' + m.id, ''), sub = store.get('sub_' + m.id, '');
+  const i = hs.findIndex(h => h.id === sec); if (i < 0) return null;
+  const subEl = sub && sub.startsWith(sec) && sub.length === sec.length + 1 ? tpl.content.getElementById(sub) : null;
+  return { m, i, h: hs[i], target: subEl ? sub : sec, sub: subEl ? subEl.textContent : '' };
+}
+// the home page's sample of how every lecture section opens: a question from chapter 1 to guess before reading
+const SAMPLE = { ch: 'mech', sec: 's3', preset: 'angle30', options: ['มุม 30° ไกลกว่า', 'มุม 60° ไกลกว่า', 'ไกลเท่ากัน'], right: 2 };
+function sampleQuestion() {
+  const tpl = document.getElementById('lec-' + SAMPLE.ch), h = tpl && tpl.content.getElementById(SAMPLE.sec), box = h && h.nextElementSibling;
+  if (!box || !box.classList.contains('predict')) return null;
+  const t = [...tpl.content.querySelectorAll('a.try')].findIndex(x => x.getAttribute('href').startsWith(`#${SAMPLE.ch}-sim?p=${SAMPLE.preset}`));
+  return { q: box.querySelector('.pq').innerHTML, a: box.querySelector('.pa').innerHTML,
+           sim: t >= 0 ? `#${SAMPLE.ch}-sim?p=${SAMPLE.preset}&from=${SAMPLE.sec}&t=${t}` : `#${SAMPLE.ch}-sim`, read: `#${SAMPLE.ch}?s=${SAMPLE.sec}` };
+}
+
 function renderHome() {
   const pick = m => {
-    const t = PracticeUI.progressText(m.id);
+    const t = PracticeUI.progressText(m.id), r = readOf(m);
     // a progress badge only once the learner has started; nine identical 'not started' pills say nothing
-    const badge = /^\d/.test(t) ? `<span class="badge mono">${t}</span>` : '';
+    const badge = /^\d/.test(t) ? `<span class="badge mono" title="แบบฝึกหัดที่ทำถูก">${t}</span>` : '';
+    const bar = r.read ? `<span class="pick-bar" role="img" aria-label="อ่านถึงหัวข้อ ${r.read} จาก ${r.n}" title="อ่านถึงหัวข้อ ${r.read} จาก ${r.n}"><i style="width:${(100 * r.read / r.n).toFixed(1)}%;background:${m.acc}"></i></span>` : '';
     return `<a class="pick compact" href="#${m.id}">
       <span class="ic" style="background:${m.soft};color:${m.acc}">${ICONS[m.id]}</span>
       <span class="flex-1 min-w-0"><span class="t block">${m.title}<span class="en">${m.en}</span></span><span class="s block truncate"><span class="mins">~${chapterMins(m.id)} นาที</span> · ${m.sub}</span></span>
       ${badge}
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${m.acc}" stroke-width="2" style="flex:none"><path d="m9 6 6 6-6 6"/></svg></a>`;
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${m.acc}" stroke-width="2" style="flex:none"><path d="m9 6 6 6-6 6"/></svg>${bar}</a>`;
   };
   const lists = GROUPS.map(g => `<div class="grp">${g.title}<span>${g.en}</span></div>
       <div class="flex flex-col gap-2.5">${MODS.filter(m => m.group === g.id).map(pick).join('')}</div>`).join('');
+  const rp = resumePoint();
+  const resume = rp ? `<a class="resume home-resume" href="#${rp.m.id}?s=${rp.target}" style="--msoft:${rp.m.soft}"><span>อ่านต่อจากที่ค้างไว้</span><b>บทที่ ${rp.m.no} ${rp.m.title} · หัวข้อ ${rp.i + 1} ${secTitle(rp.h)}${rp.sub ? ' › ' + rp.sub : ''}&nbsp;→</b></a>` : '';
+  const sq = sampleQuestion(), sm = MODS.find(x => x.id === SAMPLE.ch);
+  const sample = sq ? `<section class="wrap pb-20" aria-labelledby="tryqH">
+    <div class="tryq" style="--macc:${sm.acc};--msoft:${sm.soft}">
+      <h2 class="tryq-h" id="tryqH">ลองทายก่อนอ่าน</h2>
+      <p class="tryq-lead">ทุกหัวข้อในบทเรียนเริ่มแบบนี้: ทายก่อน แล้วค่อยเห็นคำตอบในแบบจำลอง · ตัวอย่างจากบทที่ ${sm.no} ${sm.title}</p>
+      <p class="tryq-q">${sq.q}</p>
+      <div class="tryq-opts" role="group" aria-label="ตัวเลือก">${SAMPLE.options.map((o, k) => `<button type="button" class="opt" data-k="${k}"><span class="k">${'กขค'[k]}</span><span>${o}</span></button>`).join('')}</div>
+      <div class="tryq-out" aria-live="polite"></div>
+    </div>
+  </section>` : '';
   view.innerHTML = `
   <section class="wrap hero grid lg:grid-cols-2 gap-14 items-center pt-14 pb-14">
     <div>
-      <div class="kicker mb-5">ฟิสิกส์ ม.ปลาย</div>
       <div class="hero-head">
         <h1>เห็นฟิสิกส์<br>ก่อน<span class="soft">จำสูตร</span></h1>
-        <button class="atom-btn" id="heroAtom" aria-label="คลิกเพื่อย้อนชมกำเนิดจักรวาล" title="คลิกเพื่อย้อนชมกำเนิดจักรวาล"><span class="atom-tip">${matchMedia('(hover:none)').matches ? 'แตะอะตอมเพื่อย้อนสู่กำเนิดจักรวาล' : 'คลิกเพื่อย้อนสู่กำเนิดจักรวาล'}</span></button>
+        <button class="atom-btn" id="heroAtom" aria-label="คลิกเพื่อย้อนชมกำเนิดจักรวาล" title="คลิกเพื่อย้อนชมกำเนิดจักรวาล"><span class="atom-tip">${matchMedia('(hover:none)').matches ? 'แตะอะตอมเพื่อย้อนสู่กำเนิดจักรวาล' : 'คลิกอะตอมเพื่อย้อนสู่กำเนิดจักรวาล'}</span></button>
       </div>
-      <p class="mt-6 text-[18px] leading-8 max-w-[540px]" style="color:var(--text2)">เริ่มจากกลศาสตร์ ความร้อน คลื่น ไฟฟ้าสถิต และไฟฟ้ากระแส แล้วต่อไปถึงอนุภาค คลื่นแม่เหล็กไฟฟ้า อะตอม และนิวเคลียส ผ่านบทเรียนสั้นที่อ่านจบได้ในครั้งเดียว แบบจำลองสามมิติที่หมุน ซูม และปรับค่าได้เอง แล้วฝึกทำโจทย์ทีละระดับด้วยแบบฝึกหัด</p>
+      <p class="mt-6 text-[18px] leading-8 max-w-[540px]" style="color:var(--text2)">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเริ่มจากคำถามให้ทาย แล้วให้เห็นคำตอบในแบบจำลองสามมิติที่ปรับค่าได้เอง ก่อนจะถึงสูตร บทเรียนสั้นอธิบายด้วยภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์แนว TPAT3 ทีละระดับ พร้อมเฉลยที่อธิบายเหตุผล</p>
+      ${resume}
       <div class="flex flex-wrap gap-3 mt-8">
         <a class="btn btn-primary" href="#mech">เริ่มบทที่ 1</a>
         <a class="btn btn-ghost" href="#atom-sim">ลองการจำลองอะตอม</a>
@@ -75,15 +113,23 @@ function renderHome() {
     </div>
     <div>${lists}</div>
   </section>
-  <section class="wrap pb-20">
-    <div class="grid md:grid-cols-3 gap-4">
-      <div class="step"><div class="n mono">01</div><h3>อ่านให้เข้าใจ</h3><p>เนื้อหาสั้นในคอลัมน์เดียว มีคำอธิบายแบบ Feynman และกล่องตรวจความเข้าใจผิดที่พบบ่อย</p></div>
-      <div class="step"><div class="n mono">02</div><h3>ลองด้วยมือ</h3><p>หมุน ซูม และปรับพารามิเตอร์ในแบบจำลอง 3 มิติ ดูตัวเลขที่เปลี่ยนตามแบบเรียลไทม์</p></div>
-      <div class="step"><div class="n mono">03</div><h3>ทดสอบตัวเอง</h3><p>โจทย์แนว TPAT3 ทีละข้อ พร้อมเฉลยที่อธิบายเหตุผล ไม่ใช่แค่คำตอบ</p></div>
-    </div>
-  </section>
+  ${sample}
   <footer class="border-t border-[var(--line)]"><div class="wrap py-8 text-[13px] text-[var(--muted)] flex flex-wrap gap-x-6 gap-y-2">
     <span>ค่าคงที่อ้างอิง CODATA 2022 (NIST)</span></div></footer>`;
+  if (sq) {
+    const box = view.querySelector('.tryq'), out = box.querySelector('.tryq-out');
+    box.querySelector('.tryq-opts').onclick = e => {
+      const b = e.target.closest('.opt'); if (!b || b.disabled) return;
+      const k = +b.dataset.k, ok = k === SAMPLE.right;
+      box.querySelectorAll('.opt').forEach(o => { o.disabled = true; const j = +o.dataset.k; if (j === SAMPLE.right) o.classList.add('right'); else if (j === k) o.classList.add('wrong'); });
+      out.innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><b>${ok ? 'ถูกแล้ว' : 'ยังไม่ใช่'}</b>${sq.a}</div>
+        <a class="try" href="${sq.sim}">เห็นกับตาในการจำลอง: ยิง 30° แล้วเทียบกับ 60°</a>
+        <a class="tryq-read" href="${sq.read}">อ่านหัวข้อนี้ในบทที่ ${sm.no}&nbsp;→</a>`;
+      typeset(out);
+      out.querySelector('.try').focus({ preventScroll: true });
+    };
+    typeset(box.querySelector('.tryq-q'));
+  }
   const btn = $('#heroAtom');
   btn.addEventListener('click', () => Cosmos.primeAudio());   // create the AudioContext inside the click (Safari)
   if (window.THREE) {
@@ -259,7 +305,11 @@ function renderLecture(tv, m, sec) {
     const sub = i < hs.length ? subs.filter(x => x.sec === hs[i] && x.h.getBoundingClientRect().top <= innerHeight * 0.3).pop() : null;
     const key = i + (sub ? sub.h.id : '');
     if (key === shown) return;
-    if (shown !== -1 && i < hs.length) { store.set('sec_' + m.id, hs[i].id); store.set('sub_' + m.id, sub ? sub.h.id : ''); }   // only once the learner scrolls: the first paint is not reading
+    if (shown !== -1) {   // only once the learner scrolls: the first paint is not reading
+      store.set('last_ch', m.id);
+      store.set('max_' + m.id, Math.max(store.get('max_' + m.id, 0), Math.min(i + 1, hs.length)));   // the summary counts as all read
+      if (i < hs.length) { store.set('sec_' + m.id, hs[i].id); store.set('sub_' + m.id, sub ? sub.h.id : ''); }
+    }
     shown = key;
     const on = i < hs.length ? hs[i].id : 'sum';
     document.querySelectorAll('.toc a, .secmenu a').forEach(a => a.classList.toggle('on', a.dataset.t === on || !!(sub && a.dataset.t === sub.h.id)));
