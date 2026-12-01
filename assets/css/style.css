@@ -227,6 +227,12 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
 .resume:focus-visible,.backchip:focus-visible{outline:2px solid var(--macc);outline-offset:2px}
 .backchip{display:inline-flex;gap:6px;align-items:baseline;max-width:100%;margin:0 0 14px;padding:5px 12px;border-radius:999px;background:var(--msoft);font-size:13px;line-height:1.45;color:var(--ink);text-decoration:none}
 .backchip:hover{text-decoration:underline;text-underline-offset:3px}
+/* the task a lecture "try" link sent the learner to do, at the top of the sim panel */
+.mission{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:var(--msoft);border:1px solid color-mix(in srgb,var(--macc) 26%,transparent)}
+.mission-from{font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--macc);margin-bottom:3px}
+.mission-t{margin:0;font-size:14.5px;line-height:1.6;font-weight:500;color:var(--ink)}
+.mission-back{display:inline-flex;gap:6px;margin-top:8px;font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.mission-back:hover{color:var(--macc)}
 .sumbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 24px;margin-top:56px;scroll-margin-top:90px}
 .sumbox h3{font-weight:650;font-size:18px;margin:0 0 6px}
 .sumbox .row{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid var(--soft);font-size:15px;align-items:center;flex-wrap:wrap}
@@ -349,6 +355,11 @@ input[type=range]{width:100%;accent-color:var(--macc);height:18px}
 .fb.ans{margin-top:10px;background:var(--card);border:1px solid var(--line)}
 .fb.ans .px-e{margin-top:0}
 .fb.ans .px-lab{color:var(--ok)}
+/* links back to the lecture section an item practises, under a wrong answer or an opened solution */
+.px-review{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-top:12px;font-size:14.5px;line-height:1.5}
+.px-review .px-lab{flex-basis:100%;margin:0}
+.px-review a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.px-review a:hover{color:var(--macc)}
 .fb b{display:block;margin-bottom:2px}
 
 /* ── practice ladder (practice-ui.js) ── */

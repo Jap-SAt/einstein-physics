@@ -27,7 +27,7 @@ function route(keepScroll) {
   const [h, q] = location.hash.slice(1).split('?');
   const [id, tab] = h.split('-');
   const qp = new URLSearchParams(q || ''), secOf = k => (/^(s\d+|sum)$/.test(qp.get(k) || '') ? qp.get(k) : null);
-  const opts = { sec: secOf('s'), from: secOf('from'), preset: qp.get('p') };
+  const opts = { sec: secOf('s'), from: secOf('from'), preset: qp.get('p'), task: /^\d{1,2}$/.test(qp.get('t') || '') ? +qp.get('t') : null };
   const m = MODS.find(x => x.id === id);
   document.querySelectorAll('#mainnav a').forEach(a => {
     const on = !!(m && a.dataset.id === m.id);
@@ -189,10 +189,10 @@ function renderLecture(tv, m, sec) {
   const hs = [...art.querySelectorAll('h2')];
   // the formula summary closes every chapter: give it a place in the section lists
   const sum = art.querySelector('.sumbox'); if (sum) sum.id = 'sum';
-  // a "try" link remembers the section it sits in, so the sim can offer the way back to it
-  art.querySelectorAll('a.try').forEach(a => {
+  // a "try" link carries its section (the way back) and its own index (the sim shows its text as the task)
+  art.querySelectorAll('a.try').forEach((a, i) => {
     const h = hs.filter(x => x.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
-    if (h) a.setAttribute('href', a.getAttribute('href') + (a.getAttribute('href').includes('?') ? '&' : '?') + 'from=' + h.id);
+    if (h) a.setAttribute('href', a.getAttribute('href') + (a.getAttribute('href').includes('?') ? '&' : '?') + 'from=' + h.id + '&t=' + i);
   });
   const mins = sectionMins(art);
   const total = mins.reduce((a, b) => a + b, 0);
@@ -309,12 +309,18 @@ function renderSim(tv, m, opts = {}) {
     return;
   }
   if (opts.preset && sim.preset) sim.preset(opts.preset);
-  // the way back to the lecture section this visit came from (a try link), else to the section last read
+  // arriving from a lecture "try" link: its words become the task at the top of the panel, with the way back;
+  // otherwise a chip back to the section this visit came from, or the one last read
   const back = opts.from || store.get('sec_' + m.id, '');
   const tpl = document.getElementById('lec-' + m.id), hs = tpl ? [...tpl.content.querySelectorAll('h2')] : [];
-  const bi = hs.findIndex(h => h.id === back);
-  if (bi >= 0) panel.insertAdjacentHTML('afterbegin',
-    `<a class="backchip" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> กลับไปที่หัวข้อ ${bi + 1} · ${hs[bi].textContent.replace(/^\d+/, '')}</a>`);
+  const bi = hs.findIndex(h => h.id === back), secName = bi >= 0 ? `หัวข้อ ${bi + 1} · ${hs[bi].textContent.replace(/^\d+/, '')}` : '';
+  const tryA = tpl && opts.task !== null ? tpl.content.querySelectorAll('a.try')[opts.task] : null;
+  const task = tryA && tryA.getAttribute('href').startsWith('#' + m.id + '-sim') ? tryA.innerHTML.replace(/\s*→\s*$/, '') : '';
+  if (task && bi >= 0) panel.insertAdjacentHTML('afterbegin', `<section class="mission" aria-label="ภารกิจจากบทเรียน">
+      <div class="mission-from">ภารกิจจาก${secName}</div><p class="mission-t">${task}</p>
+      <a class="mission-back" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> เห็นแล้ว กลับไปอ่านต่อ</a></section>`);
+  else if (bi >= 0) panel.insertAdjacentHTML('afterbegin',
+    `<a class="backchip" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> กลับไปที่${secName}</a>`);
   U.group('มุมมองและขนาด');
   U.slider({ label: 'ขนาดวัตถุ (scale)', min: 0.25, max: 4, step: 0.05, value: 1, fmt: x => '×' + x.toFixed(2) }, x => host.world.scale.setScalar(x));
   U.note('ซูมได้อิสระด้วยล้อเมาส์หรือสองนิ้ว ส่วนแถบ scale ขยายวัตถุทั้งฉากโดยไม่เปลี่ยนมุมกล้อง');

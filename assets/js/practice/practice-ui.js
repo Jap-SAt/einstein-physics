@@ -187,6 +187,18 @@ var PracticeUI = (function () {
     tset(q('.px-item'), tok);
   }
 
+  /* the lecture section(s) an item practises (topic/topics are <h2> ids of the chapter's lecture), as links back into
+     the lesson: shown when an answer is wrong or the solution is opened, where rereading the exact spot helps most */
+  function reviewHTML(it) {
+    var tpl = document.getElementById('lec-' + cur.m.id); if (!tpl) return '';
+    var hs = [].slice.call(tpl.content.querySelectorAll('h2'));
+    var links = (it.topics || (it.topic ? [it.topic] : [])).map(function (t) {
+      var i = hs.findIndex(function (h) { return h.id === t; });
+      return i < 0 ? '' : '<a href="#' + cur.m.id + '?s=' + t + '">หัวข้อ ' + (i + 1) + ' · ' + esc(hs[i].textContent.replace(/^\d+/, '')) + '&nbsp;→</a>';
+    }).filter(Boolean);
+    return links.length ? '<div class="px-review"><span class="px-lab">ทบทวนในบทเรียน</span>' + links.join('') + '</div>' : '';
+  }
+
   function nextLabel() { return cur.session.idx < cur.session.list.length - 1 ? 'ข้อถัดไป' : 'จบชุดนี้'; }
   function goNext() {
     var s = cur.session;
@@ -207,7 +219,7 @@ var PracticeUI = (function () {
   }
 
   function wireMcq(inst, st) {
-    var opts = cur.el.querySelectorAll('.opt');
+    var opts = cur.el.querySelectorAll('.opt'), it = cur.session.list[cur.session.idx];
     q('.px-opts').onclick = function (e) {
       var b = e.target.closest('.opt'); if (!b || st.done) return;
       st.pick = +b.dataset.oi;
@@ -230,7 +242,7 @@ var PracticeUI = (function () {
         ? '<div class="fb ok"><b>ถูกต้อง</b><div class="px-e"><span class="px-lab">เหตุผล</span>' + inst.e + '</div></div>'
         : '<div class="fb no"><b>ยังไม่ถูก</b><div class="px-why"><span class="px-lab">ทำไมข้อ ' + chosen.dataset.k + ' จึงไม่ถูก</span>' +
             inst.options[st.pick].why + '</div></div>' +
-          '<div class="fb ans"><div class="px-e"><span class="px-lab">คำตอบที่ถูกและเหตุผล</span>' + inst.e + '</div></div>';
+          '<div class="fb ans"><div class="px-e"><span class="px-lab">คำตอบที่ถูกและเหตุผล</span>' + inst.e + '</div></div>' + reviewHTML(it);
       q('.px-check').hidden = true;
       var nb = q('.px-next'); nb.hidden = false; nb.onclick = goNext;
       focusTo(nb);
@@ -259,7 +271,7 @@ var PracticeUI = (function () {
   function wireNum(inst, it, st) {
     var input = q('.px-in'), check = q('.px-check'), fb = q('.px-fb');
     var unit = inst.unit ? ' ' + esc(inst.unit) : '';
-    function say(cls, html) { fb.innerHTML = '<div class="fb ' + cls + '">' + html + '</div>'; tset(fb); }
+    function say(cls, html, extra) { fb.innerHTML = '<div class="fb ' + cls + '">' + html + '</div>' + (extra || ''); tset(fb); }
     function lock() { input.disabled = true; check.disabled = true; q('.px-skip').hidden = true; }
     function finish() {
       lock();
@@ -293,7 +305,7 @@ var PracticeUI = (function () {
         finish();
       } else {
         say('no', '<b>✗ <span class="mono">' + esc(raw.trim()) + '</span>' + unit + '</b>' +
-          (r.msg || 'ยังไม่ถูก ลองตรวจการคำนวณอีกครั้ง') + ' · ลองใหม่ได้');
+          (r.msg || 'ยังไม่ถูก ลองตรวจการคำนวณอีกครั้ง') + ' · ลองใหม่ได้', reviewHTML(it));
         q('.px-skip').hidden = false;
       }
     }
@@ -327,7 +339,7 @@ var PracticeUI = (function () {
         st.sawSolution = true;
         save(cur.m.id, inst.id, PC.classify({ correct: false, sawSolution: true, tries: st.tries, type: 'num' }));
         say('no', '<b>เปิดวิธีทำแล้ว</b>ข้อนี้ยังไม่นับว่าถูก · ' + (it.level === 2
-          ? 'กด “ตัวเลขชุดใหม่” แล้วลองทำเองอีกครั้ง' : 'กลับมาทำใหม่ได้ในรอบถัดไปของระดับนี้'));
+          ? 'กด “ตัวเลขชุดใหม่” แล้วลองทำเองอีกครั้ง' : 'กลับมาทำใหม่ได้ในรอบถัดไปของระดับนี้'), reviewHTML(it));
         finish();
       }
       tset(sol);
