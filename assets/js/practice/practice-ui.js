@@ -7,6 +7,8 @@ var PracticeUI = (function () {
   'use strict';
   var PC = PracticeCore;
   var LEVEL_NAMES = { 1: 'เข้าใจแนวคิด', 2: 'คำนวณ', 3: 'โจทย์ประยุกต์' };
+  // what a level is like, for a row not started yet (its item count already shows as 0/N beside it)
+  var LEVEL_HOW = { 1: 'ปรนัย อธิบายเหตุผลทุกตัวเลือก', 2: 'เติมตัวเลข มีคำใบ้และวิธีทำ สุ่มตัวเลขชุดใหม่ได้', 3: 'เติมตัวเลข มีคำใบ้และวิธีทำ' };
   var LETTERS = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
   var DOT_CLASS = { 'ok': 'ok', 'ok-help': 'okh', 'wrong': 'no' };
   var DOT_TEXT = { 'ok': 'ถูกเอง', 'ok-help': 'ถูกหลังใช้ตัวช่วย', 'wrong': 'ยังผิด' };
@@ -101,7 +103,7 @@ var PracticeUI = (function () {
         var s = statusOf(rec, it.id);
         return '<i class="px-dot' + (s ? ' ' + DOT_CLASS[s] : '') + '" title="' + (s ? DOT_TEXT[s] : 'ยังไม่ทำ') + '"></i>';
       }).join('');
-      var sub = r.todo === r.total ? lv.length + ' ข้อ' :
+      var sub = r.todo === r.total ? (LEVEL_HOW[r.level] || lv.length + ' ข้อ') :
         'ถูกเอง ' + r.ok + ' · ใช้ตัวช่วย ' + r.okHelp + ' · ยังผิด ' + r.wrong + ' · ยังไม่ทำ ' + r.todo;
       return '<div class="px-row' + (isRec ? ' rec' : '') + '" data-level="' + r.level + '">' +
         '<div class="px-lhead"><span class="px-lname">ระดับ ' + r.level + ' · ' + LEVEL_NAMES[r.level] + '</span>' +
@@ -259,7 +261,7 @@ var PracticeUI = (function () {
       (inst.unit ? '<span class="px-unit">' + esc(inst.unit) + '</span>' : '') +
       '<button class="btn btn-primary px-check">ตรวจคำตอบ</button></div>' +
       (text ? '<div class="px-help">พิมพ์แบบ 2.1e-2 ได้</div>' : '') +
-      '<div class="px-fb" aria-live="polite"></div><div class="px-hints"></div><div class="px-solution" hidden></div>' +
+      '<div class="px-hints"></div><div class="px-fb" aria-live="polite"></div><div class="px-solution" hidden></div>' +
       '<div class="px-actions">' +
       (n ? '<button class="btn btn-ghost btn-sm px-hintbtn">คำใบ้ 1/' + n + '</button>' : '') +
       '<button class="btn btn-ghost btn-sm px-solbtn">ดูวิธีทำ</button>' +

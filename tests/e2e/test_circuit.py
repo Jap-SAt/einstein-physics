@@ -478,6 +478,26 @@ async def test_chapter_picker_and_next_card():
         await s.close()
 
 
+async def test_desktop_key_values_head_the_panel():
+    """Desktop: the key numbers sit in a bar heading the panel column, outside its scroll, so the full readout box no
+    longer sticks over the controls; clicking the bar scrolls the panel to the box."""
+    s = await open_sim(viewport=(1440, 900))
+    try:
+        r = await s.page.evaluate("""() => { const b = e => e.getBoundingClientRect(), st = b(document.querySelector('.sim-strip')), pn = b(document.querySelector('#panel'));
+            return { strip: [st.left, st.top, st.bottom], panel: [pn.left, pn.top], key: getComputedStyle(document.querySelector('.ro-key')).position,
+                     text: document.querySelector('.sim-strip').textContent }; }""")
+        assert abs(r['strip'][0] - r['panel'][0]) < 1 and abs(r['strip'][2] - r['panel'][1]) < 1, r   # right above the panel, same column
+        assert r['key'] == 'static' and 'R' in r['text'] and 'A' in r['text'], r
+        await s.page.click('.sim-strip')
+        await s.page.wait_for_timeout(900)
+        r = await s.page.evaluate("""() => { const k = document.querySelector('.ro-key').getBoundingClientRect(), pn = document.querySelector('#panel');
+            return { off: k.top - pn.getBoundingClientRect().top, scrolled: pn.scrollTop, page: scrollY }; }""")
+        assert 0 <= r['off'] < 40 and r['scrolled'] > 0 and r['page'] == 0, r
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
 async def test_mobile_scene_controls_readouts_together():
     """On a phone the scene, the slider being moved and the key numbers share one screen:
     the numbers ride in a one-line strip under the sticky scene, mirroring the full readout box."""

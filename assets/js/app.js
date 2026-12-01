@@ -210,7 +210,7 @@ function foldChecks(art) {
     const label = x.querySelector('b'); if (label) label.remove();
     const d = document.createElement('details');
     d.className = 'check check-fold';
-    d.innerHTML = `<summary><span class="tag">เข้าใจผิดบ่อย</span><span class="cf-q">${x.innerHTML.trim()}</span></summary>`;
+    d.innerHTML = `<summary><span class="cf-q">${x.innerHTML.trim()}</span></summary>`;   // "เข้าใจผิด:" marks it; a tag would repeat it
     x.remove(); const tag = el.querySelector('.tag'); if (tag) tag.remove();
     while (el.firstChild) d.appendChild(el.firstChild);
     el.replaceWith(d);
@@ -239,6 +239,13 @@ function enhancePredict(art) {
   });
 }
 
+// the practice card under a lecture: progress once started, otherwise what the set holds (never "0 right")
+function practiceLine(m) {
+  const items = PRACTICE[m.id] || []; if (!items.length) return 'กำลังจัดทำ';
+  const done = PracticeUI.solved(m.id).done, levels = new Set(items.map(it => it.level)).size;
+  return done ? `แบบฝึกหัด ${items.length} ข้อ · ทำถูกแล้ว ${done}` : `แบบฝึกหัด ${items.length} ข้อ ใน ${levels} ระดับ`;
+}
+
 /* ── lecture ── */
 let lecObs = null, rescrollT = null, cancelRescroll = null;
 function renderLecture(tv, m, sec) {
@@ -250,7 +257,7 @@ function renderLecture(tv, m, sec) {
   const nx = MODS[MODS.findIndex(x => x.id === m.id) + 1];
   art.insertAdjacentHTML('beforeend', `<div class="nextcards">
      <a href="#${m.id}-sim"><b>ลองในการจำลอง 3D →</b><span>ปรับค่าเองแล้วสังเกตผล</span></a>
-     <a href="#${m.id}-quiz"><b>ทำแบบฝึกหัด →</b><span>${(PRACTICE[m.id] || []).length ? `แบบฝึกหัด ${PRACTICE[m.id].length} ข้อ · ทำถูกแล้ว ${PracticeUI.solved(m.id).done}` : 'กำลังจัดทำ'}</span></a>
+     <a href="#${m.id}-quiz"><b>ทำแบบฝึกหัด →</b><span>${practiceLine(m)}</span></a>
      ${nx ? `<a class="nc-next" href="#${nx.id}" style="--ca:${nx.acc};--cs:${nx.soft}"><b>บทถัดไป: บทที่ ${nx.no} ${nx.title}&nbsp;→</b><span>${nx.sub}</span></a>`
           : `<a class="nc-next" href="#home"><b>เรียนครบทุกบทแล้ว · กลับหน้าแรก&nbsp;→</b><span>ทบทวนบทที่อยากกลับไปอ่าน หรือดูกำเนิดจักรวาลอีกครั้ง</span></a>`}</div>`);
   foldChecks(art);
@@ -364,7 +371,7 @@ function renderSim(tv, m, opts = {}) {
       <div class="zoomtag mono"></div>
       <div class="sim-hint">${matchMedia('(pointer:coarse)').matches ? 'ลากนิ้ว: หมุน · สองนิ้ว: ซูมและเลื่อน' : 'ลาก: หมุน · ล้อเมาส์: ซูม · คลิกขวาลาก: เลื่อน'}</div>
     </div>
-    <div class="sim-strip" id="simstrip" title="แตะเพื่อดูค่าทั้งหมด" aria-hidden="true" hidden></div>
+    <div class="sim-strip" id="simstrip" title="ดูค่าทั้งหมด" aria-hidden="true" hidden></div>
     <aside class="sim-panel" id="panel"></aside></div>`;
   const wrap = $('#simwrap'), stage = $('#stage'), panel = $('#panel');
   const fit = () => { if (innerWidth > 900) wrap.style.height = Math.max(540, innerHeight - wrap.getBoundingClientRect().top - scrollY) + 'px'; else wrap.style.height = ''; };
