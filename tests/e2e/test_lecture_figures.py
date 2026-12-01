@@ -69,4 +69,48 @@ async def test_try_link_is_a_card():
         await s.close()
 
 
+async def test_figure_labels_stay_inside_their_frame():
+    """Every label lies inside its figure's viewBox (figures draw with overflow: visible, so a label past the frame
+    runs off a phone screen), and on a 390 px phone no label crosses the screen edge."""
+    for vp in ((390, 844), (1440, 900)):
+        s = await open_page('home', viewport=vp)
+        try:
+            for ch in FIGURED:
+                await s.page.evaluate("async (h) => { location.hash = h; await new Promise(f => setTimeout(f, 1200)); }", '#' + ch)
+                bad = await s.page.evaluate("""() => { const out = [];
+                    document.querySelectorAll('#lec .fig > svg').forEach((svg, i) => { const vb = svg.viewBox.baseVal;
+                        svg.querySelectorAll('text').forEach(t => { const b = t.getBBox(), r = t.getBoundingClientRect(); if (!b.width) return;
+                            if (b.x < vb.x - 0.5 || b.y < vb.y - 0.5 || b.x + b.width > vb.x + vb.width + 0.5 || b.y + b.height > vb.y + vb.height + 0.5)
+                                out.push([i, t.textContent, 'outside viewBox']);
+                            if (r.left < -0.5 || r.right > innerWidth + 0.5) out.push([i, t.textContent, 'off screen']); }); });
+                    return out; }""")
+                assert not bad, (vp, ch, bad)
+            assert not s.errors, s.errors
+        finally:
+            await s.close()
+
+
+async def test_formula_sets_wrap_on_phones():
+    """A set of formulas wraps onto rows on a phone instead of running off; one still wider than the box scrolls inside
+    it with its start visible, never cut off on the left."""
+    s = await open_page('home', viewport=(390, 844))
+    try:
+        for ch in FIGURED:
+            await s.page.evaluate("async (h) => { location.hash = h; await new Promise(f => setTimeout(f, 3000)); }", '#' + ch)
+            r = await s.page.evaluate("""() => [...document.querySelectorAll('#lec .eq')].map(e => {
+                const kids = [...e.children], box = e.getBoundingClientRect();
+                return { n: kids.length, rows: new Set(kids.map(k => Math.round(k.getBoundingClientRect().top))).size,
+                         over: e.scrollWidth > e.clientWidth + 1, startVisible: kids.every(k => k.getBoundingClientRect().left >= box.left - 0.5),
+                         text: e.textContent.slice(0, 30) }; })""")
+            for x in r:
+                assert x['startVisible'], (ch, x)                       # nothing hidden off the left edge
+                if x['over']:
+                    assert x['n'] == 1 or x['rows'] == x['n'], (ch, x)  # only a single formula too wide for any row may scroll
+            many = [x for x in r if x['n'] >= 4]
+            assert all(x['rows'] >= 2 for x in many), (ch, many)        # a long set really wraps
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
 run_tests(globals())

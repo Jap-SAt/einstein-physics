@@ -220,7 +220,7 @@ function renderLecture(tv, m, sec) {
   // the long chapters have rest points: sub-headings inside a section, listed under it
   const parentOf = el => hs.filter(x => x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
   const subs = [...art.querySelectorAll('h3.sub')].map(h => ({ h, sec: parentOf(h) }));
-  const mins = sectionMins(art);
+  const mins = sectionMins(tpl.content);   // the same count as the home cards: the authored text, not the buttons added at render
   const total = mins.reduce((a, b) => a + b, 0);
   const title = h => h.textContent.replace(/^\d+/, '');
   const links = hs.map((h, i) => `<a href="#${m.id}?s=${h.id}" data-t="${h.id}"><span>${title(h)}</span><span class="toc-min">~${mins[i]} นาที</span></a>`
