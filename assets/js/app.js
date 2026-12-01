@@ -26,7 +26,7 @@ function route(keepScroll) {
   if (lecObs) { lecObs.disconnect(); lecObs = null; }
   const [h, q] = location.hash.slice(1).split('?');
   const [id, tab] = h.split('-');
-  const qp = new URLSearchParams(q || ''), secOf = k => (/^s\d+$/.test(qp.get(k) || '') ? qp.get(k) : null);
+  const qp = new URLSearchParams(q || ''), secOf = k => (/^(s\d+|sum)$/.test(qp.get(k) || '') ? qp.get(k) : null);
   const opts = { sec: secOf('s'), from: secOf('from'), preset: qp.get('p') };
   const m = MODS.find(x => x.id === id);
   document.querySelectorAll('#mainnav a').forEach(a => a.classList.toggle('on', !!(m && a.dataset.id === m.id)));
@@ -49,7 +49,7 @@ function renderHome() {
     const badge = /^\d/.test(t) ? `<span class="badge mono">${t}</span>` : '';
     return `<a class="pick compact" href="#${m.id}">
       <span class="ic" style="background:${m.soft};color:${m.acc}">${ICONS[m.id]}</span>
-      <span class="flex-1 min-w-0"><span class="t block">${m.title}<span class="en">${m.en}</span></span><span class="s block truncate">${m.sub}</span></span>
+      <span class="flex-1 min-w-0"><span class="t block">${m.title}<span class="en">${m.en}</span></span><span class="s block truncate"><span class="mins">~${chapterMins(m.id)} นาที</span> · ${m.sub}</span></span>
       ${badge}
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${m.acc}" stroke-width="2" style="flex:none"><path d="m9 6 6 6-6 6"/></svg></a>`;
   };
@@ -135,6 +135,38 @@ document.addEventListener('click', e => {   // outside click closes the chapter 
   }
 });
 
+/* reading time per section: technical Thai prose read with care, about 600 characters a minute;
+   each formula counts as a short phrase (its TeX source would overstate it). The formula summary counts with the last section. */
+function sectionMins(root) {
+  return [...root.querySelectorAll('h2')].map(h => {
+    let n = 0;
+    for (let el = h.nextElementSibling; el && el.tagName !== 'H2' && !el.classList.contains('nextcards'); el = el.nextElementSibling) {
+      const math = el.textContent.match(/\\\(|\\\[/g) || [];
+      n += el.textContent.replace(/\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g, '').length + 12 * math.length;
+    }
+    return Math.max(1, Math.round(n / 600));
+  });
+}
+const chapterMins = id => { const t = document.getElementById('lec-' + id); return t ? sectionMins(t.content).reduce((a, b) => a + b, 0) : 0; };
+
+/* a section with several "common misconception" boxes keeps the first open; the others fold to the wrong idea itself,
+   so a learner who already knows it can skip it, and one who does not opens it for the fix */
+function foldChecks(art) {
+  let seen = 0;
+  [...art.children].forEach(el => {
+    if (el.tagName === 'H2') { seen = 0; return; }
+    if (!el.classList.contains('check') || seen++ === 0) return;
+    const x = el.querySelector('p.x'); if (!x) return;
+    const label = x.querySelector('b'); if (label) label.remove();
+    const d = document.createElement('details');
+    d.className = 'check check-fold';
+    d.innerHTML = `<summary><span class="tag">เข้าใจผิดบ่อย</span><span class="cf-q">${x.innerHTML.trim()}</span></summary>`;
+    x.remove(); const tag = el.querySelector('.tag'); if (tag) tag.remove();
+    while (el.firstChild) d.appendChild(el.firstChild);
+    el.replaceWith(d);
+  });
+}
+
 /* ── lecture ── */
 let lecObs = null, rescrollT = null, cancelRescroll = null;
 function renderLecture(tv, m, sec) {
@@ -149,25 +181,20 @@ function renderLecture(tv, m, sec) {
      <a href="#${m.id}-quiz"><b>ทำแบบฝึกหัด →</b><span>${(PRACTICE[m.id] || []).length ? `แบบฝึกหัด ${PRACTICE[m.id].length} ข้อ · ทำถูกแล้ว ${PracticeUI.solved(m.id).done}` : 'กำลังจัดทำ'}</span></a>
      ${nx ? `<a class="nc-next" href="#${nx.id}" style="--ca:${nx.acc};--cs:${nx.soft}"><b>บทถัดไป: บทที่ ${nx.no} ${nx.title}&nbsp;→</b><span>${nx.sub}</span></a>`
           : `<a class="nc-next" href="#home"><b>เรียนครบทุกบทแล้ว · กลับหน้าแรก&nbsp;→</b><span>ทบทวนบทที่อยากกลับไปอ่าน หรือดูกำเนิดจักรวาลอีกครั้ง</span></a>`}</div>`);
+  foldChecks(art);
   const hs = [...art.querySelectorAll('h2')];
+  // the formula summary closes every chapter: give it a place in the section lists
+  const sum = art.querySelector('.sumbox'); if (sum) sum.id = 'sum';
   // a "try" link remembers the section it sits in, so the sim can offer the way back to it
   art.querySelectorAll('a.try').forEach(a => {
     const h = hs.filter(x => x.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
     if (h) a.setAttribute('href', a.getAttribute('href') + (a.getAttribute('href').includes('?') ? '&' : '?') + 'from=' + h.id);
   });
-  // reading time per section: technical Thai prose read with care, about 600 characters a minute;
-  // each formula counts as a short phrase (its TeX source would overstate it)
-  const mins = hs.map(h => {
-    let n = 0;
-    for (let el = h.nextElementSibling; el && el.tagName !== 'H2' && !el.classList.contains('nextcards'); el = el.nextElementSibling) {
-      const math = el.textContent.match(/\\\(|\\\[/g) || [];
-      n += el.textContent.replace(/\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g, '').length + 12 * math.length;
-    }
-    return Math.max(1, Math.round(n / 600));
-  });
+  const mins = sectionMins(art);
   const total = mins.reduce((a, b) => a + b, 0);
   const title = h => h.textContent.replace(/^\d+/, '');
-  const links = hs.map((h, i) => `<a href="#${m.id}?s=${h.id}" data-t="${h.id}"><span>${title(h)}</span><span class="toc-min">~${mins[i]} นาที</span></a>`).join('');
+  const links = hs.map((h, i) => `<a href="#${m.id}?s=${h.id}" data-t="${h.id}"><span>${title(h)}</span><span class="toc-min">~${mins[i]} นาที</span></a>`).join('')
+    + (sum ? `<a class="toc-sum" href="#${m.id}?s=sum" data-t="sum"><span>สูตรสำคัญ</span><span class="toc-min">สรุปท้ายบท</span></a>` : '');
   $('#tocl').innerHTML = links;
   tv.querySelector('.toc .kicker').textContent = `ในบทนี้ · ~${total} นาที`;
   // coming back without a section link: offer the section the learner last read (never jump there by itself)
@@ -196,11 +223,14 @@ function renderLecture(tv, m, sec) {
     raf = 0;
     let i = 0;
     hs.forEach((h, k) => { if (h.getBoundingClientRect().top <= innerHeight * 0.3) i = k; });
+    if (sum && sum.getBoundingClientRect().top <= innerHeight * 0.3) i = hs.length;   // the summary, after the last section
     if (i === shown) return;
-    if (shown !== -1) store.set('sec_' + m.id, hs[i].id);   // only once the learner scrolls: the first paint is not reading
+    if (shown !== -1 && i < hs.length) store.set('sec_' + m.id, hs[i].id);   // only once the learner scrolls: the first paint is not reading
     shown = i;
-    document.querySelectorAll('.toc a, .secmenu a').forEach(a => a.classList.toggle('on', a.dataset.t === hs[i].id));
-    $('#sbN').textContent = `${i + 1}/${hs.length}`; $('#sbT').textContent = title(hs[i]); $('#sbM').textContent = `~${mins[i]} นาที`;
+    const on = i < hs.length ? hs[i].id : 'sum';
+    document.querySelectorAll('.toc a, .secmenu a').forEach(a => a.classList.toggle('on', a.dataset.t === on));
+    if (i < hs.length) { $('#sbN').textContent = `${i + 1}/${hs.length}`; $('#sbT').textContent = title(hs[i]); $('#sbM').textContent = `~${mins[i]} นาที`; }
+    else { $('#sbN').textContent = 'สรุป'; $('#sbT').textContent = 'สูตรสำคัญ'; $('#sbM').textContent = ''; }
   };
   const onScroll = () => { if (!raf) raf = requestAnimationFrame(sync); };
   if (lecObs) lecObs.disconnect();

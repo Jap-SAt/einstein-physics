@@ -15,7 +15,7 @@ async def test_home_order():
         assert by['circuit'][1:] == ['05', 'ไฟฟ้ากระแสและวงจร', 'classic'], by['circuit']
         assert by['particle'][1] == '06' and by['particle'][3] == 'modern', by['particle']
         assert by['nuclear'][1] == '09', by['nuclear']
-        sub = await s.page.evaluate("() => document.querySelector('a.pick[href=\"#circuit\"] .s').textContent.trim()")
+        sub = await s.page.evaluate("() => document.querySelector('a.pick[href=\"#circuit\"] .s').textContent.trim().replace(/^~\d+ นาที · /, '')")
         assert sub == 'กระแส · กฎของโอห์ม · อนุกรมและขนาน · เคอร์ชอฟฟ์ · วงจร RC', sub
         assert not s.errors, s.errors
     finally:
@@ -399,7 +399,7 @@ async def test_lecture_section_nav():
     """TOC entries are real links with reading times; on phones a sticky bar names the current section."""
     s = await open_page('circuit')
     try:
-        toc = await s.page.evaluate("""() => [...document.querySelectorAll('#tocl a')].map(a => [a.getAttribute('href'), a.querySelector('.toc-min').textContent])""")
+        toc = await s.page.evaluate("""() => [...document.querySelectorAll('#tocl a:not(.toc-sum)')].map(a => [a.getAttribute('href'), a.querySelector('.toc-min').textContent])""")
         assert [t[0] for t in toc] == ['#circuit?s=s%d' % i for i in range(1, 6)], toc
         assert all(t[1].startswith('~') and t[1].endswith('นาที') for t in toc), toc
         await s.page.focus('#tocl a[data-t="s3"]')
@@ -413,7 +413,8 @@ async def test_lecture_section_nav():
     s = await open_page('circuit', viewport=(390, 844))
     try:
         assert await s.page.evaluate("() => getComputedStyle(document.querySelector('.secbar')).display") != 'none'
-        for y, want in [(0, '1/5'), (999999, '5/5')]:
+        y5 = await s.page.evaluate("() => document.getElementById('s5').getBoundingClientRect().top + scrollY - 150")
+        for y, want in [(0, '1/5'), (y5, '5/5'), (999999, 'สรุป')]:   # the page ends on the formula summary
             await s.page.evaluate("(y) => window.scrollTo(0, y)", y)
             await s.page.wait_for_timeout(300)
             assert await s.page.inner_text('#sbN') == want, (y, want)
@@ -826,7 +827,7 @@ async def test_lecture_content():
                 if (!cur) continue;
                 if (el.classList.contains('wx')) cur.wx.push({ n: el.querySelectorAll('.wx-steps > li').length,
                     q: el.querySelector('.wx-q').innerHTML, all: el.innerHTML });
-                else if (el.classList.contains('check')) cur.x.push(el.querySelector('.x').textContent);
+                else if (el.classList.contains('check')) cur.x.push(el.querySelector('.x, .cf-q').textContent);   // a folded box keeps the wrong idea as its summary
                 cur.text += ' ' + el.textContent;
             }
             const hrefs = [...lec.querySelectorAll('a')].map(a => a.getAttribute('href'));
