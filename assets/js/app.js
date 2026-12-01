@@ -26,7 +26,7 @@ function route(keepScroll) {
   if (lecObs) { lecObs.disconnect(); lecObs = null; }
   const [h, q] = location.hash.slice(1).split('?');
   const [id, tab] = h.split('-');
-  const qp = new URLSearchParams(q || ''), secOf = k => (/^(s\d+|sum)$/.test(qp.get(k) || '') ? qp.get(k) : null);
+  const qp = new URLSearchParams(q || ''), secOf = k => (/^(s\d+[a-z]?|sum)$/.test(qp.get(k) || '') ? qp.get(k) : null);
   const opts = { sec: secOf('s'), from: secOf('from'), preset: qp.get('p'), task: /^\d{1,2}$/.test(qp.get('t') || '') ? +qp.get('t') : null };
   const m = MODS.find(x => x.id === id);
   document.querySelectorAll('#mainnav a').forEach(a => {
@@ -171,6 +171,28 @@ function foldChecks(art) {
   });
 }
 
+/* "predict first": every section opens with a question about something you can see; the answer waits behind a button,
+   and a box marked data-see (its section's sim "try" link shows exactly this) also offers to see it there */
+function enhancePredict(art) {
+  art.querySelectorAll('.predict').forEach((box, k) => {
+    const pa = box.querySelector('.pa'); if (!pa || box.dataset.ready) return;
+    box.dataset.ready = '1';
+    box.insertAdjacentHTML('afterbegin', '<div class="tag">ทายก่อนอ่าน</div>');
+    let tryA = null;
+    for (let el = box.nextElementSibling; el && el.tagName !== 'H2' && !el.classList.contains('nextcards'); el = el.nextElementSibling) {
+      tryA = el.matches('a.try') ? el : el.querySelector('a.try');
+      if (tryA) break;
+    }
+    if (tryA && box.hasAttribute('data-see')) pa.insertAdjacentHTML('beforeend', ` <a class="predict-try" href="${tryA.getAttribute('href')}">เห็นกับตาในการจำลอง&nbsp;→</a>`);
+    pa.id = 'pa-' + k; pa.hidden = true; pa.tabIndex = -1;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn btn-ghost btn-sm predict-btn'; btn.textContent = 'ทายแล้ว ดูคำตอบ';
+    btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', pa.id);
+    btn.onclick = () => { pa.hidden = false; btn.remove(); pa.focus({ preventScroll: true }); };
+    pa.before(btn);
+  });
+}
+
 /* ── lecture ── */
 let lecObs = null, rescrollT = null, cancelRescroll = null;
 function renderLecture(tv, m, sec) {
@@ -194,17 +216,23 @@ function renderLecture(tv, m, sec) {
     const h = hs.filter(x => x.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
     if (h) a.setAttribute('href', a.getAttribute('href') + (a.getAttribute('href').includes('?') ? '&' : '?') + 'from=' + h.id + '&t=' + i);
   });
+  enhancePredict(art);
+  // the long chapters have rest points: sub-headings inside a section, listed under it
+  const parentOf = el => hs.filter(x => x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+  const subs = [...art.querySelectorAll('h3.sub')].map(h => ({ h, sec: parentOf(h) }));
   const mins = sectionMins(art);
   const total = mins.reduce((a, b) => a + b, 0);
   const title = h => h.textContent.replace(/^\d+/, '');
-  const links = hs.map((h, i) => `<a href="#${m.id}?s=${h.id}" data-t="${h.id}"><span>${title(h)}</span><span class="toc-min">~${mins[i]} นาที</span></a>`).join('')
+  const links = hs.map((h, i) => `<a href="#${m.id}?s=${h.id}" data-t="${h.id}"><span>${title(h)}</span><span class="toc-min">~${mins[i]} นาที</span></a>`
+      + subs.filter(x => x.sec === h).map(x => `<a class="toc-sub" href="#${m.id}?s=${x.h.id}" data-t="${x.h.id}"><span>${x.h.textContent}</span></a>`).join('')).join('')
     + (sum ? `<a class="toc-sum" href="#${m.id}?s=sum" data-t="sum"><span>สูตรสำคัญ</span><span class="toc-min">สรุปท้ายบท</span></a>` : '');
   $('#tocl').innerHTML = links;
   tv.querySelector('.toc .kicker').textContent = `ในบทนี้ · ~${total} นาที`;
   // coming back without a section link: offer the section the learner last read (never jump there by itself)
   const lastI = hs.findIndex(h => h.id === store.get('sec_' + m.id, ''));
-  if (!sec && lastI > 0) art.querySelector('h1').insertAdjacentHTML('afterend',
-    `<a class="resume" href="#${m.id}?s=${hs[lastI].id}"><span>อ่านต่อจากที่ค้างไว้</span><b>หัวข้อ ${lastI + 1} · ${title(hs[lastI])}&nbsp;→</b></a>`);
+  const lastSub = lastI >= 0 ? subs.find(x => x.h.id === store.get('sub_' + m.id, '') && x.sec === hs[lastI]) : null;
+  if (!sec && (lastI > 0 || lastSub)) art.querySelector('h1').insertAdjacentHTML('afterend',
+    `<a class="resume" href="#${m.id}?s=${lastSub ? lastSub.h.id : hs[lastI].id}"><span>อ่านต่อจากที่ค้างไว้</span><b>หัวข้อ ${lastI + 1} · ${title(hs[lastI])}${lastSub ? ' › ' + lastSub.h.textContent : ''}&nbsp;→</b></a>`);
   // phones and tablets: the TOC column is hidden, so a sticky bar names the current section and opens the list
   tv.insertAdjacentHTML('afterbegin', `<nav class="secbar" aria-label="หัวข้อในบทนี้"><div class="wrap secbar-in">
     <button class="secbtn" id="secbtn" aria-expanded="false" aria-controls="secmenu">
@@ -228,11 +256,13 @@ function renderLecture(tv, m, sec) {
     let i = 0;
     hs.forEach((h, k) => { if (h.getBoundingClientRect().top <= innerHeight * 0.3) i = k; });
     if (sum && sum.getBoundingClientRect().top <= innerHeight * 0.3) i = hs.length;   // the summary, after the last section
-    if (i === shown) return;
-    if (shown !== -1 && i < hs.length) store.set('sec_' + m.id, hs[i].id);   // only once the learner scrolls: the first paint is not reading
-    shown = i;
+    const sub = i < hs.length ? subs.filter(x => x.sec === hs[i] && x.h.getBoundingClientRect().top <= innerHeight * 0.3).pop() : null;
+    const key = i + (sub ? sub.h.id : '');
+    if (key === shown) return;
+    if (shown !== -1 && i < hs.length) { store.set('sec_' + m.id, hs[i].id); store.set('sub_' + m.id, sub ? sub.h.id : ''); }   // only once the learner scrolls: the first paint is not reading
+    shown = key;
     const on = i < hs.length ? hs[i].id : 'sum';
-    document.querySelectorAll('.toc a, .secmenu a').forEach(a => a.classList.toggle('on', a.dataset.t === on));
+    document.querySelectorAll('.toc a, .secmenu a').forEach(a => a.classList.toggle('on', a.dataset.t === on || !!(sub && a.dataset.t === sub.h.id)));
     if (i < hs.length) { $('#sbN').textContent = `${i + 1}/${hs.length}`; $('#sbT').textContent = title(hs[i]); $('#sbM').textContent = `~${mins[i]} นาที`; }
     else { $('#sbN').textContent = 'สรุป'; $('#sbT').textContent = 'สูตรสำคัญ'; $('#sbM').textContent = ''; }
   };

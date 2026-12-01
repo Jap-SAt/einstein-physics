@@ -97,14 +97,29 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .secmenu a{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:11px 10px;border-radius:10px;text-decoration:none;color:var(--text2);font-size:15px;line-height:1.4}
 .secmenu a:hover{background:var(--soft)}
 .secmenu a.on{background:var(--msoft);color:var(--ink);font-weight:500}
+.secmenu a.toc-sub{padding:8px 10px 8px 26px;font-size:14px}
 .secmenu .toc-min{flex:none;margin:0}
 .toc a:hover{color:var(--ink)}
 .toc a.on{border-color:var(--macc);color:var(--ink);font-weight:500}
+.toc a.toc-sub{padding:3px 0 3px 26px;font-size:13px}
+.toc a.toc-sub.on{font-weight:500}
 .toc a.toc-sum{margin-top:10px}
 .pick .mins{white-space:nowrap}
 .lec{font-size:17.5px;line-height:1.9}
 .lec h1{font-size:clamp(32px,4vw,42px);line-height:1.15;letter-spacing:-.025em;font-weight:700;margin:8px 0 16px}
 .lec h2{font-size:25px;font-weight:650;letter-spacing:-.015em;margin:60px 0 14px;scroll-margin-top:90px;line-height:1.35}
+/* rest points inside a long section */
+.lec h3.sub{font-size:19.5px;font-weight:650;letter-spacing:-.01em;line-height:1.4;margin:44px 0 12px;scroll-margin-top:90px}
+/* "predict first": the question that opens every section; the answer waits behind a button */
+.predict{margin:16px 0 28px;padding:14px 18px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:16px;line-height:1.75}
+.predict .tag{color:var(--macc);margin-bottom:2px}
+.predict p{margin:0}
+.predict .pq{font-weight:500;color:var(--ink)}
+.predict .pa{margin-top:8px;color:var(--text2)}
+.predict .pa:focus{outline:none}
+.predict-btn{margin-top:10px}
+.predict-try{white-space:nowrap;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.predict-try:hover{color:var(--macc)}
 .lec h2 .num{color:var(--macc);margin-right:10px;font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:500}
 .lec p{margin:0 0 16px}
 .lec ul{margin:0 0 18px;padding-left:22px;list-style:disc}
@@ -449,7 +464,7 @@ body.focus #focusExit{display:inline-flex}
   .lec-grid{grid-template-columns:minmax(0,1fr);padding-top:30px;gap:0}
   .toc{display:none}
   .secbar{display:block}
-  .lec h2,.sumbox{scroll-margin-top:130px}   /* clear the top bar and the section bar */
+  .lec h2,.lec h3.sub,.sumbox{scroll-margin-top:130px}   /* clear the top bar and the section bar */
   .nextcards{grid-template-columns:1fr}
   .qcard{padding:22px}
 }

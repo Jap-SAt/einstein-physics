@@ -399,7 +399,7 @@ async def test_lecture_section_nav():
     """TOC entries are real links with reading times; on phones a sticky bar names the current section."""
     s = await open_page('circuit')
     try:
-        toc = await s.page.evaluate("""() => [...document.querySelectorAll('#tocl a:not(.toc-sum)')].map(a => [a.getAttribute('href'), a.querySelector('.toc-min').textContent])""")
+        toc = await s.page.evaluate("""() => [...document.querySelectorAll('#tocl a:not(.toc-sum):not(.toc-sub)')].map(a => [a.getAttribute('href'), a.querySelector('.toc-min').textContent])""")
         assert [t[0] for t in toc] == ['#circuit?s=s%d' % i for i in range(1, 6)], toc
         assert all(t[1].startswith('~') and t[1].endswith('นาที') for t in toc), toc
         await s.page.focus('#tocl a[data-t="s3"]')
