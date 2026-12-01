@@ -448,6 +448,35 @@ async def test_document_title_names_the_chapter():
         await s.close()
 
 
+async def test_chapter_picker_and_next_card():
+    """Below 1280 px the top-bar chapter nav is hidden: the module header opens a chapter list instead."""
+    s = await open_page('circuit', viewport=(390, 844))
+    try:
+        assert await s.page.is_hidden('#chsheet')
+        await s.page.click('#chpick')
+        assert await s.page.get_attribute('#chpick', 'aria-expanded') == 'true'
+        rows = await s.page.evaluate("""() => [...document.querySelectorAll('#chsheet a')].map(a => [a.getAttribute('href'), a.getAttribute('aria-current')])""")
+        assert [r[0] for r in rows] == ['#mech', '#thermo', '#waves', '#estat', '#circuit', '#particle', '#em', '#atom', '#nuclear'], rows
+        assert [r[0] for r in rows if r[1] == 'page'] == ['#circuit'], rows
+        box = await s.page.evaluate("() => { const b = document.querySelector('.chsheet-in').getBoundingClientRect(); return [b.left, b.right, b.bottom, innerWidth, innerHeight]; }")
+        assert box[0] >= 0 and box[1] <= box[3] + 0.5 and abs(box[2] - box[4]) < 2, box   # a bottom sheet on phones
+        await s.page.keyboard.press('Escape')
+        assert await s.page.is_hidden('#chsheet')
+        await s.page.click('#chpick')
+        await s.page.click('#chsheet a[href="#atom"]')
+        await s.page.wait_for_timeout(500)
+        assert s.page.url.endswith('#atom'), s.page.url
+        assert await s.page.inner_text('.lec h1') == 'ฟิสิกส์อะตอม'
+        nxt = await s.page.get_attribute('.nextcards a.nc-next', 'href')
+        assert nxt == '#nuclear', nxt
+        await s.page.evaluate("() => { location.hash = '#nuclear'; }")
+        await s.page.wait_for_timeout(500)
+        assert await s.page.get_attribute('.nextcards a.nc-next', 'href') == '#home'
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
 async def test_mobile_scene_controls_readouts_together():
     """On a phone the scene, the slider being moved and the key readouts share one screen."""
     s = await open_sim(viewport=(390, 844))
@@ -779,7 +808,7 @@ async def test_lecture_content():
             }
             const hrefs = [...lec.querySelectorAll('a')].map(a => a.getAttribute('href'));
             return { secs: out, sum: !!lec.querySelector('.sumbox'), hrefs,
-                     text: lec.textContent, nuc: !!document.querySelector('#lec-nuclear').content.querySelector('h2#s3') }; }""")
+                     text: [...lec.children].filter(c => !c.classList.contains('nextcards')).map(c => c.textContent).join(' '), nuc: !!document.querySelector('#lec-nuclear').content.querySelector('h2#s3') }; }""")
         assert [x['id'] for x in r['secs']] == ['s1', 's2', 's3', 's4', 's5'], r['secs']
         for sec in r['secs']:
             assert sec['wx'] and all(w['n'] >= 2 for w in sec['wx']), (sec['id'], [w['n'] for w in sec['wx']])

@@ -93,18 +93,46 @@ function renderModule(m, tab, sec) {
   const tabs = [['learn', 'บทเรียน', m.id], ['sim', 'การจำลอง 3D', m.id + '-sim'], ['quiz', 'แบบฝึกหัด', m.id + '-quiz']];
   view.innerHTML = `
   <div class="modhead"><div class="wrap modhead-in">
-    <div class="flex items-center gap-3 min-w-0 mr-auto">
-      <span class="hidefocus" style="color:${m.acc}">${ICONS[m.id]}</span>
-      <div class="min-w-0"><div class="text-[12px] text-[var(--muted)]"><span class="mono">บทที่ ${m.no}</span> · ${m.en}</div><div class="font-semibold text-[16px] leading-tight truncate">${m.title}</div></div>
+    <div class="chpick-wrap min-w-0 mr-auto">
+      <button class="chpick" id="chpick" aria-haspopup="true" aria-expanded="false" aria-controls="chsheet" title="เปลี่ยนบท">
+        <span class="hidefocus" style="color:${m.acc}">${ICONS[m.id]}</span>
+        <span class="min-w-0"><span class="block text-[12px] text-[var(--muted)] truncate"><span class="mono">บทที่ ${m.no}</span> · ${m.en}</span><span class="block font-semibold text-[16px] leading-tight truncate">${m.title}</span></span>
+        <span class="chpick-chev" aria-hidden="true"></span>
+      </button>
+      <div class="chsheet" id="chsheet" hidden>${chapterList(m)}</div>
     </div>
     <nav class="tabs">${tabs.map(([k, l, h]) => `<a href="#${h}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</nav>
   </div></div>
   <div id="tabview"></div>`;
+  const pickBtn = $('#chpick'), sheet = $('#chsheet');
+  const openSheet = on => { sheet.hidden = !on; pickBtn.setAttribute('aria-expanded', on); document.body.classList.toggle('sheet-open', on); };
+  pickBtn.onclick = e => { e.stopPropagation(); openSheet(sheet.hidden); };
+  sheet.onclick = e => { if (e.target === sheet || e.target.closest('a')) openSheet(false); };
   const tv = $('#tabview');
   if (tab === 'learn') renderLecture(tv, m, sec);
   else if (tab === 'sim') renderSim(tv, m);
   else PracticeUI.render(tv, m);
 }
+
+/* chapter picker (the top-bar chapter nav is hidden below 1280 px): every chapter with its progress */
+function chapterList(cur) {
+  return `<div class="chsheet-in" role="menu" aria-label="เลือกบท">${GROUPS.map(g => `<div class="chsheet-grp">${g.title}</div>` +
+    MODS.filter(x => x.group === g.id).map(x => {
+      const t = PracticeUI.progressText(x.id), done = /^\d/.test(t);
+      return `<a role="menuitem" href="#${x.id}"${x.id === cur.id ? ' aria-current="page" class="on"' : ''} style="--ca:${x.acc}">
+        <span class="mono chs-no">${x.no}</span><span class="chs-t">${x.title}</span>${done ? `<span class="mono chs-p">${t}</span>` : ''}</a>`;
+    }).join('')).join('')}</div>`;
+}
+document.addEventListener('keydown', e => {   // Esc closes the chapter sheet wherever focus is
+  const sh = $('#chsheet');
+  if (e.key === 'Escape' && sh && !sh.hidden) { sh.hidden = true; $('#chpick').setAttribute('aria-expanded', 'false'); document.body.classList.remove('sheet-open'); $('#chpick').focus(); }
+});
+document.addEventListener('click', e => {   // outside click closes the chapter sheet
+  const sh = $('#chsheet');
+  if (sh && !sh.hidden && !e.target.closest('.chsheet-in') && !e.target.closest('#chpick')) {
+    sh.hidden = true; $('#chpick').setAttribute('aria-expanded', 'false'); document.body.classList.remove('sheet-open');
+  }
+});
 
 /* ── lecture ── */
 let lecObs = null, rescrollT = null, cancelRescroll = null;
@@ -114,9 +142,12 @@ function renderLecture(tv, m, sec) {
     <article class="lec" id="lec"><div class="kicker" style="color:${m.acc}">บทที่ ${m.no} · ${m.en}</div><h1>${m.title}</h1></article></div>`;
   const art = $('#lec');
   art.appendChild(tpl.content.cloneNode(true));
+  const nx = MODS[MODS.findIndex(x => x.id === m.id) + 1];
   art.insertAdjacentHTML('beforeend', `<div class="nextcards">
      <a href="#${m.id}-sim"><b>ลองในการจำลอง 3D →</b><span>ปรับค่าเองแล้วสังเกตผล</span></a>
-     <a href="#${m.id}-quiz"><b>ทำแบบฝึกหัด →</b><span>${(PRACTICE[m.id] || []).length ? `แบบฝึกหัด ${PRACTICE[m.id].length} ข้อ · ทำถูกแล้ว ${PracticeUI.solved(m.id).done}` : 'กำลังจัดทำ'}</span></a></div>`);
+     <a href="#${m.id}-quiz"><b>ทำแบบฝึกหัด →</b><span>${(PRACTICE[m.id] || []).length ? `แบบฝึกหัด ${PRACTICE[m.id].length} ข้อ · ทำถูกแล้ว ${PracticeUI.solved(m.id).done}` : 'กำลังจัดทำ'}</span></a>
+     ${nx ? `<a class="nc-next" href="#${nx.id}" style="--ca:${nx.acc};--cs:${nx.soft}"><b>บทถัดไป: บทที่ ${nx.no} ${nx.title}&nbsp;→</b><span>${nx.sub}</span></a>`
+          : `<a class="nc-next" href="#home"><b>เรียนครบทุกบทแล้ว · กลับหน้าแรก&nbsp;→</b><span>ทบทวนบทที่อยากกลับไปอ่าน หรือดูกำเนิดจักรวาลอีกครั้ง</span></a>`}</div>`);
   const hs = [...art.querySelectorAll('h2')];
   // reading time per section: technical Thai prose read with care, about 600 characters a minute;
   // each formula counts as a short phrase (its TeX source would overstate it)
