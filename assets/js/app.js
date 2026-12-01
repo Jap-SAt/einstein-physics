@@ -1,5 +1,5 @@
 /* ════════════════ router ════════════════
-   #home · #<id> (บทเรียน) · #<id>-sim (การจำลอง) · #<id>-quiz (แบบฝึกหัด; PracticeUI) */
+   #home · #<id> (บทเรียน; ?s=<section>) · #<id>-sim (การจำลอง; ?p=<preset>&from=<section>) · #<id>-quiz (แบบฝึกหัด; PracticeUI) */
 const view = $('#view');
 let currentSim = null;
 function stopSim() { if (currentSim) { try { currentSim.dispose(); } catch (e) {} currentSim = null; } }
@@ -24,9 +24,10 @@ function route(keepScroll) {
   stopSim();
   if (cancelRescroll) { cancelRescroll(); cancelRescroll = null; }
   if (lecObs) { lecObs.disconnect(); lecObs = null; }
-  const [h, q] = location.hash.slice(1).split('?');   // #<id>?s=<section>: lecture, scrolled to that h2
+  const [h, q] = location.hash.slice(1).split('?');
   const [id, tab] = h.split('-');
-  const sm = /^s=(s\d+)$/.exec(q || ''), sec = sm ? sm[1] : null;
+  const qp = new URLSearchParams(q || ''), secOf = k => (/^s\d+$/.test(qp.get(k) || '') ? qp.get(k) : null);
+  const opts = { sec: secOf('s'), from: secOf('from'), preset: qp.get('p') };
   const m = MODS.find(x => x.id === id);
   document.querySelectorAll('#mainnav a').forEach(a => a.classList.toggle('on', !!(m && a.dataset.id === m.id)));
   $('#readbar').style.width = '0';
@@ -36,7 +37,7 @@ function route(keepScroll) {
   document.title = `บทที่ ${m.no} ${m.title} · Einstein`;   // the tab and history name the chapter
   root.setProperty('--macc', m.acc);
   root.setProperty('--msoft', m.soft);
-  renderModule(m, tab === 'sim' || tab === 'quiz' ? tab : 'learn', sec);
+  renderModule(m, tab === 'sim' || tab === 'quiz' ? tab : 'learn', opts);
 }
 window.addEventListener('hashchange', () => route());
 
@@ -89,7 +90,7 @@ function renderHome() {
 }
 
 /* ════════════════ module page ════════════════ */
-function renderModule(m, tab, sec) {
+function renderModule(m, tab, opts) {
   const tabs = [['learn', 'บทเรียน', m.id], ['sim', 'การจำลอง 3D', m.id + '-sim'], ['quiz', 'แบบฝึกหัด', m.id + '-quiz']];
   view.innerHTML = `
   <div class="modhead"><div class="wrap modhead-in">
@@ -109,8 +110,8 @@ function renderModule(m, tab, sec) {
   pickBtn.onclick = e => { e.stopPropagation(); openSheet(sheet.hidden); };
   sheet.onclick = e => { if (e.target === sheet || e.target.closest('a')) openSheet(false); };
   const tv = $('#tabview');
-  if (tab === 'learn') renderLecture(tv, m, sec);
-  else if (tab === 'sim') renderSim(tv, m);
+  if (tab === 'learn') renderLecture(tv, m, opts.sec);
+  else if (tab === 'sim') renderSim(tv, m, opts);
   else PracticeUI.render(tv, m);
 }
 
@@ -149,6 +150,11 @@ function renderLecture(tv, m, sec) {
      ${nx ? `<a class="nc-next" href="#${nx.id}" style="--ca:${nx.acc};--cs:${nx.soft}"><b>บทถัดไป: บทที่ ${nx.no} ${nx.title}&nbsp;→</b><span>${nx.sub}</span></a>`
           : `<a class="nc-next" href="#home"><b>เรียนครบทุกบทแล้ว · กลับหน้าแรก&nbsp;→</b><span>ทบทวนบทที่อยากกลับไปอ่าน หรือดูกำเนิดจักรวาลอีกครั้ง</span></a>`}</div>`);
   const hs = [...art.querySelectorAll('h2')];
+  // a "try" link remembers the section it sits in, so the sim can offer the way back to it
+  art.querySelectorAll('a.try').forEach(a => {
+    const h = hs.filter(x => x.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+    if (h) a.setAttribute('href', a.getAttribute('href') + (a.getAttribute('href').includes('?') ? '&' : '?') + 'from=' + h.id);
+  });
   // reading time per section: technical Thai prose read with care, about 600 characters a minute;
   // each formula counts as a short phrase (its TeX source would overstate it)
   const mins = hs.map(h => {
@@ -164,6 +170,10 @@ function renderLecture(tv, m, sec) {
   const links = hs.map((h, i) => `<a href="#${m.id}?s=${h.id}" data-t="${h.id}"><span>${title(h)}</span><span class="toc-min">~${mins[i]} นาที</span></a>`).join('');
   $('#tocl').innerHTML = links;
   tv.querySelector('.toc .kicker').textContent = `ในบทนี้ · ~${total} นาที`;
+  // coming back without a section link: offer the section the learner last read (never jump there by itself)
+  const lastI = hs.findIndex(h => h.id === store.get('sec_' + m.id, ''));
+  if (!sec && lastI > 0) art.querySelector('h1').insertAdjacentHTML('afterend',
+    `<a class="resume" href="#${m.id}?s=${hs[lastI].id}"><span>อ่านต่อจากที่ค้างไว้</span><b>หัวข้อ ${lastI + 1} · ${title(hs[lastI])}&nbsp;→</b></a>`);
   // phones and tablets: the TOC column is hidden, so a sticky bar names the current section and opens the list
   tv.insertAdjacentHTML('afterbegin', `<nav class="secbar" aria-label="หัวข้อในบทนี้"><div class="wrap secbar-in">
     <button class="secbtn" id="secbtn" aria-expanded="false" aria-controls="secmenu">
@@ -186,7 +196,9 @@ function renderLecture(tv, m, sec) {
     raf = 0;
     let i = 0;
     hs.forEach((h, k) => { if (h.getBoundingClientRect().top <= innerHeight * 0.3) i = k; });
-    if (i === shown) return; shown = i;
+    if (i === shown) return;
+    if (shown !== -1) store.set('sec_' + m.id, hs[i].id);   // only once the learner scrolls: the first paint is not reading
+    shown = i;
     document.querySelectorAll('.toc a, .secmenu a').forEach(a => a.classList.toggle('on', a.dataset.t === hs[i].id));
     $('#sbN').textContent = `${i + 1}/${hs.length}`; $('#sbT').textContent = title(hs[i]); $('#sbM').textContent = `~${mins[i]} นาที`;
   };
@@ -228,7 +240,7 @@ const SIMS = {
   mech: () => simProjectile, thermo: () => simGas, waves: () => simRipple, estat: () => simEField, circuit: () => simCircuit,
   particle: () => simParticle, em: () => simEM, atom: () => simAtom, nuclear: () => simNuclear
 };
-function renderSim(tv, m) {
+function renderSim(tv, m, opts = {}) {
   tv.innerHTML = `<div class="sim-wrap" id="simwrap">
     <div class="sim-stage" id="stage">
       <div class="sim-tools">
@@ -262,6 +274,13 @@ function renderSim(tv, m) {
     showError('การจำลองนี้โหลดไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง');
     return;
   }
+  if (opts.preset && sim.preset) sim.preset(opts.preset);
+  // the way back to the lecture section this visit came from (a try link), else to the section last read
+  const back = opts.from || store.get('sec_' + m.id, '');
+  const tpl = document.getElementById('lec-' + m.id), hs = tpl ? [...tpl.content.querySelectorAll('h2')] : [];
+  const bi = hs.findIndex(h => h.id === back);
+  if (bi >= 0) panel.insertAdjacentHTML('afterbegin',
+    `<a class="backchip" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> กลับไปที่หัวข้อ ${bi + 1} · ${hs[bi].textContent.replace(/^\d+/, '')}</a>`);
   U.group('มุมมองและขนาด');
   U.slider({ label: 'ขนาดวัตถุ (scale)', min: 0.25, max: 4, step: 0.05, value: 1, fmt: x => '×' + x.toFixed(2) }, x => host.world.scale.setScalar(x));
   U.note('ซูมได้อิสระด้วยล้อเมาส์หรือสองนิ้ว ส่วนแถบ scale ขยายวัตถุทั้งฉากโดยไม่เปลี่ยนมุมกล้อง');

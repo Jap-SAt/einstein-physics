@@ -60,11 +60,11 @@ async def test_try_link_is_a_card():
     try:
         r = await s.page.evaluate("""() => { const a = document.querySelector('#lec a.try'); const c = getComputedStyle(a);
             return { href: a.getAttribute('href'), display: c.display, border: c.borderTopWidth, h: a.getBoundingClientRect().height }; }""")
-        assert r['href'] == '#mech-sim', r
+        assert r['href'].startswith('#mech-sim?p=angle30&from=s'), r
         assert r['display'] == 'flex' and r['border'] == '1px' and r['h'] >= 44, r
         await s.page.click('#lec a.try')
         await s.page.wait_for_timeout(600)
-        assert s.page.url.endswith('#mech-sim'), s.page.url
+        assert '#mech-sim?p=angle30&from=s' in s.page.url, s.page.url
     finally:
         await s.close()
 

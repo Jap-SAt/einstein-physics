@@ -664,6 +664,16 @@ function simEField(host, U) {
   };
 
   return {
+    // lecture "try" links: #estat-sim?p=dipole, or dipole-mid (the probe already at the midpoint)
+    preset(name) {
+      if (name !== 'dipole' && name !== 'dipole-mid') return false;
+      preset('dipole');
+      if (name === 'dipole-mid') {
+        if (st.mode !== 'probe') modeBox.querySelector('button[data-v="probe"]').click();
+        st.probe = { x: 0, z: 0 }; readProbe();
+      }
+      return true;
+    },
     toggle() { st.play = !st.play; return st.play; },
     dispose() {
       fullDone = true; dirtyFast = false; endDrag(); clearTimeout(msgTimer); clearTimeout(dvFlashTimer);   // no full re-trace while leaving

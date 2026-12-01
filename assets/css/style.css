@@ -200,6 +200,13 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
 .try::after{content:'';position:absolute;left:16px;top:50%;width:34px;height:34px;margin-top:-17px;background:var(--macc);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M14 11.5v11l9-5.5z'/%3E%3C/svg%3E") center/34px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M14 11.5v11l9-5.5z'/%3E%3C/svg%3E") center/34px no-repeat}
 .try:hover{border-color:var(--line-strong);box-shadow:0 6px 22px rgba(20,20,10,.06);transform:translateY(-1px)}
 .try:focus-visible{outline:2px solid var(--macc);outline-offset:2px}
+/* back to the lecture: a resume card under the chapter title, and a chip at the top of the sim panel */
+.resume{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:14px 0 4px;padding:10px 14px;border-radius:12px;background:var(--msoft);font-size:14px;line-height:1.5;color:var(--text2);text-decoration:none}
+.resume b{color:var(--ink);font-weight:600}
+.resume:hover b{text-decoration:underline;text-underline-offset:3px}
+.resume:focus-visible,.backchip:focus-visible{outline:2px solid var(--macc);outline-offset:2px}
+.backchip{display:inline-flex;gap:6px;align-items:baseline;max-width:100%;margin:0 0 14px;padding:5px 12px;border-radius:999px;background:var(--msoft);font-size:13px;line-height:1.45;color:var(--ink);text-decoration:none}
+.backchip:hover{text-decoration:underline;text-underline-offset:3px}
 .sumbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 24px;margin-top:56px}
 .sumbox h3{font-weight:650;font-size:18px;margin:0 0 6px}
 .sumbox .row{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid var(--soft);font-size:15px;align-items:center;flex-wrap:wrap}

@@ -598,7 +598,7 @@ async def test_lecture_content():
                 else if (cur && el.classList.contains('wx')) cur.wx.push(el.querySelectorAll('.wx-steps > li').length);
                 else if (cur) cur.check++;
             }
-            return { secs: out, sum: !!lec.querySelector('.sumbox'), sim: !!lec.querySelector('a.try[href="#estat-sim"]') }; }""")
+            return { secs: out, sum: !!lec.querySelector('.sumbox'), sim: !!lec.querySelector('a.try[href^="#estat-sim"]') }; }""")
         assert [x['id'] for x in r['secs']] == ['s1', 's2', 's3', 's4', 's5'], r
         for sec in r['secs']:
             assert sec['wx'] and all(n >= 2 for n in sec['wx']), sec
