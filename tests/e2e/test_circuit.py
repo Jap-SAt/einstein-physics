@@ -15,7 +15,7 @@ async def test_home_order():
         assert by['circuit'][1:] == ['05', 'ไฟฟ้ากระแสและวงจร', 'classic'], by['circuit']
         assert by['particle'][1] == '06' and by['particle'][3] == 'modern', by['particle']
         assert by['nuclear'][1] == '09', by['nuclear']
-        sub = await s.page.evaluate("() => document.querySelector('a.pick[href=\"#circuit\"] .s').textContent.trim()")
+        sub = await s.page.evaluate("() => document.querySelector('a.pick[href=\"#circuit\"] .s').textContent.trim().replace(/^~\d+ นาที · /, '')")
         assert sub == 'กระแส · กฎของโอห์ม · อนุกรมและขนาน · เคอร์ชอฟฟ์ · วงจร RC', sub
         assert not s.errors, s.errors
     finally:
@@ -399,7 +399,7 @@ async def test_lecture_section_nav():
     """TOC entries are real links with reading times; on phones a sticky bar names the current section."""
     s = await open_page('circuit')
     try:
-        toc = await s.page.evaluate("""() => [...document.querySelectorAll('#tocl a')].map(a => [a.getAttribute('href'), a.querySelector('.toc-min').textContent])""")
+        toc = await s.page.evaluate("""() => [...document.querySelectorAll('#tocl a:not(.toc-sum):not(.toc-sub)')].map(a => [a.getAttribute('href'), a.querySelector('.toc-min').textContent])""")
         assert [t[0] for t in toc] == ['#circuit?s=s%d' % i for i in range(1, 6)], toc
         assert all(t[1].startswith('~') and t[1].endswith('นาที') for t in toc), toc
         await s.page.focus('#tocl a[data-t="s3"]')
@@ -413,7 +413,8 @@ async def test_lecture_section_nav():
     s = await open_page('circuit', viewport=(390, 844))
     try:
         assert await s.page.evaluate("() => getComputedStyle(document.querySelector('.secbar')).display") != 'none'
-        for y, want in [(0, '1/5'), (999999, '5/5')]:
+        y5 = await s.page.evaluate("() => document.getElementById('s5').getBoundingClientRect().top + scrollY - 150")
+        for y, want in [(0, '1/5'), (y5, '5/5'), (999999, 'สรุป')]:   # the page ends on the formula summary
             await s.page.evaluate("(y) => window.scrollTo(0, y)", y)
             await s.page.wait_for_timeout(300)
             assert await s.page.inner_text('#sbN') == want, (y, want)
@@ -448,23 +449,95 @@ async def test_document_title_names_the_chapter():
         await s.close()
 
 
+async def test_chapter_picker_and_next_card():
+    """Below 1280 px the top-bar chapter nav is hidden: the module header opens a chapter list instead."""
+    s = await open_page('circuit', viewport=(390, 844))
+    try:
+        assert await s.page.is_hidden('#chsheet')
+        await s.page.click('#chpick')
+        assert await s.page.get_attribute('#chpick', 'aria-expanded') == 'true'
+        rows = await s.page.evaluate("""() => [...document.querySelectorAll('#chsheet a')].map(a => [a.getAttribute('href'), a.getAttribute('aria-current')])""")
+        assert [r[0] for r in rows] == ['#mech', '#thermo', '#waves', '#estat', '#circuit', '#particle', '#em', '#atom', '#nuclear'], rows
+        assert [r[0] for r in rows if r[1] == 'page'] == ['#circuit'], rows
+        box = await s.page.evaluate("() => { const b = document.querySelector('.chsheet-in').getBoundingClientRect(); return [b.left, b.right, b.bottom, innerWidth, innerHeight]; }")
+        assert box[0] >= 0 and box[1] <= box[3] + 0.5 and abs(box[2] - box[4]) < 2, box   # a bottom sheet on phones
+        await s.page.keyboard.press('Escape')
+        assert await s.page.is_hidden('#chsheet')
+        await s.page.click('#chpick')
+        await s.page.click('#chsheet a[href="#atom"]')
+        await s.page.wait_for_timeout(500)
+        assert s.page.url.endswith('#atom'), s.page.url
+        assert await s.page.inner_text('.lec h1') == 'ฟิสิกส์อะตอม'
+        nxt = await s.page.get_attribute('.nextcards a.nc-next', 'href')
+        assert nxt == '#nuclear', nxt
+        await s.page.evaluate("() => { location.hash = '#nuclear'; }")
+        await s.page.wait_for_timeout(500)
+        assert await s.page.get_attribute('.nextcards a.nc-next', 'href') == '#home'
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+async def test_desktop_key_values_head_the_panel():
+    """Desktop: the key numbers sit in a bar heading the panel column, outside its scroll, so the full readout box no
+    longer sticks over the controls; clicking the bar scrolls the panel to the box."""
+    s = await open_sim(viewport=(1440, 900))
+    try:
+        r = await s.page.evaluate("""() => { const b = e => e.getBoundingClientRect(), st = b(document.querySelector('.sim-strip')), pn = b(document.querySelector('#panel'));
+            return { strip: [st.left, st.top, st.bottom], panel: [pn.left, pn.top], key: getComputedStyle(document.querySelector('.ro-key')).position,
+                     text: document.querySelector('.sim-strip').textContent }; }""")
+        assert abs(r['strip'][0] - r['panel'][0]) < 1 and abs(r['strip'][2] - r['panel'][1]) < 1, r   # right above the panel, same column
+        assert r['key'] == 'static' and 'R' in r['text'] and 'A' in r['text'], r
+        await s.page.click('.sim-strip')
+        await s.page.wait_for_timeout(900)
+        r = await s.page.evaluate("""() => { const k = document.querySelector('.ro-key').getBoundingClientRect(), pn = document.querySelector('#panel');
+            return { off: k.top - pn.getBoundingClientRect().top, scrolled: pn.scrollTop, page: scrollY }; }""")
+        assert 0 <= r['off'] < 40 and r['scrolled'] > 0 and r['page'] == 0, r
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
 async def test_mobile_scene_controls_readouts_together():
-    """On a phone the scene, the slider being moved and the key readouts share one screen."""
+    """On a phone the scene, the slider being moved and the key numbers share one screen:
+    the numbers ride in a one-line strip under the sticky scene, mirroring the full readout box."""
     s = await open_sim(viewport=(390, 844))
     try:
+        # on load nothing sticky sits over the panel: the scene picker is in plain view
+        r = await s.page.evaluate("""() => {
+            const b = e => e.getBoundingClientRect(), strip = b(document.querySelector('.sim-strip')), seg = b(document.querySelector('#panel .seg'));
+            return { strip: [strip.top, strip.bottom, strip.height], seg: [seg.top, seg.bottom], vh: innerHeight,
+                     keySticky: getComputedStyle(document.querySelector('.ro-key')).position };
+        }""")
+        assert r['strip'][2] < 48, r                                     # one line, not a box
+        assert r['seg'][0] >= r['strip'][1] and r['seg'][1] <= r['vh'], r  # scene picker visible, not covered
+        assert r['keySticky'] == 'static', r                             # the full box scrolls with the panel
         for i in range(3):
             r = await s.page.evaluate("""(i) => {
                 const sl = [...document.querySelectorAll('#panel input[type=range]')].filter(e => e.offsetParent)[i];
                 const box = e => { const b = e.getBoundingClientRect(); return [b.top, b.bottom]; };
-                // scroll the slider to just below the scene, as a learner would before dragging it
-                window.scrollBy(0, box(sl)[0] - box(document.querySelector('#stage'))[1] - 24);
+                // scroll the slider to just below the strip, as a learner would before dragging it
+                window.scrollBy(0, box(sl)[0] - box(document.querySelector('.sim-strip'))[1] - 24);
                 return { vh: innerHeight, stage: box(document.querySelector('#stage')), slider: box(sl),
-                         key: box(document.querySelector('.ro-key')) };
+                         strip: box(document.querySelector('.sim-strip')) };
             }""", i)
             vh = r['vh']
-            assert r['stage'][0] >= 0 and r['stage'][1] <= vh, r          # scene fully on screen
-            assert r['stage'][1] <= r['slider'][0] and r['slider'][1] <= vh, r   # slider visible below it
-            assert r['key'][0] >= r['stage'][1] - 1 and r['key'][1] <= vh + 1, r  # key readouts on screen
+            assert r['stage'][0] >= 0 and r['stage'][1] <= vh, r              # scene fully on screen
+            assert abs(r['strip'][0] - r['stage'][1]) <= 1, r                 # strip right under it
+            assert r['strip'][1] <= r['slider'][0] and r['slider'][1] <= vh, r  # slider visible below both
+        # the strip follows the numbers in the box
+        r = await s.page.evaluate("""async () => {
+            __ck.setParam('R1', 4); await new Promise(f => setTimeout(f, 60));
+            const v = k => document.querySelector(`.sim-strip [data-k="${k}"]`).textContent, b = k => document.querySelector(`.ro-key [data-k="${k}"]`).textContent;
+            return { strip: ['Rt', 'It', 'Vt'].map(v), box: ['Rt', 'It', 'Vt'].map(b) };
+        }""")
+        assert r['strip'] == r['box'] and '4.00' in r['strip'][0], r
+        # tapping the strip brings the full box into view below it
+        await s.page.click('.sim-strip')
+        await s.page.wait_for_timeout(900)
+        r = await s.page.evaluate("""() => { const k = document.querySelector('.ro-key').getBoundingClientRect(), st = document.querySelector('.sim-strip').getBoundingClientRect();
+            return { key: [k.top, k.bottom], strip: st.bottom, vh: innerHeight }; }""")
+        assert r['key'][0] >= r['strip'] - 1 and r['key'][0] < r['vh'] - 60, r
         assert not s.errors, s.errors
     finally:
         await s.close()
@@ -774,12 +847,12 @@ async def test_lecture_content():
                 if (!cur) continue;
                 if (el.classList.contains('wx')) cur.wx.push({ n: el.querySelectorAll('.wx-steps > li').length,
                     q: el.querySelector('.wx-q').innerHTML, all: el.innerHTML });
-                else if (el.classList.contains('check')) cur.x.push(el.querySelector('.x').textContent);
+                else if (el.classList.contains('check')) cur.x.push(el.querySelector('.x, .cf-q').textContent);   // a folded box keeps the wrong idea as its summary
                 cur.text += ' ' + el.textContent;
             }
             const hrefs = [...lec.querySelectorAll('a')].map(a => a.getAttribute('href'));
             return { secs: out, sum: !!lec.querySelector('.sumbox'), hrefs,
-                     text: lec.textContent, nuc: !!document.querySelector('#lec-nuclear').content.querySelector('h2#s3') }; }""")
+                     text: [...lec.children].filter(c => !c.classList.contains('nextcards')).map(c => c.textContent).join(' '), nuc: !!document.querySelector('#lec-nuclear').content.querySelector('h2#s3') }; }""")
         assert [x['id'] for x in r['secs']] == ['s1', 's2', 's3', 's4', 's5'], r['secs']
         for sec in r['secs']:
             assert sec['wx'] and all(w['n'] >= 2 for w in sec['wx']), (sec['id'], [w['n'] for w in sec['wx']])

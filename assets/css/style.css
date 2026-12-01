@@ -1,8 +1,8 @@
 /* Einstein — custom styles (layout, lecture, simulation panel, quiz) */
 :root{
   --bg:#f6f5f1; --ink:#17191e; --muted:#656973; --line:#e4e1d9; --card:#fff; --soft:#efede7;
-  --a1:#3a5bd9; --a1s:#e8eefc; --a2:#cf5f2a; --a2s:#fcede4; --a3:#6a4cd6; --a3s:#eeeafc; --a4:#2b8a4e; --a4s:#e5f3ea;
-  --a5:#0f8486; --a5s:#e1f2f1; --a6:#c0396b; --a6s:#fbe8ef; --a7:#1f7fb8; --a7s:#e3f1fa; --a8:#8f630a; --a8s:#f8efd6; --a9:#566f10; --a9s:#eef3d8;
+  --a1:#3a5bd9; --a1s:#e8eefc; --a2:#b54706; --a2s:#fcede4; --a3:#6a4cd6; --a3s:#eeeafc; --a4:#147a3f; --a4s:#e5f3ea;
+  --a5:#007678; --a5s:#e1f2f1; --a6:#bc3568; --a6s:#fbe8ef; --a7:#0070a9; --a7s:#e3f1fa; --a8:#8f630a; --a8s:#f8efd6; --a9:#566f10; --a9s:#eef3d8;
   --card:#fff; --text2:#3a3e47; --stage:#fbfaf7; --topbar:rgba(255,255,255,.94); --tabbg:rgba(255,255,255,.6);
   --macc:var(--ink); --msoft:var(--soft);
   /* semantic roles: strong hairline, softened display ink, right/wrong states (text, fill, tint), hairline on panels */
@@ -24,6 +24,13 @@ html.dark body{transition:background .6s ease,color .6s ease}
 *{box-sizing:border-box}
 html,body{background:var(--bg);color:var(--ink)}
 body{margin:0;font-family:'Inter','IBM Plex Sans Thai',system-ui,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+/* browser-drawn surfaces follow the theme: native controls and scrollbars, selection, keyboard focus, the caret */
+:root{color-scheme:light}
+html.dark{color-scheme:dark}
+html{scrollbar-color:var(--line-strong) transparent}
+::selection{background:color-mix(in srgb,var(--macc) 24%,transparent);color:var(--ink)}
+:focus-visible{outline:2px solid var(--macc);outline-offset:2px}
+input,textarea{caret-color:var(--macc)}
 .mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 a{color:inherit}
 button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0;margin:0}
@@ -56,10 +63,22 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .pick .t{font-weight:600;font-size:16px;line-height:1.35}
 .pick .s{font-size:13.5px;color:var(--muted)}
 .badge{font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
-.step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
-.step .n{font-size:12px;color:var(--muted);font-weight:600}
-.step h3{font-weight:650;font-size:18px;margin:6px 0 4px}
-.step p{font-size:14.5px;color:var(--muted);margin:0}
+/* how far a chapter has been read: a thin bar in the chapter colour along the card's foot */
+.pick{position:relative}
+.pick-bar{position:absolute;left:16px;right:16px;bottom:5px;height:3px;border-radius:2px;background:var(--soft);overflow:hidden}
+.pick-bar i{display:block;height:100%;border-radius:inherit}
+/* home: the sample "guess before you read" question */
+.home-resume{margin-top:22px;max-width:540px}
+.tryq{max-width:760px;margin:0 auto;padding:28px 32px;background:var(--card);border:1px solid var(--line);border-radius:20px}
+.tryq-h{font-size:clamp(22px,2.4vw,28px);font-weight:700;letter-spacing:-.015em;line-height:1.3;margin:0}
+.tryq-lead{font-size:14.5px;color:var(--muted);margin:6px 0 20px}
+.tryq-q{font-size:19px;font-weight:500;line-height:1.65;margin:0 0 14px;color:var(--ink)}
+.tryq-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tryq-opts .opt{margin:0}
+.tryq-out .try{margin:14px 0 0}
+.tryq-read{display:inline-block;margin-top:12px;font-size:14.5px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.tryq-read:hover{color:var(--macc)}
+@media (max-width:640px){.tryq{padding:22px 18px;border-radius:16px}.tryq-opts{grid-template-columns:1fr}}
 
 /* ── module header ── */
 .modhead{background:var(--msoft);border-bottom:1px solid var(--line)}
@@ -90,12 +109,29 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .secmenu a{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:11px 10px;border-radius:10px;text-decoration:none;color:var(--text2);font-size:15px;line-height:1.4}
 .secmenu a:hover{background:var(--soft)}
 .secmenu a.on{background:var(--msoft);color:var(--ink);font-weight:500}
+.secmenu a.toc-sub{padding:8px 10px 8px 26px;font-size:14px}
 .secmenu .toc-min{flex:none;margin:0}
 .toc a:hover{color:var(--ink)}
 .toc a.on{border-color:var(--macc);color:var(--ink);font-weight:500}
+.toc a.toc-sub{padding:3px 0 3px 26px;font-size:13px}
+.toc a.toc-sub.on{font-weight:500}
+.toc a.toc-sum{margin-top:10px}
+.pick .mins{white-space:nowrap}
 .lec{font-size:17.5px;line-height:1.9}
 .lec h1{font-size:clamp(32px,4vw,42px);line-height:1.15;letter-spacing:-.025em;font-weight:700;margin:8px 0 16px}
 .lec h2{font-size:25px;font-weight:650;letter-spacing:-.015em;margin:60px 0 14px;scroll-margin-top:90px;line-height:1.35}
+/* rest points inside a long section */
+.lec h3.sub{font-size:19.5px;font-weight:650;letter-spacing:-.01em;line-height:1.4;margin:44px 0 12px;scroll-margin-top:90px}
+/* "predict first": the question that opens every section; the answer waits behind a button */
+.predict{margin:16px 0 28px;padding:14px 18px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:16px;line-height:1.75}
+.predict .tag{color:var(--macc);margin-bottom:2px}
+.predict p{margin:0}
+.predict .pq{font-weight:500;color:var(--ink)}
+.predict .pa{margin-top:8px;color:var(--text2)}
+.predict .pa:focus{outline:none}
+.predict-btn{margin-top:10px}
+.predict-try{white-space:nowrap;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.predict-try:hover{color:var(--macc)}
 .lec h2 .num{color:var(--macc);margin-right:10px;font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:500}
 .lec p{margin:0 0 16px}
 .lec ul{margin:0 0 18px;padding-left:22px;list-style:disc}
@@ -156,7 +192,16 @@ html.dark .fig .u{fill:#5ccb8b}
 html.dark .fig .qsign2{fill:#0c0d10}
 .fig .flowC{fill:var(--muted);opacity:.45;stroke:none}
 .fig figcaption{max-width:560px;margin:10px auto 0;font-size:14px;line-height:1.7;color:var(--muted);text-align:center}
-.eq{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 18px;margin:20px 0;overflow-x:auto}
+/* a set of formulas: each sits on one row while they fit and wraps on narrow screens; a formula still wider than the box
+   scrolls inside it, and an edge shadow shows on the side that has more (it hides once scrolled there) */
+.eq{display:flex;flex-wrap:wrap;align-items:center;column-gap:2em;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:20px 0;overflow-x:auto;
+  background:linear-gradient(to right,var(--card) 40%,transparent) left center/28px 100% no-repeat local,
+    linear-gradient(to left,var(--card) 40%,transparent) right center/28px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--ink) 18%,transparent),transparent) left center/12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--ink) 18%,transparent),transparent) right center/12px 100% no-repeat scroll,
+    var(--card)}
+.lec .eq>mjx-container[display="true"]{margin:.5em auto !important;flex:none}   /* auto side margins centre a row without hiding an overflowing formula's start; !important beats the .lec display-math rule below */
+@media (max-width:640px){.eq{padding-inline:12px;column-gap:1.4em}}
 .feyn{border-radius:14px;padding:16px 20px;margin:24px 0;background:var(--msoft);font-size:16.5px;line-height:1.8}
 .check{border:1px dashed var(--line-strong);border-radius:14px;padding:14px 20px;margin:24px 0;font-size:15.5px;line-height:1.75}
 .check p{margin:4px 0}
@@ -164,6 +209,16 @@ html.dark .fig .qsign2{fill:#0c0d10}
 .feyn .tag{color:var(--macc)}
 .check .x b{color:var(--no)}
 .check .ok b{color:var(--ok)}
+/* a folded extra misconception: the wrong idea is the summary, the fix opens below it */
+details.check-fold{padding:0}
+details.check-fold summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:12px 20px;align-items:baseline}
+details.check-fold summary::-webkit-details-marker{display:none}
+details.check-fold summary::before{content:"＋";width:1em;text-align:center;color:var(--macc);font-weight:600}
+details.check-fold[open] summary::before{content:"−"}
+details.check-fold .cf-q{color:var(--ink)}
+details.check-fold .cf-q::before{content:"เข้าใจผิด: ";font-weight:600;color:var(--no)}
+details.check-fold>p{margin:0 20px 12px 46px}
+details.check-fold summary:focus-visible{outline:2px solid var(--macc);outline-offset:-2px;border-radius:13px}
 details.ex{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:22px 0;font-size:16px}
 details.ex summary{cursor:pointer;padding:14px 18px;font-weight:500;list-style:none;display:flex;gap:10px;align-items:flex-start}
 details.ex summary::-webkit-details-marker{display:none}
@@ -200,11 +255,50 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
 .try::after{content:'';position:absolute;left:16px;top:50%;width:34px;height:34px;margin-top:-17px;background:var(--macc);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M14 11.5v11l9-5.5z'/%3E%3C/svg%3E") center/34px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M14 11.5v11l9-5.5z'/%3E%3C/svg%3E") center/34px no-repeat}
 .try:hover{border-color:var(--line-strong);box-shadow:0 6px 22px rgba(20,20,10,.06);transform:translateY(-1px)}
 .try:focus-visible{outline:2px solid var(--macc);outline-offset:2px}
-.sumbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 24px;margin-top:56px}
+/* back to the lecture: a resume card under the chapter title, and a chip at the top of the sim panel */
+.resume{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:14px 0 4px;padding:10px 14px;border-radius:12px;background:var(--msoft);font-size:14px;line-height:1.5;color:var(--text2);text-decoration:none}
+.resume b{color:var(--ink);font-weight:600}
+.resume:hover b{text-decoration:underline;text-underline-offset:3px}
+.resume:focus-visible,.backchip:focus-visible{outline:2px solid var(--macc);outline-offset:2px}
+.backchip{display:inline-flex;gap:6px;align-items:baseline;max-width:100%;margin:0 0 14px;padding:5px 12px;border-radius:999px;background:var(--msoft);font-size:13px;line-height:1.45;color:var(--ink);text-decoration:none}
+.backchip:hover{text-decoration:underline;text-underline-offset:3px}
+/* the task a lecture "try" link sent the learner to do, at the top of the sim panel */
+.mission{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:var(--msoft);border:1px solid color-mix(in srgb,var(--macc) 26%,transparent)}
+.mission-from{font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--macc);margin-bottom:3px}
+.mission-t{margin:0;font-size:14.5px;line-height:1.6;font-weight:500;color:var(--ink)}
+.mission-back{display:inline-flex;gap:6px;margin-top:8px;font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.mission-back:hover{color:var(--macc)}
+.sumbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 24px;margin-top:56px;scroll-margin-top:90px}
 .sumbox h3{font-weight:650;font-size:18px;margin:0 0 6px}
 .sumbox .row{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid var(--soft);font-size:15px;align-items:center;flex-wrap:wrap}
 .sumbox .row:last-child{border-bottom:0}
 .nextcards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.nextcards a.nc-next{grid-column:1/-1;background:var(--card);border:1px solid var(--line)}
+.nextcards a.nc-next b{color:var(--ca,var(--ink))}
+.nextcards a.nc-next:hover{border-color:var(--line-strong)}
+/* chapter picker in the module header */
+.chpick-wrap{position:relative}
+@media (min-width:641px){.chpick>.min-w-0{flex:none}}   /* room to spare: the chapter line must not shrink into an ellipsis (phones still truncate) */
+.chpick{display:flex;align-items:center;gap:12px;max-width:100%;text-align:left;padding:6px 10px 6px 6px;margin-left:-6px;border-radius:12px;transition:background .15s}
+.chpick:hover{background:var(--tabbg)}
+.chpick:focus-visible{outline:2px solid var(--macc);outline-offset:2px}
+.chpick-chev{flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s ease;margin-left:2px}
+.chpick[aria-expanded=true] .chpick-chev{transform:rotate(-135deg) translateY(-1px)}
+.chsheet{position:absolute;top:calc(100% + 6px);left:0;z-index:50}
+.chsheet-in{width:340px;max-height:70vh;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 36px rgba(20,20,10,.16);padding:8px}
+.chsheet-grp{font-size:12px;font-weight:600;color:var(--muted);padding:10px 10px 4px}
+.chsheet a{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border-radius:10px;text-decoration:none;color:var(--text2);font-size:15px;line-height:1.35}
+.chsheet a:hover{background:var(--soft)}
+.chsheet a.on{background:var(--msoft);color:var(--ink);font-weight:600}
+.chsheet a:focus-visible{outline:2px solid var(--macc);outline-offset:-2px}
+.chs-no{font-size:12.5px;color:var(--ca)}
+.chs-p{font-size:12px;color:var(--muted)}
+@media (max-width:640px){
+  .chsheet{position:fixed;inset:0;top:0;z-index:60;background:rgba(10,10,14,.38);display:flex;align-items:flex-end}
+  .chsheet[hidden]{display:none}
+  .chsheet-in{width:100%;max-height:80svh;border-radius:18px 18px 0 0;border-bottom:0;padding:10px 10px calc(14px + env(safe-area-inset-bottom))}
+  body.sheet-open{overflow:hidden}
+}
 .nextcards a{display:block;padding:18px 20px;border-radius:14px;background:var(--msoft);text-decoration:none}
 .nextcards a b{display:block;font-size:16px}
 .nextcards a span{font-size:13.5px;color:var(--muted)}
@@ -220,6 +314,18 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
 .zoomtag{position:absolute;right:16px;top:14px;font-size:12px;background:var(--topbar);padding:5px 9px;border-radius:8px;color:var(--muted);pointer-events:none}
 @media (max-width:420px){.zoomtag{right:auto;left:16px;top:58px}}
 .sim-panel{border-left:1px solid var(--line);background:var(--card);overflow-y:auto;padding:22px 22px 48px}
+.sim-strip{display:none}
+/* the sim's key numbers, mirrored from its first readout box. Desktop: a bar heading the panel column, outside the
+   panel's scroll, so they stay in view without covering a control; phones: a strip under the sticky scene (below) */
+.sim-wrap{grid-template-rows:auto minmax(0,1fr)}
+.sim-stage{grid-row:1/3}
+.sim-panel{grid-column:2;grid-row:2}
+.sim-strip[hidden]+.sim-panel{grid-row:1/3}
+.sim-strip:not([hidden]){display:flex;flex-wrap:wrap;gap:4px 20px;grid-column:2;grid-row:1;padding:10px 22px;border-left:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--card);font-size:13px;line-height:1.4;cursor:pointer}
+.ss{display:inline-flex;align-items:baseline;gap:6px}
+.ss-k{color:var(--muted)}
+.ss-v{color:var(--ink);font-size:12.5px}
+.ro-key.has-strip{position:static;box-shadow:none}
 .p-title{font-weight:650;font-size:17px;line-height:1.35}
 .p-sub{font-size:13px;color:var(--muted);margin-top:3px}
 .p-group{font-size:11.5px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);margin:24px 0 4px}
@@ -296,6 +402,11 @@ input[type=range]{width:100%;accent-color:var(--macc);height:18px}
 .fb.ans{margin-top:10px;background:var(--card);border:1px solid var(--line)}
 .fb.ans .px-e{margin-top:0}
 .fb.ans .px-lab{color:var(--ok)}
+/* links back to the lecture section an item practises, under a wrong answer or an opened solution */
+.px-review{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-top:12px;font-size:14.5px;line-height:1.5}
+.px-review .px-lab{flex-basis:100%;margin:0}
+.px-review a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.px-review a:hover{color:var(--macc)}
 .fb b{display:block;margin-bottom:2px}
 
 /* ── practice ladder (practice-ui.js) ── */
@@ -348,6 +459,7 @@ input[type=range]{width:100%;accent-color:var(--macc);height:18px}
 .px-solution li{margin:6px 0}
 .px-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:22px}
 .px-gap{flex:1}
+.px-actions .px-next{margin-left:auto}   /* wrapped onto its own row on a phone, the next step still sits at the right */
 @media (max-width:640px){
   .px-row{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"head head head" "dots count go";padding:14px}
   .px-dots{gap:4px}
@@ -364,18 +476,26 @@ body.focus #focusExit{display:inline-flex}
 
 @media (max-width:900px){
   /* phones: the scene sticks under the top bar while the controls scroll beneath it,
-     and the key readouts stick to the bottom edge, so cause and effect share one screen */
+     with the key readouts in a strip right under it, so cause and effect share one screen */
   .sim-wrap{grid-template-columns:1fr;height:auto;--stage-h:max(240px,42svh);--tb-h:65px}
   .sim-stage{height:var(--stage-h);position:sticky;top:var(--tb-h);z-index:5;border-bottom:1px solid var(--line)}
   .sim-panel{border-left:0;overflow:visible;padding-left:max(22px,calc(50% - 320px));padding-right:max(22px,calc(50% - 320px))}   /* ≤ 640 px column: readable line length on tablets */   /* the page scrolls here, so the sticky readouts follow the viewport */
-  .ro-key{top:calc(var(--tb-h) + var(--stage-h));display:grid;grid-template-columns:1fr 1fr;column-gap:14px;padding:4px 12px;margin:10px 0}
-  .ro-key .ro-title{grid-column:1/-1;padding:4px 0 2px}
-  .ro-key .ro{gap:6px;font-size:12px;line-height:1.35;padding:4px 0}
-  .ro-key .ro .mono{font-size:11.5px;white-space:nowrap}
+  /* the key numbers ride in a one-line strip under the scene; the full box scrolls with the panel */
+  .sim-wrap{grid-template-rows:none}
+  .sim-stage,.sim-panel,.sim-strip:not([hidden]),.sim-strip[hidden]+.sim-panel{grid-column:auto;grid-row:auto}
+  .sim-strip:not([hidden]){position:sticky;top:calc(var(--tb-h) + var(--stage-h));z-index:5;flex-wrap:nowrap;gap:14px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;
+    padding:8px max(16px,calc(50% - 320px));border-left:0;box-shadow:0 8px 14px -10px rgba(20,20,10,.22)}
+  .sim-strip::-webkit-scrollbar{display:none}
+  .ss+.ss{border-left:1px solid var(--hair);padding-left:14px}   /* one line here, so dividers never start a row */
+  /* fallback for a sim without a strip: a compact sticky box */
+  .ro-key:not(.has-strip){top:calc(var(--tb-h) + var(--stage-h));display:grid;grid-template-columns:1fr 1fr;column-gap:14px;padding:4px 12px;margin:10px 0}
+  .ro-key:not(.has-strip) .ro-title{grid-column:1/-1;padding:4px 0 2px}
+  .ro-key:not(.has-strip) .ro{gap:6px;font-size:12px;line-height:1.35;padding:4px 0}
+  .ro-key:not(.has-strip) .ro .mono{font-size:11.5px;white-space:nowrap}
   .lec-grid{grid-template-columns:minmax(0,1fr);padding-top:30px;gap:0}
   .toc{display:none}
   .secbar{display:block}
-  .lec h2{scroll-margin-top:130px}   /* clear the top bar and the section bar */
+  .lec h2,.lec h3.sub,.sumbox{scroll-margin-top:130px}   /* clear the top bar and the section bar */
   .nextcards{grid-template-columns:1fr}
   .qcard{padding:22px}
 }
@@ -391,10 +511,9 @@ mjx-container{color:inherit}
 .hero-head{display:flex;align-items:center;gap:clamp(12px,3vw,36px)}
 .atom-btn{position:relative;flex:none;width:clamp(120px,14vw,190px);aspect-ratio:1;border-radius:50%;outline:none}
 .atom-btn canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
-.atom-btn:focus-visible{box-shadow:0 0 0 3px var(--line)}
-.atom-tip{position:absolute;left:50%;top:100%;transform:translate(-50%,4px);white-space:nowrap;font-size:12px;color:var(--muted);opacity:0;transition:opacity .25s, transform .25s;pointer-events:none}
-.atom-btn:hover .atom-tip,.atom-btn:focus-visible .atom-tip{opacity:1;transform:translate(-50%,10px)}
-@media (hover:none){.atom-tip{opacity:1;transform:translate(-50%,10px)}.hero-head{padding-bottom:26px}}   /* touch has no hover: keep the cue visible */
+.atom-btn:focus-visible{outline:2px solid var(--macc);outline-offset:4px;border-radius:50%}
+.atom-tip{position:absolute;left:50%;top:100%;transform:translate(-50%,10px);white-space:nowrap;font-size:12px;color:var(--muted);pointer-events:none}
+.hero-head{padding-bottom:26px}   /* the cosmos journey is the signature moment: name it, on every device */
 #focusBtn[aria-pressed=true]{background:var(--soft);border-color:var(--line-strong)}
 .grp{font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px;display:flex;gap:8px;align-items:baseline}
 .grp:first-child{margin-top:0}
@@ -423,7 +542,7 @@ mjx-container > svg{display:inline-block}
 .cc-hud-note[hidden]{display:none}
 .cc-hud-era{margin-top:6px;padding-top:6px;border-top:1px solid #ffffff14;color:#efe8da;font-weight:500}
 .cc-cap{position:absolute;left:clamp(18px,4vw,56px);bottom:150px;max-width:min(560px,80vw);pointer-events:none;text-shadow:0 1px 10px #000c}
-.cc-bigtime{white-space:nowrap;font-size:clamp(26px,4.2vw,54px);font-weight:300;color:#fff4dc;letter-spacing:-.02em;text-shadow:0 0 24px #e8c47a40}
+.cc-bigtime{white-space:nowrap;font-size:clamp(26px,4.2vw,54px);font-weight:300;color:#fff4dc;letter-spacing:-.02em;text-shadow:0 2px 14px rgba(0,0,0,.55)}   /* legibility over a bright sky: an offset dark shadow, not a coloured halo */
 .cc-cap-title,.cc-cap-text,.cc-expert{opacity:0;transform:translateY(8px);transition:opacity 1.2s ease,transform 1.2s ease}
 .cc-cap.show .cc-cap-title,.cc-cap.show .cc-cap-text{opacity:1;transform:none}
 .cc-cap-title{font-size:clamp(20px,2.6vw,30px);font-weight:300;letter-spacing:.01em;color:#f3e6c8;margin-top:4px}

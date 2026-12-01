@@ -19,7 +19,7 @@ async def test_home_order():
         assert by['estat'][1] == '04' and by['estat'][2] == 'ไฟฟ้าสถิต', by['estat']
         assert by['particle'][1] == '06', by['particle']
         assert by['waves'][2] == 'คลื่นและทัศนศาสตร์'
-        sub = await s.page.evaluate("() => document.querySelector('a.pick[href=\"#estat\"] .s').textContent.trim()")
+        sub = await s.page.evaluate("() => document.querySelector('a.pick[href=\"#estat\"] .s').textContent.trim().replace(/^~\d+ นาที · /, '')")
         assert sub == 'ประจุ · กฎของคูลอมบ์ · สนามและศักย์ · ตัวเก็บประจุ', sub
         assert not s.errors, s.errors
     finally:
@@ -598,7 +598,7 @@ async def test_lecture_content():
                 else if (cur && el.classList.contains('wx')) cur.wx.push(el.querySelectorAll('.wx-steps > li').length);
                 else if (cur) cur.check++;
             }
-            return { secs: out, sum: !!lec.querySelector('.sumbox'), sim: !!lec.querySelector('a.try[href="#estat-sim"]') }; }""")
+            return { secs: out, sum: !!lec.querySelector('.sumbox'), sim: !!lec.querySelector('a.try[href^="#estat-sim"]') }; }""")
         assert [x['id'] for x in r['secs']] == ['s1', 's2', 's3', 's4', 's5'], r
         for sec in r['secs']:
             assert sec['wx'] and all(n >= 2 for n in sec['wx']), sec

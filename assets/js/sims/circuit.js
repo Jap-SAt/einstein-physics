@@ -444,7 +444,7 @@ function simCircuit(host, U) {
   U.check('อนุภาคประจุบวก (ความเร็ว ∝ กระแส)', st.showMarkers, v => { st.showMarkers = v; if (uiReady) placeMarkers(0); });
   U.check('ความสูงของสาย = ศักย์ไฟฟ้า', st.showHeight, v => { st.showHeight = v; if (uiReady) applyHeights(); });
 
-  const RO = U.readouts('ทั้งวงจร', [['Rt', 'ความต้านทานภายนอกรวม'], ['It', 'กระแสผ่านแบตเตอรี่ I'], ['Vt', 'ความต่างศักย์ระหว่างขั้ว V = ε − Ir']]);
+  const RO = U.readouts('ทั้งวงจร', [['Rt', 'ความต้านทานภายนอกรวม'], ['It', 'กระแสผ่านแบตเตอรี่ I'], ['Vt', 'ความต่างศักย์ระหว่างขั้ว V = ε − Ir']], [['Rt', 'R'], ['It', 'I'], ['Vt', 'V']]);
   const roLab = k => RO[k].previousElementSibling;
 
   U.group('ชิ้นหรือสายที่เลือก · แตะในฉากหรือเลือกที่นี่');
@@ -741,7 +741,19 @@ function simCircuit(host, U) {
     _owned: () => [...owned]
   };
 
+  // lecture "try" links open the sim already set up for that experiment (#circuit-sim?p=<name>)
+  const PRESET = {
+    single: ['single'], parallel: ['parallel'], rc: ['rc'],
+    'single-r2': ['single', { r: 2 }],
+    'twoloop-rev': ['twoloop', { eps: 12, eps2: 3, R1: 1.5, R2: 1.5, R3: 4, r: 0.5 }, 'eps2']
+  };
   return {
+    preset(name) {
+      const p = PRESET[name]; if (!p) return false;
+      setScene(p[0]); Object.entries(p[1] || {}).forEach(([k, v]) => setParam(k, v, false));
+      if (p[2]) select(p[2]);
+      return true;
+    },
     toggle() {
       st.play = !st.play;
       if (!st.play && st.scene === 'rc') { uiAcc = 0; refresh(); }   // paused between throttle ticks: panel and chart must match the 3D scene

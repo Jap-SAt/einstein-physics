@@ -485,7 +485,7 @@ function simEField(host, U) {
   U.check('พื้นศักย์ (สีและเส้นศักย์เท่า)', st.showFloor, v => { st.showFloor = v; floor.visible = v; if (grid) grid.visible = !v; });
   const legend = U.html('<div class="legend ef-legend"><span><i data-c="w"></i>V บวก</span><span><i data-c="c"></i>V ลบ</span><span><i data-c="n" style="box-shadow:inset 0 0 0 1px var(--line)"></i>V ≈ 0</span><span><i style="background:#1c9a5a"></i>ทิศ E ที่จุดวัด</span><span style="flex-basis:100%"><i style="width:16px;height:0;border-radius:0;border-top:1.5px solid var(--muted);vertical-align:3px"></i>เส้นศักย์เท่า (ห่างกันทีละ ΔV) · เส้นที่ <span class="mono">V = 0</span> (จางกว่า) ก็เป็นเส้นศักย์เท่าเส้นหนึ่ง ไม่ใช่แกนหรือกำแพง · ถ้าประจุเท่ากันและตรงข้าม (ไดโพล) เส้นนี้อยู่กึ่งกลางพอดี</span></div>');
 
-  RO = U.readouts('ค่าที่จุดวัด', [['P', 'ตำแหน่ง (x, z)'], ['E', 'ขนาดสนาม |E|'], ['V', 'ศักย์ไฟฟ้า V']]);
+  RO = U.readouts('ค่าที่จุดวัด', [['P', 'ตำแหน่ง (x, z)'], ['E', 'ขนาดสนาม |E|'], ['V', 'ศักย์ไฟฟ้า V']], [['E', '|E|'], ['V', 'V'], ['P', 'P']]);
   const floorNote = U.note('สีพื้นบอกศักย์ V บนระนาบของประจุ: โทนอุ่น = บวก โทนเย็น = ลบ · เส้นบนพื้นคือ<b>เส้นศักย์เท่า ห่างกันทีละ ΔV = <span class="mono ef-dv"></span> เท่ากันทุกเส้น</b> เส้นยิ่งชิดแปลว่าสนามยิ่งแรง',
     'ใกล้ประจุสีถูกจำกัดไว้ไม่ให้เข้มจนเละ · ΔV เลือกให้อ่านง่ายในแต่ละฉาก จากชุด 1, 2, 5 × 10ⁿ V · เส้นศักย์เท่าตั้งฉากกับเส้นสนามที่วิ่งบนพื้น (ตรงที่เส้นถี่เกินกว่าจะแยกออก เส้นจะจางไป) · จำนวนเส้นสนามที่ออกจากประจุแปรตาม |q| เริ่มที่ + และจบที่ − (บางเส้นวิ่งออกไปไกลนอกจอ)');
   const dvEl = floorNote.querySelector('.ef-dv');
@@ -664,6 +664,16 @@ function simEField(host, U) {
   };
 
   return {
+    // lecture "try" links: #estat-sim?p=dipole, or dipole-mid (the probe already at the midpoint)
+    preset(name) {
+      if (name !== 'dipole' && name !== 'dipole-mid') return false;
+      preset('dipole');
+      if (name === 'dipole-mid') {
+        if (st.mode !== 'probe') modeBox.querySelector('button[data-v="probe"]').click();
+        st.probe = { x: 0, z: 0 }; readProbe();
+      }
+      return true;
+    },
     toggle() { st.play = !st.play; return st.play; },
     dispose() {
       fullDone = true; dirtyFast = false; endDrag(); clearTimeout(msgTimer); clearTimeout(dvFlashTimer);   // no full re-trace while leaving

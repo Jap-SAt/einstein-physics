@@ -91,12 +91,12 @@ function simProjectile(host, U) {
   U.seg({ value: 'earth', options: Object.entries(PL).map(([k, v]) => [k, v[0]]) }, v => { st.g = PL[v][1]; if (RO) { keepGhost(); rebuild(true); } });
   U.group('การยิง');
   U.slider({ label: 'อัตราเร็วต้น u', min: 5, max: 40, step: 0.5, value: 20, fmt: x => x.toFixed(1) + ' m/s' }, x => { st.u = x; if (RO) { keepGhost(); rebuild(true); } });
-  U.slider({ label: 'มุมยิง θ', min: 5, max: 85, step: 1, value: 45, fmt: x => x + '°' }, x => { st.th = x; if (RO) { keepGhost(); rebuild(true); } });
+  const thEl = U.slider({ label: 'มุมยิง θ', min: 5, max: 85, step: 1, value: 45, fmt: x => x + '°' }, x => { st.th = x; if (RO) { keepGhost(); rebuild(true); } });
   U.slider({ label: 'ความสูงจุดยิง h₀', min: 0, max: 30, step: 0.5, value: 0, fmt: x => x.toFixed(1) + ' m' }, x => { st.h0 = x; if (RO) { keepGhost(); rebuild(true); } });
   U.check('แสดงองค์ประกอบความเร็ว vₓ และ v_y', true, v => { st.comp = v; });
   U.check('จัดกล้องให้เห็นทั้งวิถีอัตโนมัติ', true, v => { st.auto = v; if (v && RO) rebuild(false); });
   U.html('<div class="legend"><span><i style="background:#1c9a5a"></i>v</span><span><i style="background:#3a6fd9"></i>vₓ (คงที่)</span><span><i style="background:#d0602a"></i>v_y</span><span><i style="background:#b4b0a7"></i>วิถีที่คำนวณ</span></div>');
-  RO = U.readouts('ค่าจากสูตร', [['T', 'เวลาลอย T'], ['R', 'ระยะตก R'], ['H', 'ความสูงสูงสุด H'], ['ux', 'vₓ = u cosθ'], ['vl', 'อัตราเร็วตอนตก'], ['rate', 'ภาพเร็วกว่าจริง']]);
+  RO = U.readouts('ค่าจากสูตร', [['T', 'เวลาลอย T'], ['R', 'ระยะตก R'], ['H', 'ความสูงสูงสุด H'], ['ux', 'vₓ = u cosθ'], ['vl', 'อัตราเร็วตอนตก'], ['rate', 'ภาพเร็วกว่าจริง']], [['T', 'T'], ['R', 'R'], ['H', 'H']]);
   LIVE = U.readouts('ขณะเคลื่อนที่', [['t', 'เวลา t'], ['x', 'ตำแหน่ง x'], ['y', 'ตำแหน่ง y'], ['vx', 'vₓ'], ['vy', 'v_y'], ['ek', 'Eₖ/m = ½v²'], ['ep', 'Eₚ/m = gy'], ['e', 'พลังงานรวม/m']]);
   U.note('ลองยิง 30° และ 60° ด้วยอัตราเร็วเดียวกัน ระยะตกเท่ากัน · ที่จุดสูงสุด v_y = 0 แต่ vₓ ยังเท่าเดิม · พลังงานรวมต่อมวลคงที่ตลอดการเคลื่อนที่');
   rebuild(true);
@@ -133,6 +133,7 @@ function simProjectile(host, U) {
     }
   });
   return {
+    preset(name) { if (name !== 'angle30') return false; thEl.setValue(30); return true; },   // lecture "try" link: start at 30°, then compare 60°
     toggle() { st.play = !st.play; return st.play; },
     dispose() { ghosts.forEach(o => { o.geometry.dispose(); o.material.dispose(); }); }
   };

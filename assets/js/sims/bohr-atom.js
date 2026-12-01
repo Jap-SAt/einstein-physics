@@ -88,7 +88,7 @@ function simAtom(host, U) {
   const rb = U.html('<button class="btn btn-ghost btn-sm" style="margin-top:10px">↺ รีเซ็ตอะตอมกลับสู่สถานะพื้น</button>');
   rb.onclick = resetAtom;
   function setBtns() { lvBox.querySelectorAll('.lv').forEach(b => { const v = b.dataset.n; b.classList.toggle('on', !st.ion && String(st.n) === v); b.disabled = st.busy || st.ion; }); }
-  const TR = U.readouts('การเปลี่ยนระดับล่าสุด', [['tr', 'n เริ่ม → n ปลาย'], ['kind', 'ชนิด'], ['dE', 'ΔE = |E_i − E_f|'], ['lam', 'λ = hc/ΔE'], ['f', 'ความถี่ f'], ['ser', 'อนุกรม'], ['reg', 'ช่วงคลื่น']]);
+  const TR = U.readouts('การเปลี่ยนระดับล่าสุด', [['tr', 'n เริ่ม → n ปลาย'], ['kind', 'ชนิด'], ['dE', 'ΔE = |E_i − E_f|'], ['lam', 'λ = hc/ΔE'], ['f', 'ความถี่ f'], ['ser', 'อนุกรม'], ['reg', 'ช่วงคลื่น']], [['tr', 'n'], ['dE', 'ΔE'], ['lam', 'λ']]);
   U.group('เส้นสเปกตรัมการปล่อยที่สะสม (380–750 nm)');
   const strip = U.html('<div><div class="vstrip"></div><div class="vscale mono"><span>380</span><span>500</span><span>600</span><span>750 nm</span></div><div class="linelist"></div></div>');
   const cl = U.html('<button class="tool" style="margin-top:8px">ล้างเส้นสเปกตรัม</button>');
