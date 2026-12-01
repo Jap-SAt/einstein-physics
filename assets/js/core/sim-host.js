@@ -80,12 +80,26 @@ function makeUI(panel) {
       panel.insertAdjacentHTML('beforeend', `<label class="chk"><input type="checkbox" id="${id}" ${val ? 'checked' : ''}><span>${label}</span></label>`);
       const el = document.getElementById(id); el.addEventListener('change', () => cb(el.checked)); cb(val); return el;
     },
-    readouts(title, items) {
-      // the first readout box is the sim's key numbers: .ro-key keeps it on screen while the learner moves sliders
+    // readouts(title, items, strip): the first box is the sim's key numbers; .ro-key keeps it on screen beside the controls.
+    // `strip` ([[key, short label], …]) mirrors a few of them into the one-line bar under the phone's sticky scene,
+    // so on phones the box itself can scroll with the panel instead of covering it
+    readouts(title, items, strip) {
       const key = !panel.querySelector('.ro-key');
       panel.insertAdjacentHTML('beforeend', `<div class="ro-box${key ? ' ro-key' : ''}"><div class="ro-title">${title}</div>${items.map(([k, l]) => `<div class="ro"><span>${l}</span><span class="mono" data-k="${k}">—</span></div>`).join('')}</div>`);
       const box = panel.lastElementChild, map = {};
-      items.forEach(([k]) => map[k] = box.querySelector(`[data-k="${k}"]`)); return map;
+      items.forEach(([k]) => map[k] = box.querySelector(`[data-k="${k}"]`));
+      const bar = key && strip && panel.parentElement && panel.parentElement.querySelector('.sim-strip');
+      if (bar) {
+        box.classList.add('has-strip');
+        bar.innerHTML = strip.map(([k, s]) => `<span class="ss"><span class="ss-k">${s}</span><span class="mono ss-v" data-k="${k}">—</span></span>`).join('');
+        const vals = strip.map(([k]) => [map[k], bar.querySelector(`[data-k="${k}"]`)]);
+        const sync = () => vals.forEach(([src, dst]) => { if (dst.innerHTML !== src.innerHTML) dst.innerHTML = src.innerHTML; });
+        new MutationObserver(sync).observe(box, { subtree: true, childList: true, characterData: true });
+        bar.onclick = () => window.scrollTo({ top: scrollY + box.getBoundingClientRect().top - bar.getBoundingClientRect().bottom - 12,
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        bar.hidden = false; sync();
+      }
+      return map;
     }
   };
 }

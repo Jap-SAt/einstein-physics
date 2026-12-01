@@ -238,6 +238,7 @@ function renderSim(tv, m) {
       <div class="zoomtag mono"></div>
       <div class="sim-hint">${matchMedia('(pointer:coarse)').matches ? 'ลากนิ้ว: หมุน · สองนิ้ว: ซูมและเลื่อน' : 'ลาก: หมุน · ล้อเมาส์: ซูม · คลิกขวาลาก: เลื่อน'}</div>
     </div>
+    <div class="sim-strip" id="simstrip" title="แตะเพื่อดูค่าทั้งหมด" aria-hidden="true" hidden></div>
     <aside class="sim-panel" id="panel"></aside></div>`;
   const wrap = $('#simwrap'), stage = $('#stage'), panel = $('#panel');
   const fit = () => { if (innerWidth > 900) wrap.style.height = Math.max(540, innerHeight - wrap.getBoundingClientRect().top - scrollY) + 'px'; else wrap.style.height = ''; };

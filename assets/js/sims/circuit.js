@@ -444,7 +444,7 @@ function simCircuit(host, U) {
   U.check('อนุภาคประจุบวก (ความเร็ว ∝ กระแส)', st.showMarkers, v => { st.showMarkers = v; if (uiReady) placeMarkers(0); });
   U.check('ความสูงของสาย = ศักย์ไฟฟ้า', st.showHeight, v => { st.showHeight = v; if (uiReady) applyHeights(); });
 
-  const RO = U.readouts('ทั้งวงจร', [['Rt', 'ความต้านทานภายนอกรวม'], ['It', 'กระแสผ่านแบตเตอรี่ I'], ['Vt', 'ความต่างศักย์ระหว่างขั้ว V = ε − Ir']]);
+  const RO = U.readouts('ทั้งวงจร', [['Rt', 'ความต้านทานภายนอกรวม'], ['It', 'กระแสผ่านแบตเตอรี่ I'], ['Vt', 'ความต่างศักย์ระหว่างขั้ว V = ε − Ir']], [['Rt', 'R'], ['It', 'I'], ['Vt', 'V']]);
   const roLab = k => RO[k].previousElementSibling;
 
   U.group('ชิ้นหรือสายที่เลือก · แตะในฉากหรือเลือกที่นี่');

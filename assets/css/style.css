@@ -245,6 +245,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
 .zoomtag{position:absolute;right:16px;top:14px;font-size:12px;background:var(--topbar);padding:5px 9px;border-radius:8px;color:var(--muted);pointer-events:none}
 @media (max-width:420px){.zoomtag{right:auto;left:16px;top:58px}}
 .sim-panel{border-left:1px solid var(--line);background:var(--card);overflow-y:auto;padding:22px 22px 48px}
+.sim-strip{display:none}
 .p-title{font-weight:650;font-size:17px;line-height:1.35}
 .p-sub{font-size:13px;color:var(--muted);margin-top:3px}
 .p-group{font-size:11.5px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);margin:24px 0 4px}
@@ -389,14 +390,24 @@ body.focus #focusExit{display:inline-flex}
 
 @media (max-width:900px){
   /* phones: the scene sticks under the top bar while the controls scroll beneath it,
-     and the key readouts stick to the bottom edge, so cause and effect share one screen */
+     with the key readouts in a strip right under it, so cause and effect share one screen */
   .sim-wrap{grid-template-columns:1fr;height:auto;--stage-h:max(240px,42svh);--tb-h:65px}
   .sim-stage{height:var(--stage-h);position:sticky;top:var(--tb-h);z-index:5;border-bottom:1px solid var(--line)}
   .sim-panel{border-left:0;overflow:visible;padding-left:max(22px,calc(50% - 320px));padding-right:max(22px,calc(50% - 320px))}   /* ≤ 640 px column: readable line length on tablets */   /* the page scrolls here, so the sticky readouts follow the viewport */
-  .ro-key{top:calc(var(--tb-h) + var(--stage-h));display:grid;grid-template-columns:1fr 1fr;column-gap:14px;padding:4px 12px;margin:10px 0}
-  .ro-key .ro-title{grid-column:1/-1;padding:4px 0 2px}
-  .ro-key .ro{gap:6px;font-size:12px;line-height:1.35;padding:4px 0}
-  .ro-key .ro .mono{font-size:11.5px;white-space:nowrap}
+  /* the key numbers ride in a one-line strip under the scene; the full box scrolls with the panel */
+  .sim-strip:not([hidden]){display:flex;position:sticky;top:calc(var(--tb-h) + var(--stage-h));z-index:5;gap:14px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;
+    padding:8px max(16px,calc(50% - 320px));background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 8px 14px -10px rgba(20,20,10,.22);font-size:13px;line-height:1.4;cursor:pointer}
+  .sim-strip::-webkit-scrollbar{display:none}
+  .ss{display:inline-flex;align-items:baseline;gap:6px}
+  .ss+.ss{border-left:1px solid var(--hair);padding-left:14px}
+  .ss-k{color:var(--muted)}
+  .ss-v{color:var(--ink);font-size:12.5px}
+  .ro-key.has-strip{position:static;box-shadow:none}
+  /* fallback for a sim without a strip: a compact sticky box */
+  .ro-key:not(.has-strip){top:calc(var(--tb-h) + var(--stage-h));display:grid;grid-template-columns:1fr 1fr;column-gap:14px;padding:4px 12px;margin:10px 0}
+  .ro-key:not(.has-strip) .ro-title{grid-column:1/-1;padding:4px 0 2px}
+  .ro-key:not(.has-strip) .ro{gap:6px;font-size:12px;line-height:1.35;padding:4px 0}
+  .ro-key:not(.has-strip) .ro .mono{font-size:11.5px;white-space:nowrap}
   .lec-grid{grid-template-columns:minmax(0,1fr);padding-top:30px;gap:0}
   .toc{display:none}
   .secbar{display:block}

@@ -478,22 +478,45 @@ async def test_chapter_picker_and_next_card():
 
 
 async def test_mobile_scene_controls_readouts_together():
-    """On a phone the scene, the slider being moved and the key readouts share one screen."""
+    """On a phone the scene, the slider being moved and the key numbers share one screen:
+    the numbers ride in a one-line strip under the sticky scene, mirroring the full readout box."""
     s = await open_sim(viewport=(390, 844))
     try:
+        # on load nothing sticky sits over the panel: the scene picker is in plain view
+        r = await s.page.evaluate("""() => {
+            const b = e => e.getBoundingClientRect(), strip = b(document.querySelector('.sim-strip')), seg = b(document.querySelector('#panel .seg'));
+            return { strip: [strip.top, strip.bottom, strip.height], seg: [seg.top, seg.bottom], vh: innerHeight,
+                     keySticky: getComputedStyle(document.querySelector('.ro-key')).position };
+        }""")
+        assert r['strip'][2] < 48, r                                     # one line, not a box
+        assert r['seg'][0] >= r['strip'][1] and r['seg'][1] <= r['vh'], r  # scene picker visible, not covered
+        assert r['keySticky'] == 'static', r                             # the full box scrolls with the panel
         for i in range(3):
             r = await s.page.evaluate("""(i) => {
                 const sl = [...document.querySelectorAll('#panel input[type=range]')].filter(e => e.offsetParent)[i];
                 const box = e => { const b = e.getBoundingClientRect(); return [b.top, b.bottom]; };
-                // scroll the slider to just below the scene, as a learner would before dragging it
-                window.scrollBy(0, box(sl)[0] - box(document.querySelector('#stage'))[1] - 24);
+                // scroll the slider to just below the strip, as a learner would before dragging it
+                window.scrollBy(0, box(sl)[0] - box(document.querySelector('.sim-strip'))[1] - 24);
                 return { vh: innerHeight, stage: box(document.querySelector('#stage')), slider: box(sl),
-                         key: box(document.querySelector('.ro-key')) };
+                         strip: box(document.querySelector('.sim-strip')) };
             }""", i)
             vh = r['vh']
-            assert r['stage'][0] >= 0 and r['stage'][1] <= vh, r          # scene fully on screen
-            assert r['stage'][1] <= r['slider'][0] and r['slider'][1] <= vh, r   # slider visible below it
-            assert r['key'][0] >= r['stage'][1] - 1 and r['key'][1] <= vh + 1, r  # key readouts on screen
+            assert r['stage'][0] >= 0 and r['stage'][1] <= vh, r              # scene fully on screen
+            assert abs(r['strip'][0] - r['stage'][1]) <= 1, r                 # strip right under it
+            assert r['strip'][1] <= r['slider'][0] and r['slider'][1] <= vh, r  # slider visible below both
+        # the strip follows the numbers in the box
+        r = await s.page.evaluate("""async () => {
+            __ck.setParam('R1', 4); await new Promise(f => setTimeout(f, 60));
+            const v = k => document.querySelector(`.sim-strip [data-k="${k}"]`).textContent, b = k => document.querySelector(`.ro-key [data-k="${k}"]`).textContent;
+            return { strip: ['Rt', 'It', 'Vt'].map(v), box: ['Rt', 'It', 'Vt'].map(b) };
+        }""")
+        assert r['strip'] == r['box'] and '4.00' in r['strip'][0], r
+        # tapping the strip brings the full box into view below it
+        await s.page.click('.sim-strip')
+        await s.page.wait_for_timeout(900)
+        r = await s.page.evaluate("""() => { const k = document.querySelector('.ro-key').getBoundingClientRect(), st = document.querySelector('.sim-strip').getBoundingClientRect();
+            return { key: [k.top, k.bottom], strip: st.bottom, vh: innerHeight }; }""")
+        assert r['key'][0] >= r['strip'] - 1 and r['key'][0] < r['vh'] - 60, r
         assert not s.errors, s.errors
     finally:
         await s.close()

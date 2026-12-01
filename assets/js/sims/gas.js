@@ -59,7 +59,7 @@ function simGas(host, U) {
   U.html('<div class="ctl-row" style="margin-top:16px"><label>การกระจายอัตราเร็ว (แมกซ์เวลล์–โบลตซ์มันน์)</label></div>');
   cv = U.html('<canvas class="chart" style="height:150px"></canvas>');
   U.html('<div class="legend"><span><i style="background:#c0396b"></i>จำนวนจากการจำลอง</span><span><i style="background:#a19d94"></i>เส้นทฤษฎี</span><span><i style="background:#3a6fd9"></i>ช้า</span><span><i style="background:#e8743b"></i>เร็ว</span></div>');
-  RO = U.readouts('ค่าทางฟิสิกส์ (แก๊สจริง)', [['T', 'อุณหภูมิ T'], ['vrms', 'v_rms = √(3RT/M)'], ['ek', 'Eₖ เฉลี่ย = 3/2 kT'], ['tv', 'T·V^(2/3) (คงที่เมื่อ Q = 0)']]);
+  RO = U.readouts('ค่าทางฟิสิกส์ (แก๊สจริง)', [['T', 'อุณหภูมิ T'], ['vrms', 'v_rms = √(3RT/M)'], ['ek', 'Eₖ เฉลี่ย = 3/2 kT'], ['tv', 'T·V^(2/3) (คงที่เมื่อ Q = 0)']], [['T', 'T'], ['vrms', 'v<sub>rms</sub>'], ['ek', 'Eₖ']]);
   LIVE = U.readouts('ในการจำลอง', [['pm', 'P จากการชนผนัง'], ['pt', 'P = Nm⟨v²⟩/3V'], ['ratio', 'อัตราส่วน (ควร ≈ 1)'], ['v', 'ปริมาตร V']]);
   U.note('ลองโหมด “หุ้มฉนวน” แล้วกดลูกสูบลงเร็ว ๆ: แก๊สร้อนขึ้นเองเพราะได้รับงาน (Q = ΔU + W, Q = 0) · แก๊สในภาพเป็นอนุภาคจุด จึงเทียบกับ γ = 5/3 ของแก๊สอะตอมเดี่ยว');
   init(); mesh.count = st.N;

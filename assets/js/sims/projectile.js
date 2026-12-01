@@ -96,7 +96,7 @@ function simProjectile(host, U) {
   U.check('แสดงองค์ประกอบความเร็ว vₓ และ v_y', true, v => { st.comp = v; });
   U.check('จัดกล้องให้เห็นทั้งวิถีอัตโนมัติ', true, v => { st.auto = v; if (v && RO) rebuild(false); });
   U.html('<div class="legend"><span><i style="background:#1c9a5a"></i>v</span><span><i style="background:#3a6fd9"></i>vₓ (คงที่)</span><span><i style="background:#d0602a"></i>v_y</span><span><i style="background:#b4b0a7"></i>วิถีที่คำนวณ</span></div>');
-  RO = U.readouts('ค่าจากสูตร', [['T', 'เวลาลอย T'], ['R', 'ระยะตก R'], ['H', 'ความสูงสูงสุด H'], ['ux', 'vₓ = u cosθ'], ['vl', 'อัตราเร็วตอนตก'], ['rate', 'ภาพเร็วกว่าจริง']]);
+  RO = U.readouts('ค่าจากสูตร', [['T', 'เวลาลอย T'], ['R', 'ระยะตก R'], ['H', 'ความสูงสูงสุด H'], ['ux', 'vₓ = u cosθ'], ['vl', 'อัตราเร็วตอนตก'], ['rate', 'ภาพเร็วกว่าจริง']], [['T', 'T'], ['R', 'R'], ['H', 'H']]);
   LIVE = U.readouts('ขณะเคลื่อนที่', [['t', 'เวลา t'], ['x', 'ตำแหน่ง x'], ['y', 'ตำแหน่ง y'], ['vx', 'vₓ'], ['vy', 'v_y'], ['ek', 'Eₖ/m = ½v²'], ['ep', 'Eₚ/m = gy'], ['e', 'พลังงานรวม/m']]);
   U.note('ลองยิง 30° และ 60° ด้วยอัตราเร็วเดียวกัน ระยะตกเท่ากัน · ที่จุดสูงสุด v_y = 0 แต่ vₓ ยังเท่าเดิม · พลังงานรวมต่อมวลคงที่ตลอดการเคลื่อนที่');
   rebuild(true);
