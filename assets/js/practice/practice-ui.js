@@ -118,7 +118,7 @@ var PracticeUI = (function () {
       : '<a class="btn btn-sm btn-primary" href="#home">กลับหน้าแรก</a>';
     if (touched) foot += '<button class="px-reset">ล้างความคืบหน้าบทนี้</button>';
 
-    cur.tv.innerHTML = '<div class="quiz px px-map"><div class="kicker">แบบฝึกหัด · ' + m.title + '</div>' +
+    cur.tv.innerHTML = '<div class="quiz px px-map">' +
       '<p class="px-intro">เลือกระดับไหนก็ได้ ไม่ล็อก · ผ่านระดับเมื่อทำถูก 70% ของข้อในระดับ</p>' +
       (note ? '<div class="px-note">' + note + '</div>' : '') +
       '<div class="px-levels">' + rows + '</div>' +

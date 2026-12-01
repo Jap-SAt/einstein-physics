@@ -29,7 +29,11 @@ function route(keepScroll) {
   const qp = new URLSearchParams(q || ''), secOf = k => (/^(s\d+|sum)$/.test(qp.get(k) || '') ? qp.get(k) : null);
   const opts = { sec: secOf('s'), from: secOf('from'), preset: qp.get('p') };
   const m = MODS.find(x => x.id === id);
-  document.querySelectorAll('#mainnav a').forEach(a => a.classList.toggle('on', !!(m && a.dataset.id === m.id)));
+  document.querySelectorAll('#mainnav a').forEach(a => {
+    const on = !!(m && a.dataset.id === m.id);
+    a.classList.toggle('on', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
   $('#readbar').style.width = '0';
   if (keepScroll !== true) window.scrollTo(0, 0);
   const root = document.documentElement.style;
@@ -102,7 +106,7 @@ function renderModule(m, tab, opts) {
       </button>
       <div class="chsheet" id="chsheet" hidden>${chapterList(m)}</div>
     </div>
-    <nav class="tabs">${tabs.map(([k, l, h]) => `<a href="#${h}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</nav>
+    <nav class="tabs">${tabs.map(([k, l, h]) => `<a href="#${h}"${k === tab ? ' class="on" aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
   </div></div>
   <div id="tabview"></div>`;
   const pickBtn = $('#chpick'), sheet = $('#chsheet');
@@ -172,7 +176,7 @@ let lecObs = null, rescrollT = null, cancelRescroll = null;
 function renderLecture(tv, m, sec) {
   const tpl = document.getElementById('lec-' + m.id);
   tv.innerHTML = `<div class="lec-grid"><aside class="toc"><div class="kicker">ในบทนี้</div><div id="tocl"></div></aside>
-    <article class="lec" id="lec"><div class="kicker" style="color:${m.acc}">บทที่ ${m.no} · ${m.en}</div><h1>${m.title}</h1></article></div>`;
+    <article class="lec" id="lec"><h1>${m.title}</h1></article></div>`;
   const art = $('#lec');
   art.appendChild(tpl.content.cloneNode(true));
   const nx = MODS[MODS.findIndex(x => x.id === m.id) + 1];

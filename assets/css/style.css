@@ -24,6 +24,13 @@ html.dark body{transition:background .6s ease,color .6s ease}
 *{box-sizing:border-box}
 html,body{background:var(--bg);color:var(--ink)}
 body{margin:0;font-family:'Inter','IBM Plex Sans Thai',system-ui,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+/* browser-drawn surfaces follow the theme: native controls and scrollbars, selection, keyboard focus, the caret */
+:root{color-scheme:light}
+html.dark{color-scheme:dark}
+html{scrollbar-color:var(--line-strong) transparent}
+::selection{background:color-mix(in srgb,var(--macc) 24%,transparent);color:var(--ink)}
+:focus-visible{outline:2px solid var(--macc);outline-offset:2px}
+input,textarea{caret-color:var(--macc)}
 .mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 a{color:inherit}
 button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0;margin:0}
@@ -447,7 +454,7 @@ mjx-container{color:inherit}
 .hero-head{display:flex;align-items:center;gap:clamp(12px,3vw,36px)}
 .atom-btn{position:relative;flex:none;width:clamp(120px,14vw,190px);aspect-ratio:1;border-radius:50%;outline:none}
 .atom-btn canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
-.atom-btn:focus-visible{box-shadow:0 0 0 3px var(--line)}
+.atom-btn:focus-visible{outline:2px solid var(--macc);outline-offset:4px;border-radius:50%}
 .atom-tip{position:absolute;left:50%;top:100%;transform:translate(-50%,4px);white-space:nowrap;font-size:12px;color:var(--muted);opacity:0;transition:opacity .25s, transform .25s;pointer-events:none}
 .atom-btn:hover .atom-tip,.atom-btn:focus-visible .atom-tip{opacity:1;transform:translate(-50%,10px)}
 @media (hover:none){.atom-tip{opacity:1;transform:translate(-50%,10px)}.hero-head{padding-bottom:26px}}   /* touch has no hover: keep the cue visible */
