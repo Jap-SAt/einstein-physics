@@ -33,18 +33,18 @@ async def test_fresh_home():
 
 
 async def test_sample_question_answers_and_leads_on():
-    for pick, verdict in ((0, 'ยังไม่ใช่'), (2, 'ถูกแล้ว')):
+    for pick, verdict in ((0, 'คำตอบคือ “ไกลเท่ากัน”'), (2, 'ทายถูก “ไกลเท่ากัน”')):
         s = await open_page('home')
         try:
             await s.page.click('.tryq .opt[data-k="%d"]' % pick)
             await s.page.wait_for_timeout(600)
             r = await s.page.evaluate("""() => ({ fb: document.querySelector('.tryq-out .fb').className, b: document.querySelector('.tryq-out .fb b').textContent,
-                right: [...document.querySelectorAll('.tryq .opt.right')].map(o => o.dataset.k), wrong: [...document.querySelectorAll('.tryq .opt.wrong')].map(o => o.dataset.k),
+                right: [...document.querySelectorAll('.tryq .opt.right')].map(o => o.dataset.k), wrong: document.querySelectorAll('.tryq .opt.wrong').length, sel: [...document.querySelectorAll('.tryq .opt.sel')].map(o => o.dataset.k),
                 locked: [...document.querySelectorAll('.tryq .opt')].every(o => o.disabled),
                 sim: document.querySelector('.tryq-out a.try').getAttribute('href'), read: document.querySelector('.tryq-out .tryq-read').getAttribute('href'),
                 ans: document.querySelector('.tryq-out .fb').textContent })""")
-            assert r['b'] == verdict and ('ok' in r['fb']) == (pick == 2), r
-            assert r['right'] == ['2'] and r['wrong'] == ([] if pick == 2 else [str(pick)]) and r['locked'], r
+            assert r['b'] == verdict and r['fb'] == ('fb ok' if pick == 2 else 'fb warn'), r      # a guess is not an error
+            assert r['right'] == ['2'] and r['wrong'] == 0 and r['sel'] == ([] if pick == 2 else [str(pick)]) and r['locked'], r
             assert 'ไกลเท่ากัน' in r['ans'], r
             assert r['read'] == '#mech?s=s3', r
             assert r['sim'].startswith('#mech-sim?p=angle30&from=s3&t='), r
@@ -54,6 +54,11 @@ async def test_sample_question_answers_and_leads_on():
             r = await s.page.evaluate("""() => ({ th: [...document.querySelectorAll('#panel .ctl')].find(c => c.textContent.includes('มุมยิง θ')).querySelector('.ctl-val').textContent,
                 mission: !!document.querySelector('#panel .mission') })""")
             assert r == {'th': '30°', 'mission': True}, r
+            # the same question in the lecture already shows the answer just seen, and so does home on the way back
+            await s.page.evaluate(GO, '#mech')
+            assert await s.page.evaluate("() => document.querySelector('#s3 + .predict .pa').checkVisibility()")
+            await s.page.evaluate(GO, '#home')
+            assert await s.page.inner_text('.tryq-out .fb b') == verdict
             assert not s.errors, s.errors
         finally:
             await s.close()

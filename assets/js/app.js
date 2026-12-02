@@ -61,14 +61,36 @@ function resumePoint() {
   const subEl = sub && sub.startsWith(sec) && sub.length === sec.length + 1 ? tpl.content.getElementById(sub) : null;
   return { m, i, h: hs[i], target: subEl ? sub : sec, sub: subEl ? subEl.textContent : '' };
 }
-// the home page's sample of how every lecture section opens: a question from chapter 1 to guess before reading
-const SAMPLE = { ch: 'mech', sec: 's3', preset: 'angle30', options: ['มุม 30° ไกลกว่า', 'มุม 60° ไกลกว่า', 'ไกลเท่ากัน'], right: 2 };
+/* ── guesses: the question that opens every lecture section, and the home page's sample of one ──
+   Markup: .predict[data-right=n] > p.pq (question) + ul.po (2–3 choices) + p.pa (the reason).
+   A guess comes before the reading, so it is not graded: the right choice turns green, a different pick only stays
+   outlined, and the verdict names the answer in words. Guesses last for the browser session (back from a sim, the
+   answer is still open) and are fresh on the next visit. */
+const guessOf = box => ({ q: box.querySelector('.pq').innerHTML, opts: [...box.querySelectorAll('.po > li')].map(li => li.textContent),
+                          right: +box.dataset.right, why: box.querySelector('.pa').innerHTML });
+const guessMem = {
+  all() { try { return JSON.parse(sessionStorage.getItem('einstein_guess')) || {}; } catch (e) { return {}; } },
+  get(id) { const k = this.all()[id]; return Number.isInteger(k) ? k : null; },            // null: not answered; -1: looked without guessing
+  set(id, k) { try { sessionStorage.setItem('einstein_guess', JSON.stringify(Object.assign(this.all(), { [id]: k }))); } catch (e) {} }
+};
+function guessOptions(g) {   // short choices share one row where there is room
+  const short = g.opts.every(o => o.replace(/[ัิ-ฺ็-๎]/g, '').length <= 16);
+  return `<div class="guess-opts${short ? ' short' : ''}" role="group" aria-label="ตัวเลือก">${g.opts.map((o, k) =>
+    `<button type="button" class="opt" data-k="${k}"><span class="k">${'กขค'[k]}</span><span>${o}</span></button>`).join('')}</div>`;
+}
+function settleGuess(host, g, k) {
+  host.querySelectorAll('.guess-opts .opt').forEach((o, j) => { o.disabled = true; o.classList.toggle('right', j === g.right); o.classList.toggle('sel', j === k && j !== g.right); });
+}
+const guessVerdict = (g, k) => `<b class="guess-v">${k === g.right ? 'ทายถูก' : 'คำตอบคือ'} “${g.opts[g.right]}”</b>`;
+
+// the home page samples one: a question from chapter 1 whose answer the projectile sim shows
+const SAMPLE = { ch: 'mech', sec: 's3', preset: 'angle30' };
 function sampleQuestion() {
   const tpl = document.getElementById('lec-' + SAMPLE.ch), h = tpl && tpl.content.getElementById(SAMPLE.sec), box = h && h.nextElementSibling;
   if (!box || !box.classList.contains('predict')) return null;
   const t = [...tpl.content.querySelectorAll('a.try')].findIndex(x => x.getAttribute('href').startsWith(`#${SAMPLE.ch}-sim?p=${SAMPLE.preset}`));
-  return { q: box.querySelector('.pq').innerHTML, a: box.querySelector('.pa').innerHTML,
-           sim: t >= 0 ? `#${SAMPLE.ch}-sim?p=${SAMPLE.preset}&from=${SAMPLE.sec}&t=${t}` : `#${SAMPLE.ch}-sim`, read: `#${SAMPLE.ch}?s=${SAMPLE.sec}` };
+  return Object.assign(guessOf(box), { id: SAMPLE.ch + ':' + SAMPLE.sec,
+    sim: t >= 0 ? `#${SAMPLE.ch}-sim?p=${SAMPLE.preset}&from=${SAMPLE.sec}&t=${t}` : `#${SAMPLE.ch}-sim`, read: `#${SAMPLE.ch}?s=${SAMPLE.sec}` });
 }
 
 function renderHome() {
@@ -93,7 +115,7 @@ function renderHome() {
       <h2 class="tryq-h" id="tryqH">ลองทายก่อนอ่าน</h2>
       <p class="tryq-lead">ทุกหัวข้อในบทเรียนเปิดด้วยคำถามแบบนี้ ทายไว้ก่อน แล้วอ่านหาเหตุผล · ตัวอย่างจากบทที่ ${sm.no} ${sm.title}</p>
       <p class="tryq-q">${sq.q}</p>
-      <div class="tryq-opts" role="group" aria-label="ตัวเลือก">${SAMPLE.options.map((o, k) => `<button type="button" class="opt" data-k="${k}"><span class="k">${'กขค'[k]}</span><span>${o}</span></button>`).join('')}</div>
+      ${guessOptions(sq)}
       <div class="tryq-out" aria-live="polite"></div>
     </div>
   </section>` : '';
@@ -118,16 +140,19 @@ function renderHome() {
     <span>ค่าคงที่อ้างอิง CODATA 2022 (NIST)</span></div></footer>`;
   if (sq) {
     const box = view.querySelector('.tryq'), out = box.querySelector('.tryq-out');
-    box.querySelector('.tryq-opts').onclick = e => {
-      const b = e.target.closest('.opt'); if (!b || b.disabled) return;
-      const k = +b.dataset.k, ok = k === SAMPLE.right;
-      box.querySelectorAll('.opt').forEach(o => { o.disabled = true; const j = +o.dataset.k; if (j === SAMPLE.right) o.classList.add('right'); else if (j === k) o.classList.add('wrong'); });
-      out.innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><b>${ok ? 'ถูกแล้ว' : 'ยังไม่ใช่'}</b>${sq.a}</div>
+    const answer = k => {
+      settleGuess(box, sq, k);
+      out.innerHTML = `<div class="fb ${k === sq.right ? 'ok' : 'warn'}">${guessVerdict(sq, k)}${sq.why}</div>
         <a class="try" href="${sq.sim}">เห็นกับตาในการจำลอง: ยิง 30° แล้วเทียบกับ 60°</a>
         <a class="tryq-read" href="${sq.read}">อ่านหัวข้อนี้ในบทที่ ${sm.no}&nbsp;→</a>`;
       typeset(out);
+    };
+    box.querySelector('.guess-opts').onclick = e => {
+      const o = e.target.closest('.opt'); if (!o || o.disabled) return;
+      guessMem.set(sq.id, +o.dataset.k); answer(+o.dataset.k);
       out.querySelector('.try').focus({ preventScroll: true });
     };
+    if (guessMem.get(sq.id) !== null) answer(guessMem.get(sq.id));
     typeset(box.querySelector('.tryq-q'));
   }
   const btn = $('#heroAtom');
@@ -217,12 +242,12 @@ function foldChecks(art) {
   });
 }
 
-/* "predict first": every section opens with a question about something you can see; the answer waits behind a button,
-   and a box marked data-see (its section's sim "try" link shows exactly this) also offers to see it there */
-function enhancePredict(art) {
-  art.querySelectorAll('.predict').forEach((box, k) => {
-    const pa = box.querySelector('.pa'); if (!pa || box.dataset.ready) return;
-    box.dataset.ready = '1';
+/* "predict first": every section opens with a question to commit to; choosing (or asking) opens the answer, and a box
+   marked data-see (its section's sim "try" link shows exactly this) also offers to see it there */
+function enhancePredict(art, ch) {
+  art.querySelectorAll('.predict').forEach((box, n) => {
+    const pa = box.querySelector('.pa'), po = box.querySelector('.po'); if (!pa || !po) return;
+    const g = guessOf(box), id = ch + ':' + box.previousElementSibling.id;
     box.insertAdjacentHTML('afterbegin', '<div class="tag">ทายก่อนอ่าน</div>');
     let tryA = null;
     for (let el = box.nextElementSibling; el && el.tagName !== 'H2' && !el.classList.contains('nextcards'); el = el.nextElementSibling) {
@@ -230,12 +255,16 @@ function enhancePredict(art) {
       if (tryA) break;
     }
     if (tryA && box.hasAttribute('data-see')) pa.insertAdjacentHTML('beforeend', ` <a class="predict-try" href="${tryA.getAttribute('href')}">เห็นกับตาในการจำลอง&nbsp;→</a>`);
-    pa.id = 'pa-' + k; pa.hidden = true; pa.tabIndex = -1;
-    const btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'btn btn-ghost btn-sm predict-btn'; btn.textContent = 'ทายแล้ว ดูคำตอบ';
-    btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', pa.id);
-    btn.onclick = () => { pa.hidden = false; btn.remove(); pa.focus({ preventScroll: true }); };
-    pa.before(btn);
+    pa.id = 'pa-' + n; pa.hidden = true; pa.tabIndex = -1;
+    po.outerHTML = guessOptions(g) + `<button type="button" class="guess-skip" aria-controls="${pa.id}">ยังไม่ทาย ดูคำตอบเลย</button>`;
+    const open = k => {
+      settleGuess(box, g, k); box.querySelector('.guess-skip').remove();
+      pa.insertAdjacentHTML('afterbegin', guessVerdict(g, k)); pa.hidden = false;
+    };
+    const choose = k => { guessMem.set(id, k); open(k); pa.focus({ preventScroll: true }); };
+    box.querySelector('.guess-opts').onclick = e => { const o = e.target.closest('.opt'); if (o && !o.disabled) choose(+o.dataset.k); };
+    box.querySelector('.guess-skip').onclick = () => choose(-1);
+    if (guessMem.get(id) !== null) open(guessMem.get(id));
   });
 }
 
@@ -269,7 +298,7 @@ function renderLecture(tv, m, sec) {
     const h = hs.filter(x => x.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
     if (h) a.setAttribute('href', a.getAttribute('href') + (a.getAttribute('href').includes('?') ? '&' : '?') + 'from=' + h.id + '&t=' + i);
   });
-  enhancePredict(art);
+  enhancePredict(art, m.id);
   // the long chapters have rest points: sub-headings inside a section, listed under it
   const parentOf = el => hs.filter(x => x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
   const subs = [...art.querySelectorAll('h3.sub')].map(h => ({ h, sec: parentOf(h) }));

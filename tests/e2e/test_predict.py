@@ -8,31 +8,76 @@ GO = """async (h) => { location.hash = h; await new Promise(f => setTimeout(f, 9
 LONG = {'estat', 'circuit'}
 
 
-async def test_every_section_opens_with_a_question():
+async def test_every_section_opens_with_a_guess():
+    """Right after each heading: one question, 2-3 choices to commit to, and the answer kept back until then."""
     s = await open_page('home')
     try:
-        seen = 0
+        seen, rights = 0, {}
         for mod in MODS:
             await s.page.evaluate(GO, '#' + mod)
             r = await s.page.evaluate("""() => [...document.querySelectorAll('#lec h2')].map(h => {
                 const box = h.nextElementSibling, pa = box && box.querySelector('.pa'), q = box && box.querySelector('.pq');
                 return { id: h.id, predict: !!box && box.classList.contains('predict'),
                          count: (() => { let n = 0; for (let el = h.nextElementSibling; el && el.tagName !== 'H2'; el = el.nextElementSibling) n += el.classList.contains('predict'); return n; })(),
-                         q: q ? q.textContent.trim() : '', qVisible: !!q && q.checkVisibility(), aHidden: !!pa && !pa.checkVisibility(),
-                         tag: box ? (box.querySelector('.tag') || {}).textContent : '', btn: !!box && !!box.querySelector('.predict-btn') }; })""")
+                         q: q ? q.textContent.trim() : '', qVisible: !!q && q.checkVisibility(), aHidden: !!pa && !pa.checkVisibility(), why: pa ? pa.textContent.trim().length : 0,
+                         tag: box ? (box.querySelector('.tag') || {}).textContent : '', right: +box.dataset.right,
+                         opts: [...box.querySelectorAll('.guess-opts .opt > span:last-child')].map(o => o.textContent.trim()),
+                         settled: box.querySelectorAll('.opt:disabled, .opt.right').length }; })""")
             for sec in r:
                 assert sec['predict'] and sec['count'] == 1, (mod, sec)                     # right after the heading, once
-                assert sec['q'].endswith('?') and sec['qVisible'] and sec['aHidden'], (mod, sec)
-                assert sec['tag'] == 'ทายก่อนอ่าน' and sec['btn'], (mod, sec)
+                assert sec['q'].endswith('?') and sec['qVisible'] and sec['aHidden'] and sec['why'] > 20, (mod, sec)
+                assert sec['tag'] == 'ทายก่อนอ่าน' and sec['settled'] == 0, (mod, sec)
+                assert 2 <= len(sec['opts']) <= 3 and len(set(sec['opts'])) == len(sec['opts']) and all(sec['opts']), (mod, sec)
+                assert 0 <= sec['right'] < len(sec['opts']), (mod, sec)
+                rights[sec['right']] = rights.get(sec['right'], 0) + 1
                 seen += 1
         assert seen == 45, seen
-        # the button reveals the answer, then gets out of the way
+        assert max(rights.values()) <= 0.5 * seen, rights                                    # no position is a safe bet
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+CHOOSE = """async ([id, k]) => { const box = document.getElementById(id).nextElementSibling, right = +box.dataset.right, n = box.querySelectorAll('.opt').length;
+    const pick = k === 'right' ? right : k === 'wrong' ? (right + 1) % n : -1;
+    (pick < 0 ? box.querySelector('.guess-skip') : box.querySelectorAll('.opt')[pick]).click(); await new Promise(f => setTimeout(f, 60)); return pick; }"""
+STATE = """(id) => { const box = document.getElementById(id).nextElementSibling, pa = box.querySelector('.pa'), os = [...box.querySelectorAll('.opt')];
+    return { open: pa.checkVisibility(), focus: document.activeElement === pa, skip: !!box.querySelector('.guess-skip'), locked: os.every(o => o.disabled),
+             right: os.findIndex(o => o.classList.contains('right')), sel: os.findIndex(o => o.classList.contains('sel')), bad: os.some(o => o.classList.contains('wrong')),
+             verdict: pa.querySelectorAll('.guess-v').length === 1 && pa.querySelector('.guess-v').textContent, name: os[+box.dataset.right].querySelector('span:last-child').textContent }; }"""
+
+
+async def test_choosing_opens_the_answer():
+    """Right, wrong or skipped: the choices lock, the right one is marked and named, and nothing is painted as an error."""
+    s = await open_page('waves')
+    try:
+        for sec, how, word in (('s1', 'right', 'ทายถูก'), ('s2', 'wrong', 'คำตอบคือ'), ('s3', 'skip', 'คำตอบคือ')):
+            pick = await s.page.evaluate(CHOOSE, [sec, how])
+            r = await s.page.evaluate(STATE, sec)
+            assert r['open'] and r['focus'] and r['locked'] and not r['skip'] and not r['bad'], (how, r)
+            assert r['sel'] == (pick if how == 'wrong' else -1), (how, r)
+            assert r['verdict'].startswith(word) and r['name'] in r['verdict'], (how, r)
+        assert not (await s.page.evaluate(STATE, 's4'))['open']                              # the others still wait
+        # back from another page in the same session the answers are still open, said once
+        await s.page.evaluate(GO, '#waves-sim')
         await s.page.evaluate(GO, '#waves')
-        r = await s.page.evaluate("""async () => { const box = document.querySelector('#lec .predict'), b = box.querySelector('.predict-btn'), pa = box.querySelector('.pa');
-            const ctl = b.getAttribute('aria-controls') === pa.id && b.getAttribute('aria-expanded') === 'false';
-            b.click(); await new Promise(f => setTimeout(f, 50));
-            return [ctl, pa.checkVisibility(), !box.querySelector('.predict-btn'), document.activeElement === pa]; }""")
-        assert r == [True, True, True, True], r
+        r = await s.page.evaluate(STATE, 's2')
+        assert r['open'] and r['locked'] and r['verdict'].startswith('คำตอบคือ') and not r['focus'], r
+        assert not (await s.page.evaluate(STATE, 's4'))['open']
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+async def test_guesses_fit_a_phone():
+    s = await open_page('home', viewport=(360, 780))
+    try:
+        for mod in MODS:
+            await s.page.evaluate(GO, '#' + mod)
+            bad = await s.page.evaluate("""() => [...document.querySelectorAll('#lec .guess-opts .opt')].filter(o => { const r = o.getBoundingClientRect();
+                return r.height < 44 || r.right > innerWidth || o.scrollWidth > o.clientWidth + 1; }).map(o => o.textContent)""")
+            assert not bad, (mod, bad)
+            assert await s.page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), mod
         assert not s.errors, s.errors
     finally:
         await s.close()
@@ -57,10 +102,10 @@ async def test_see_it_links_only_where_the_sim_shows_it():
                     assert ('from=' + x['sec']) in x['see'], (mod, x)
                 else:
                     assert x['see'] is None, (mod, x)
-        assert marked == 14, marked
+        assert marked == 13, marked
         # following it opens the sim with the try link's task card
         await s.page.evaluate(GO, '#particle')
-        await s.page.evaluate("() => document.querySelector('#s2').nextElementSibling.querySelector('.predict-btn').click()")
+        await s.page.evaluate(CHOOSE, ['s2', 'right'])
         await s.page.click('#s2 + .predict .predict-try')
         await s.page.wait_for_timeout(1500)
         r = await s.page.evaluate("() => [location.hash.split('?')[0], !!document.querySelector('#panel .mission')]")

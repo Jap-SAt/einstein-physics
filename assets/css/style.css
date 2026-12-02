@@ -73,12 +73,10 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .tryq-h{font-size:clamp(22px,2.4vw,28px);font-weight:700;letter-spacing:-.015em;line-height:1.3;margin:0}
 .tryq-lead{font-size:14.5px;color:var(--muted);margin:6px 0 20px}
 .tryq-q{font-size:19px;font-weight:500;line-height:1.65;margin:0 0 14px;color:var(--ink)}
-.tryq-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.tryq-opts .opt{margin:0}
 .tryq-out .try{margin:14px 0 0}
 .tryq-read{display:inline-block;margin-top:12px;font-size:14.5px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .tryq-read:hover{color:var(--macc)}
-@media (max-width:640px){.tryq{padding:22px 18px;border-radius:16px}.tryq-opts{grid-template-columns:1fr}}
+@media (max-width:640px){.tryq{padding:22px 18px;border-radius:16px}}
 
 /* ── module header ── */
 .modhead{background:var(--msoft);border-bottom:1px solid var(--line)}
@@ -125,11 +123,16 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 /* "predict first": the question that opens every section; the answer waits behind a button */
 .predict{margin:16px 0 28px;padding:14px 18px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:16px;line-height:1.75}
 .predict .tag{color:var(--macc);margin-bottom:2px}
-.predict p{margin:0}
-.predict .pq{font-weight:500;color:var(--ink)}
-.predict .pa{margin-top:8px;color:var(--text2)}
+.predict .pq{margin:0;font-weight:500;color:var(--ink)}
+.predict .pa{margin:12px 0 2px;color:var(--text2)}   /* over .lec p's own spacing */
 .predict .pa:focus{outline:none}
-.predict-btn{margin-top:10px}
+/* a guess's choices: stacked, or in one row when they are all short and there is room */
+.guess-opts{display:grid;gap:8px;margin-top:12px}
+.guess-opts .opt{margin:0;padding:10px 14px;gap:12px;font-size:15.5px;line-height:1.5;color:var(--ink)}
+@media (min-width:641px){.guess-opts.short{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
+.guess-skip{margin-top:10px;padding:6px 0;font-size:13.5px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.guess-skip:hover{color:var(--ink)}
+.guess-v{display:block;font-weight:600;color:var(--ink)}
 .predict-try{white-space:nowrap;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .predict-try:hover{color:var(--macc)}
 .lec h2 .num{color:var(--macc);margin-right:10px;font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:500}
