@@ -62,7 +62,7 @@ function simProjectile(host, U) {
     if (st.auto) {
       const span2 = Math.max(k.R, k.H * 1.6, 12);
       const tgt = new THREE.Vector3(k.R / 2, Math.max(k.H, st.h0) / 2, 0);
-      host.setHome(tgt.clone().add(new THREE.Vector3(0.25, 0.22, 1).normalize().multiplyScalar(span2 * 1.15 + 6)), tgt);
+      host.setHome(tgt.clone().add(new THREE.Vector3(0.25, 0.22, 1).normalize().multiplyScalar((span2 * 1.15 + 6) * Math.max(1, 1.35 / host.camera.aspect))), tgt);   // a phone's narrow scene: step back, so the landing label stays in
     }
     refresh(k);
   }

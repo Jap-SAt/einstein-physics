@@ -91,14 +91,14 @@ async def test_presets_set_up_the_experiment():
 
 
 async def test_try_link_task_travels_into_the_sim():
-    """The sim shows the try link's own words as the task, with the way back to its section."""
+    """The sim shows the try link's own words as the task (less "in the simulation": we are in it), with the way back to its section."""
     s = await open_page('home')
     try:
         for mod in ['mech', 'thermo', 'waves', 'estat', 'circuit', 'particle', 'em', 'atom', 'nuclear']:
             await s.page.evaluate(GO, '#' + mod)
             hrefs = await s.page.evaluate("() => [...document.querySelectorAll('#lec a.try')].map(a => a.getAttribute('href'))")
             src = await s.page.evaluate(r"""(m) => [...document.getElementById('lec-' + m).content.querySelectorAll('a.try')].map(a =>
-                [a.textContent.replace(/\s*→\s*$/, '').replace(/\s+/g, ' ').trim(), a.textContent.includes('\\(')])""", mod)
+                [a.textContent.replace(/\s*→\s*$/, '').replace(/(\s?)ในการจำลอง(\s?)/, (_, x, y) => x || y).replace(/\s+/g, ' ').trim(), a.textContent.includes('\\(')])""", mod)
             assert len(hrefs) == len(src) > 0, mod
             for i, (href, (text, has_math)) in enumerate(zip(hrefs, src)):
                 q = dict(kv.split('=') for kv in href.split('?')[1].split('&'))
@@ -109,6 +109,7 @@ async def test_try_link_task_travels_into_the_sim():
                                   text: m.querySelector('.mission-t').textContent.replace(/\s+/g, ' ').trim(),
                                   from: m.querySelector('.mission-from').textContent, back: m.querySelector('.mission-back').getAttribute('href') }; }""")
                 assert r and r['first'] and not r['chip'], (href, r)
+                assert 'ในการจำลอง' not in r['text'] and not await s.page.evaluate("() => !!document.querySelector('#panel .starter')"), (href, r)
                 assert r['back'] == '#%s?s=%s' % (mod, q['from']), (href, r)
                 assert ('หัวข้อ %d' % int(q['from'][1:])) in r['from'], (href, r)
                 if has_math:
@@ -125,13 +126,13 @@ async def test_try_link_task_travels_into_the_sim():
         await s.page.wait_for_timeout(1500)
         top = await s.page.evaluate("(id) => document.getElementById(id).getBoundingClientRect().top", sec)
         assert 0 <= top < 200, top
-        # an index that does not point at a try link of this sim: no task, only the chip back
+        # an index that does not point at a try link of this sim: no task from the lecture, but the chip back and the sim's own starter
         await s.page.evaluate(GO, '#circuit-sim?from=s2&t=99')
-        r = await s.page.evaluate("() => [!!document.querySelector('#panel .mission'), document.querySelector('#panel .backchip').getAttribute('href')]")
-        assert r == [False, '#circuit?s=s2'], r
-        # no section known for a chapter never read: neither
+        r = await s.page.evaluate("() => [!!document.querySelector('#panel .mission:not(.starter)'), !!document.querySelector('#panel .starter'), document.querySelector('#panel .backchip').getAttribute('href')]")
+        assert r == [False, True, '#circuit?s=s2'], r
+        # no section known for a chapter never read: only the starter
         await s.page.evaluate(GO, '#nuclear-sim')
-        assert await s.page.evaluate("() => !document.querySelector('#panel .backchip, #panel .mission')")
+        assert await s.page.evaluate("() => !document.querySelector('#panel .backchip, #panel .mission:not(.starter)') && !!document.querySelector('#panel .starter')")
         assert not s.errors, s.errors
     finally:
         await s.close()

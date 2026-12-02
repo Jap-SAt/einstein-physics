@@ -304,6 +304,16 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
 .mission-t{margin:0;font-size:14.5px;line-height:1.6;font-weight:500;color:var(--ink)}
 .mission-back{display:inline-flex;gap:6px;margin-top:8px;font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .mission-back:hover{color:var(--macc)}
+.mission-ans summary,.viewfold summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.mission-ans summary::-webkit-details-marker,.viewfold summary::-webkit-details-marker{display:none}
+.mission-ans summary::after,.viewfold summary::after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s ease}
+.mission-ans[open] summary::after,.viewfold[open] summary::after{transform:rotate(-135deg) translateY(-1px)}
+.mission-ans summary{margin-top:6px;font-size:13.5px;color:var(--ink)}
+.starter{position:relative}
+.starter .mission-ans summary{position:absolute;top:0;right:6px;margin:0;padding:10px 8px;font-size:13px}   /* beside the card's name: the question is all the card needs to show */
+.mission-ans p{margin:8px 0 2px;font-size:14px;line-height:1.65;color:var(--text2)}
+.viewfold{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}
+.viewfold summary{font-size:13.5px;color:var(--text2)}
 .sumbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 24px;margin-top:56px;scroll-margin-top:90px}
 .sumbox h3{font-weight:650;font-size:18px;margin:0 0 6px}
 .sumbox .row{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid var(--soft);font-size:15px;align-items:center;flex-wrap:wrap}
@@ -318,6 +328,15 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
 @media (min-width:641px){.chpick>.min-w-0{flex:none}}   /* room to spare: the chapter line must not shrink into an ellipsis (phones still truncate) */
 .chpick{display:flex;align-items:center;gap:12px;max-width:100%;text-align:left;padding:6px 10px 6px 6px;margin-left:-6px;border-radius:12px;transition:background .15s}
 .chpick:hover{background:var(--tabbg)}
+/* phones: chapter number and name share one line (the English name was cut off there anyway), so the page starts sooner */
+@media (max-width:640px){
+  .modhead-in{gap:6px 18px;padding-top:6px;padding-bottom:8px}
+  .chp-en{display:none}
+  .chpick>.chp-name{display:flex;align-items:baseline;gap:8px;flex:0 1 auto}
+  .chp-name>:last-child{flex:0 0 auto;max-width:calc(100vw - 182px)}
+  .chp-name>:first-child{flex:none;font-size:13px}
+  .chpick{min-height:44px}
+}
 .chpick:focus-visible{outline:2px solid var(--macc);outline-offset:2px}
 .chpick-chev{flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s ease;margin-left:2px}
 .chpick[aria-expanded=true] .chpick-chev{transform:rotate(-135deg) translateY(-1px)}
@@ -349,7 +368,9 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
 .tool{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:13px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
 .tool:hover{border-color:var(--line-strong)}
 .zoomtag{position:absolute;right:16px;top:14px;font-size:12px;background:var(--topbar);padding:5px 9px;border-radius:8px;color:var(--muted);pointer-events:none}
-@media (max-width:420px){.zoomtag{right:auto;left:16px;top:58px}}
+.sim-hint{transition:opacity .4s ease}.sim-hint.gone{opacity:0}
+.sim-stage:not(.moved) #tReset{display:none}
+.zoomtag[hidden]{display:none}
 .sim-panel{border-left:1px solid var(--line);background:var(--card);overflow-y:auto;padding:22px 22px 48px}
 .sim-strip{display:none}
 /* the sim's key numbers, mirrored from its first readout box. Desktop: a bar heading the panel column, outside the
@@ -517,7 +538,7 @@ body.focus #focusExit{display:inline-flex}
 @media (max-width:900px){
   /* phones: the scene sticks under the top bar while the controls scroll beneath it,
      with the key readouts in a strip right under it, so cause and effect share one screen */
-  .sim-wrap{grid-template-columns:1fr;height:auto;--stage-h:max(240px,42svh);--tb-h:65px}
+  .sim-wrap{grid-template-columns:1fr;height:auto;--stage-h:max(240px,40svh);--tb-h:65px}
   .sim-stage{height:var(--stage-h);position:sticky;top:var(--tb-h);z-index:5;border-bottom:1px solid var(--line)}
   .sim-panel{border-left:0;overflow:visible;padding-left:max(22px,calc(50% - 320px));padding-right:max(22px,calc(50% - 320px))}   /* ≤ 640 px column: readable line length on tablets */   /* the page scrolls here, so the sticky readouts follow the viewport */
   /* the key numbers ride in a one-line strip under the scene; the full box scrolls with the panel */
@@ -526,6 +547,7 @@ body.focus #focusExit{display:inline-flex}
   .sim-strip:not([hidden]){position:sticky;top:calc(var(--tb-h) + var(--stage-h));z-index:5;flex-wrap:nowrap;gap:14px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;
     padding:8px max(16px,calc(50% - 320px));border-left:0;box-shadow:0 8px 14px -10px rgba(20,20,10,.22)}
   .sim-strip::-webkit-scrollbar{display:none}
+  .zoomtag{display:none}                     /* two fingers show the zoom themselves */
   .ss+.ss{border-left:1px solid var(--hair);padding-left:14px}   /* one line here, so dividers never start a row */
   /* fallback for a sim without a strip: a compact sticky box */
   .ro-key:not(.has-strip){top:calc(var(--tb-h) + var(--stage-h));display:grid;grid-template-columns:1fr 1fr;column-gap:14px;padding:4px 12px;margin:10px 0}
@@ -538,6 +560,28 @@ body.focus #focusExit{display:inline-flex}
   .lec h2,.lec h3.sub,.sumbox{scroll-margin-top:130px}   /* clear the top bar and the section bar */
   .nextcards{grid-template-columns:1fr}
   .qcard{padding:22px}
+}
+/* fingers: everything to press in a simulation is at least 44 px tall; a slider still lets the page scroll under the finger */
+@media (max-width:900px),(pointer:coarse){
+  .tabs a{display:inline-flex;align-items:center;min-height:44px}
+  .tool{min-height:44px;padding:9px 14px;font-size:14px}
+  .seg button,.sim-panel .btn-sm,.lv{min-height:44px}
+  .sim-panel .btn-sm{padding-inline:18px}
+  .lv{align-items:center;padding:8px 4px}
+  .chips{gap:8px}
+  .chips button{min-height:44px;min-width:44px;padding:8px 14px;font-size:13.5px}
+  .chk{min-height:44px;margin:0;font-size:14px}
+  .chk input{width:20px;height:20px}
+  .sim-panel .ctl{margin:8px 0}
+  .sim-panel .ctl-row{margin-bottom:0}
+  .sim-panel input[type=range]{height:44px;margin:-4px 0;touch-action:pan-y}
+  .note-more summary,.mission-ans summary,.viewfold summary,.mission-back,.backchip{min-height:44px;align-items:center}
+  .mission-back{margin-top:2px}
+  .starter .mission-ans summary{padding-block:0}
+  .sim-panel{padding-top:14px}
+  .starter{margin-bottom:12px}
+  .sim-panel .p-sub+.p-group{margin-top:10px}
+  .sim-strip:not([hidden]){min-height:44px;align-items:center}
 }
 mjx-container{color:inherit}
 .lec mjx-container[display="true"]{margin:.6em 0 !important}

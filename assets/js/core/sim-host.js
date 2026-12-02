@@ -24,13 +24,20 @@ function makeHost(stage) {
   const home = { p: new THREE.Vector3(10, 10, 10), t: new THREE.Vector3() };
   function resize() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   const ro = new ResizeObserver(resize); ro.observe(stage); resize();
-  let raf = 0, last = performance.now(), fn = () => {};
+  let raf = 0, last = performance.now(), fn = () => {}, wasMoved = false, zoomText = null;
   const zt = stage.querySelector('.zoomtag');
   function loop(now) {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     fn(dt); controls.update(); renderer.render(scene, camera);
-    if (zt) { const z = home.p.distanceTo(home.t) / camera.position.distanceTo(controls.target); zt.textContent = 'ซูม ×' + z.toFixed(2) + ' · scale ×' + world.scale.x.toFixed(2); }
+    // the scene carries only what applies: "back to the first view" once it has been moved, the zoom once it is not ×1
+    const d0 = home.p.distanceTo(home.t), moved = camera.position.distanceTo(home.p) + controls.target.distanceTo(home.t) > 0.02 * d0;
+    if (moved !== wasMoved) stage.classList.toggle('moved', wasMoved = moved);
+    if (zt) {
+      const z = (d0 / camera.position.distanceTo(controls.target)).toFixed(2), s = world.scale.x.toFixed(2);
+      const t = [z !== '1.00' && 'ซูม ×' + z, s !== '1.00' && 'ขนาด ×' + s].filter(Boolean).join(' · ');
+      if (t !== zoomText) { zt.textContent = zoomText = t; zt.hidden = !t; }
+    }
   }
   raf = requestAnimationFrame(loop);
   return {

@@ -180,7 +180,7 @@ function renderModule(m, tab, opts) {
     <div class="chpick-wrap min-w-0 mr-auto">
       <button class="chpick" id="chpick" aria-haspopup="true" aria-expanded="false" aria-controls="chsheet" title="เปลี่ยนบท">
         <span class="hidefocus" style="color:${m.acc}">${ICONS[m.id]}</span>
-        <span class="min-w-0"><span class="block text-[12px] text-[var(--muted)] truncate"><span class="mono">บทที่ ${m.no}</span> · ${m.en}</span><span class="block font-semibold text-[16px] leading-tight truncate">${m.title}</span></span>
+        <span class="min-w-0 chp-name"><span class="block text-[12px] text-[var(--muted)] truncate"><span class="mono">บทที่ ${m.no}</span><span class="chp-en"> · ${m.en}</span></span><span class="block font-semibold text-[16px] leading-tight truncate">${m.title}</span></span>
         <span class="chpick-chev" aria-hidden="true"></span>
       </button>
       <div class="chsheet" id="chsheet" hidden>${chapterList(m)}</div>
@@ -403,12 +403,37 @@ const SIMS = {
   mech: () => simProjectile, thermo: () => simGas, waves: () => simRipple, estat: () => simEField, circuit: () => simCircuit,
   particle: () => simParticle, em: () => simEM, atom: () => simAtom, nuclear: () => simNuclear
 };
+/* opened from its tab, a simulation starts with one thing to try: a question its controls can answer and whose numbers are in
+   the bar that stays in view, with the answer behind a fold (a lecture's "try" link brings its own task instead) */
+const STARTERS = {
+  mech: ['มุมยิงตอนนี้คือ 45° ลองเพิ่มและลดมุมยิง θ มีมุมไหนที่ระยะตก R ไกลกว่านี้ไหม?',
+    'ไม่มี ถ้ายิงจากพื้นและไม่คิดแรงต้านอากาศ 45° ไกลที่สุด ส่วนมุมคู่ที่รวมกันได้ 90° เช่น 30° กับ 60° ตกไกลเท่ากัน'],
+  thermo: ['เปลี่ยนแก๊สจาก N₂ เป็น He โดยอุณหภูมิเท่าเดิม โมเลกุลวิ่งเร็วขึ้นไหม และพลังงานจลน์เฉลี่ย Eₖ เปลี่ยนไหม?',
+    'โมเลกุลวิ่งเร็วขึ้นราว 2.6 เท่าเพราะเบากว่า แต่ Eₖ เท่าเดิม เพราะ Eₖ เฉลี่ยขึ้นกับอุณหภูมิอย่างเดียว'],
+  waves: ['เพิ่มระยะห่างแหล่ง d จาก 10 เป็น 20 cm แนวบัพ (แนวที่น้ำเกือบนิ่ง) จะมากขึ้นหรือน้อยลง?',
+    'มากขึ้น แหล่งยิ่งห่างกัน ผลต่างทางเดินยิ่งมีค่าได้มาก จึงมีจุดที่คลื่นหักล้างกันได้หลายแนวขึ้น'],
+  estat: ['ในฉากไดโพล (+ −) แตะพื้นใกล้ประจุบวก แล้วแตะใกล้ประจุลบ ค่า V ต่างกันอย่างไร และตรงไหนที่ V เป็นศูนย์?',
+    'ใกล้ประจุบวก V เป็นบวก ใกล้ประจุลบ V เป็นลบ ส่วนแนวกึ่งกลางระหว่างสองประจุ V เป็นศูนย์ตลอดแนว แต่สนาม |E| ตรงนั้นไม่เป็นศูนย์'],
+  circuit: ['ในวงจรเดี่ยว เลื่อน R จาก 2 Ω ลงเหลือ 1 Ω กระแส I เพิ่มเป็นสองเท่าพอดีไหม?',
+    'ไม่ถึงสองเท่า จาก 4.80 A เป็น 8.00 A เพราะแบตเตอรี่มีความต้านทานภายใน r = 0.50 Ω อยู่ด้วย กระแสจึงเป็น I = ε/(R + r)'],
+  particle: ['เลื่อนอัตราเร็ว v จาก 5 เป็น 10 (× 10⁵ m/s) รัศมีวง r เปลี่ยนกี่เท่า และเวลาครบรอบ T เปลี่ยนไหม?',
+    'รัศมีเป็นสองเท่า แต่ T เท่าเดิม ทางยาวขึ้นสองเท่าพอดีกับที่วิ่งเร็วขึ้นสองเท่า'],
+  em: ['กดปุ่ม “แดง” แล้วกด “ม่วง” ความถี่ f เพิ่มหรือลด และคลื่นวิ่งเร็วขึ้นไหม?',
+    'ความถี่เพิ่มขึ้นเพราะความยาวคลื่นสั้นลง แต่คลื่นวิ่งเร็วเท่าเดิม แสงทุกสีในสุญญากาศเร็ว c เท่ากัน (ค่า E / B ท้ายแผงคือ c และไม่เปลี่ยนเลย)'],
+  atom: ['แตะ n = 3 รอให้อิเล็กตรอนย้ายวง แล้วแตะ n = 2 แสงที่ปล่อยออกมาเป็นสีอะไร?',
+    'สีแดง ความยาวคลื่นราว 656 nm อิเล็กตรอนลงจากระดับ 3 มาระดับ 2 ปล่อยพลังงานที่ต่างกัน 1.89 eV ออกมาเป็นโฟตอนหนึ่งตัว'],
+  nuclear: ['กด “เริ่มใหม่” แล้วจับตาจำนวน N ผ่านไปหนึ่งครึ่งชีวิต (4 s) เหลือเท่าไร และอีก 4 s ต่อมาเหลือศูนย์ไหม?',
+    'เหลือราว 500 แล้วเหลือราว 250 ไม่ใช่ศูนย์ ทุกครึ่งชีวิตจะหายไปครึ่งหนึ่งของที่เหลืออยู่ ตัวเลขไม่ลงตัวพอดีเพราะแต่ละนิวเคลียสสลายแบบสุ่ม']
+};
+const TOOL_SVG = d => `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">${d}</svg>`;
+const SVG_PAUSE = TOOL_SVG('<path d="M3 2h3v10H3zM8 2h3v10H8z" fill="currentColor"/>'), SVG_PLAY = TOOL_SVG('<path d="M3 1.8v10.4L12 7z" fill="currentColor"/>'),
+  SVG_RESET = TOOL_SVG('<path d="M2.6 5.2A4.9 4.9 0 1 1 2.1 8M2.2 1.9v3.4h3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>');
 function renderSim(tv, m, opts = {}) {
   tv.innerHTML = `<div class="sim-wrap" id="simwrap">
     <div class="sim-stage" id="stage">
       <div class="sim-tools">
-        <button class="tool" id="tPlay"><span id="tPlayI">❚❚</span><span id="tPlayL">หยุด</span></button>
-        <button class="tool" id="tReset">↺ มุมมองเริ่มต้น</button>
+        <button class="tool" id="tPlay"><span id="tPlayI">${SVG_PAUSE}</span><span id="tPlayL">หยุด</span></button>
+        <button class="tool" id="tReset">${SVG_RESET}มุมมองเริ่มต้น</button>
       </div>
       <div class="zoomtag mono"></div>
       <div class="sim-hint">${matchMedia('(pointer:coarse)').matches ? 'ลากนิ้ว: หมุน · สองนิ้ว: ซูมและเลื่อน' : 'ลาก: หมุน · ล้อเมาส์: ซูม · คลิกขวาลาก: เลื่อน'}</div>
@@ -444,19 +469,30 @@ function renderSim(tv, m, opts = {}) {
   const tpl = document.getElementById('lec-' + m.id), hs = tpl ? [...tpl.content.querySelectorAll('h2')] : [];
   const bi = hs.findIndex(h => h.id === back), secName = bi >= 0 ? `หัวข้อ ${bi + 1} · ${hs[bi].textContent.replace(/^\d+/, '')}` : '';
   const tryA = tpl && opts.task !== null ? tpl.content.querySelectorAll('a.try')[opts.task] : null;
-  const task = tryA && tryA.getAttribute('href').startsWith('#' + m.id + '-sim') ? tryA.innerHTML.replace(/(\s|&nbsp;)*→\s*$/, '') : '';
+  const task = tryA && tryA.getAttribute('href').startsWith('#' + m.id + '-sim')
+    ? tryA.innerHTML.replace(/(\s|&nbsp;)*→\s*$/, '').replace(/(\s?)ในการจำลอง(\s?)/, (_, a, b) => a || b) : '';   // we are in the simulation already
   if (task && bi >= 0) panel.insertAdjacentHTML('afterbegin', `<section class="mission" aria-label="ภารกิจจากบทเรียน">
       <div class="mission-from">ภารกิจจาก${secName}</div><p class="mission-t">${task}</p>
       <a class="mission-back" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> เห็นแล้ว กลับไปอ่านต่อ</a></section>`);
-  else if (bi >= 0) panel.insertAdjacentHTML('afterbegin',
-    `<a class="backchip" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> กลับไปที่${secName}</a>`);
-  U.group('มุมมองและขนาด');
-  U.slider({ label: 'ขนาดวัตถุ (scale)', min: 0.25, max: 4, step: 0.05, value: 1, fmt: x => '×' + x.toFixed(2) }, x => host.world.scale.setScalar(x));
-  U.note('ซูมได้อิสระด้วยล้อเมาส์หรือสองนิ้ว ส่วนแถบ scale ขยายวัตถุทั้งฉากโดยไม่เปลี่ยนมุมกล้อง');
-  const setPlayUI = p => { $('#tPlayI').textContent = p ? '❚❚' : '▶'; $('#tPlayL').textContent = p ? 'หยุด' : 'เล่น'; };
+  else {
+    const [q, a] = STARTERS[m.id];
+    panel.insertAdjacentHTML('afterbegin', (bi >= 0 ? `<a class="backchip" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> กลับไปที่${secName}</a>` : '') +
+      `<section class="mission starter" aria-label="ลองทำก่อน"><div class="mission-from">ลองทำก่อน</div><p class="mission-t">${q}</p>
+        <details class="mission-ans"><summary>ดูเฉลย</summary><p>${a}</p></details></section>`);
+  }
+  // how to move the view, and the size of the things in it: rarely needed, so folded at the foot of the panel
+  const hint = stage.querySelector('.sim-hint');
+  const vf = U.html('<details class="viewfold"><summary>มุมมองและขนาด</summary></details>');
+  vf.append(U.note(`<b>หมุนและซูมภาพ</b> ${hint.textContent}`),
+    U.slider({ label: 'ขนาดวัตถุ', min: 0.25, max: 4, step: 0.05, value: 1, fmt: x => '×' + x.toFixed(2) }, x => host.world.scale.setScalar(x)).closest('.ctl'));
+  // on a phone the hint gives the scene back after a few seconds or the first touch; its words stay in the fold above
+  const small = matchMedia('(max-width:900px),(pointer:coarse)').matches;
+  const hideHint = () => hint.classList.add('gone'), hintT = small ? setTimeout(hideHint, 7000) : 0;
+  if (small) stage.addEventListener('pointerdown', e => { if (e.target.tagName === 'CANVAS') hideHint(); });
+  const setPlayUI = p => { $('#tPlayI').innerHTML = p ? SVG_PAUSE : SVG_PLAY; $('#tPlayL').textContent = p ? 'หยุด' : 'เล่น'; };
   $('#tPlay').onclick = () => setPlayUI(sim.toggle());
-  $('#tReset').onclick = () => host.resetView();
+  $('#tReset').onclick = () => { host.resetView(); $('#tPlay').focus({ preventScroll: true }); };   // the button leaves once the view is back
   sim.onPlayChange = setPlayUI;
-  currentSim = { dispose() { window.removeEventListener('resize', fit); if (sim.dispose) sim.dispose(); host.dispose(); } };
+  currentSim = { dispose() { clearTimeout(hintT); window.removeEventListener('resize', fit); if (sim.dispose) sim.dispose(); host.dispose(); } };
   typeset(panel);
 }
