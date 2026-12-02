@@ -59,7 +59,21 @@ function resumePoint() {
   const hs = [...tpl.content.querySelectorAll('h2')], sec = store.get('sec_' + m.id, ''), sub = store.get('sub_' + m.id, '');
   const i = hs.findIndex(h => h.id === sec); if (i < 0) return null;
   const subEl = sub && sub.startsWith(sec) && sub.length === sec.length + 1 ? tpl.content.getElementById(sub) : null;
-  return { m, i, h: hs[i], target: subEl ? sub : sec, sub: subEl ? subEl.textContent : '' };
+  return { m, i, h: hs[i], target: subEl ? sub : sec, sub: subEl ? subEl.textContent : '', end: store.get('end_' + m.id, false) === true };
+}
+// the one thing to do next, and the quieter choices beside it. Nothing read yet: start at chapter 1. Part-way through a
+// chapter: carry on there. Read to its formula summary: the next chapter, with this one's exercises beside it.
+function homeActions(rp) {
+  const quiet = (href, t) => `<a class="btn btn-ghost" href="${href}">${t}</a>`, atom = quiet('#atom-sim', 'ลองการจำลองอะตอม');
+  if (!rp) return `<div class="home-acts"><a class="btn btn-primary" href="#mech">เริ่มบทที่ 1</a>${atom}</div>`;
+  const big = (m, href, t, s) => `<a class="btn btn-primary home-resume" href="${href}"><span class="ic" style="background:${m.soft};color:${m.acc}">${ICONS[m.id]}</span>
+      <span class="hr-b"><span class="hr-t">${t}</span><span class="hr-s">${s}</span></span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>`;
+  const { m } = rp, name = x => `บทที่ ${x.no} <span class="ib">${x.title}</span>`, nx = MODS[MODS.indexOf(m) + 1], quiz = `#${m.id}-quiz`;
+  if (rp.end) return (nx ? big(nx, '#' + nx.id, `ไปต่อ ${name(nx)}`, `อ่าน${name(m)} จบแล้ว`) : big(m, quiz, `ทำแบบฝึกหัดบทที่ ${m.no}`, 'อ่านครบทุกหัวข้อของบทสุดท้ายแล้ว'))
+    + `<div class="home-acts">${nx ? quiet(quiz, `ฝึกโจทย์บทที่ ${m.no}`) : ''}${atom}</div>`;
+  return big(m, `#${m.id}?s=${rp.target}`, `อ่านต่อ หัวข้อ ${rp.i + 1} ${secTitle(rp.h)}`, name(m) + (rp.sub ? ' · ' + rp.sub : ''))
+    + `<div class="home-acts">${m === MODS[0] ? '' : quiet('#mech', 'เริ่มบทที่ 1')}${atom}</div>`;
 }
 /* ── guesses: the question that opens every lecture section, and the home page's sample of one ──
    Markup: .predict[data-right=n] > p.pq (question) + ul.po (2–3 choices) + p.pa (the reason).
@@ -108,34 +122,27 @@ function renderHome() {
   const lists = GROUPS.map(g => `<div class="grp">${g.title}<span>${g.en}</span></div>
       <div class="flex flex-col gap-2.5">${MODS.filter(m => m.group === g.id).map(pick).join('')}</div>`).join('');
   const rp = resumePoint();
-  const resume = rp ? `<a class="resume home-resume" href="#${rp.m.id}?s=${rp.target}" style="--msoft:${rp.m.soft}"><span>อ่านต่อจากที่ค้างไว้</span><b>บทที่ ${rp.m.no} ${rp.m.title} · หัวข้อ ${rp.i + 1} ${secTitle(rp.h)}${rp.sub ? ' › ' + rp.sub : ''}&nbsp;→</b></a>` : '';
   const sq = sampleQuestion(), sm = MODS.find(x => x.id === SAMPLE.ch);
-  const sample = sq ? `<section class="wrap pb-20" aria-labelledby="tryqH">
-    <div class="tryq" style="--macc:${sm.acc};--msoft:${sm.soft}">
+  const sample = sq ? `<section class="tryq" aria-labelledby="tryqH" style="--macc:${sm.acc};--msoft:${sm.soft}">
       <h2 class="tryq-h" id="tryqH">ลองทายก่อนอ่าน</h2>
-      <p class="tryq-lead">ทุกหัวข้อในบทเรียนเปิดด้วยคำถามแบบนี้ ทายไว้ก่อน แล้วอ่านหาเหตุผล · ตัวอย่างจากบทที่ ${sm.no} ${sm.title}</p>
+      <p class="tryq-lead">คำถามเปิดหัวข้อ จากบทที่ ${sm.no} ${sm.title}</p>
       <p class="tryq-q">${sq.q}</p>
       ${guessOptions(sq)}
       <div class="tryq-out" aria-live="polite"></div>
-    </div>
-  </section>` : '';
+    </section>` : '';
+  const chapters = `<div class="home-list">${lists}</div>`;
   view.innerHTML = `
-  <section class="wrap hero grid lg:grid-cols-2 gap-14 items-center pt-14 pb-14">
-    <div>
+  <div class="wrap hero">
+    <div class="home-intro">
       <div class="hero-head">
         <h1>เห็นฟิสิกส์<br>ก่อน<span class="soft">จำสูตร</span></h1>
         <button class="atom-btn" id="heroAtom" aria-label="คลิกเพื่อย้อนชมกำเนิดจักรวาล" title="คลิกเพื่อย้อนชมกำเนิดจักรวาล"><span class="atom-tip">${matchMedia('(hover:none)').matches ? 'แตะอะตอมเพื่อย้อนสู่กำเนิดจักรวาล' : 'คลิกอะตอมเพื่อย้อนสู่กำเนิดจักรวาล'}</span></button>
       </div>
-      <p class="mt-6 text-[18px] leading-8 max-w-[540px]" style="color:var(--text2)">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเปิดด้วยคำถามให้ทายก่อนอ่าน และทุกบทมีแบบจำลองสามมิติให้ปรับค่าแล้วดูผลด้วยตาตัวเอง บทเรียนใช้ภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์แนว TPAT3 ทีละระดับ พร้อมเฉลยที่อธิบายเหตุผล</p>
-      ${resume}
-      <div class="flex flex-wrap gap-3 mt-8">
-        <a class="btn btn-primary" href="#mech">เริ่มบทที่ 1</a>
-        <a class="btn btn-ghost" href="#atom-sim">ลองการจำลองอะตอม</a>
-      </div>
+      ${rp ? '' : `<p class="home-lead">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเปิดด้วยคำถามให้ทายก่อนอ่าน และทุกบทมีแบบจำลองสามมิติให้ปรับค่าแล้วดูผลด้วยตาตัวเอง บทเรียนใช้ภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์แนว TPAT3 ทีละระดับ พร้อมเฉลยที่อธิบายเหตุผล</p>`}
+      ${homeActions(rp)}
     </div>
-    <div>${lists}</div>
-  </section>
-  ${sample}
+    ${rp ? chapters + sample : sample + chapters}
+  </div>
   <footer class="border-t border-[var(--line)]"><div class="wrap py-8 text-[13px] text-[var(--muted)] flex flex-wrap gap-x-6 gap-y-2">
     <span>ค่าคงที่อ้างอิง CODATA 2022 (NIST)</span></div></footer>`;
   if (sq) {
@@ -151,6 +158,7 @@ function renderHome() {
       const o = e.target.closest('.opt'); if (!o || o.disabled) return;
       guessMem.set(sq.id, +o.dataset.k); answer(+o.dataset.k);
       out.querySelector('.try').focus({ preventScroll: true });
+      out.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });   // the verdict opens below the choices
     };
     if (guessMem.get(sq.id) !== null) answer(guessMem.get(sq.id));
     typeset(box.querySelector('.tryq-q'));
@@ -287,7 +295,7 @@ function renderLecture(tv, m, sec) {
   art.insertAdjacentHTML('beforeend', `<div class="nextcards">
      <a href="#${m.id}-sim"><b>ลองในการจำลอง 3D →</b><span>ปรับค่าเองแล้วสังเกตผล</span></a>
      <a href="#${m.id}-quiz"><b>ทำแบบฝึกหัด →</b><span>${practiceLine(m)}</span></a>
-     ${nx ? `<a class="nc-next" href="#${nx.id}" style="--ca:${nx.acc};--cs:${nx.soft}"><b>บทถัดไป: บทที่ ${nx.no} ${nx.title}&nbsp;→</b><span>${nx.sub}</span></a>`
+     ${nx ? `<a class="nc-next" href="#${nx.id}" style="--ca:${nx.acc};--cs:${nx.soft}"><b>บทถัดไป: บทที่ ${nx.no} <span class="ib">${nx.title}&nbsp;→</span></b><span>${nx.sub}</span></a>`
           : `<a class="nc-next" href="#home"><b>เรียนครบทุกบทแล้ว · กลับหน้าแรก&nbsp;→</b><span>ทบทวนบทที่อยากกลับไปอ่าน หรือดูกำเนิดจักรวาลอีกครั้ง</span></a>`}</div>`);
   foldChecks(art);
   const hs = [...art.querySelectorAll('h2')];
@@ -344,6 +352,7 @@ function renderLecture(tv, m, sec) {
     if (shown !== -1) {   // only once the learner scrolls: the first paint is not reading
       store.set('last_ch', m.id);
       store.set('max_' + m.id, Math.max(store.get('max_' + m.id, 0), Math.min(i + 1, hs.length)));   // the summary counts as all read
+      store.set('end_' + m.id, i === hs.length);   // stopped at the summary: home offers the next chapter
       if (i < hs.length) { store.set('sec_' + m.id, hs[i].id); store.set('sub_' + m.id, sub ? sub.h.id : ''); }
     }
     shown = key;

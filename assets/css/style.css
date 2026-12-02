@@ -68,15 +68,36 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .pick-bar{position:absolute;left:16px;right:16px;bottom:5px;height:3px;border-radius:2px;background:var(--soft);overflow:hidden}
 .pick-bar i{display:block;height:100%;border-radius:inherit}
 /* home: the sample "guess before you read" question */
-.home-resume{margin-top:22px;max-width:540px}
-.tryq{max-width:760px;margin:0 auto;padding:28px 32px;background:var(--card);border:1px solid var(--line);border-radius:20px}
-.tryq-h{font-size:clamp(22px,2.4vw,28px);font-weight:700;letter-spacing:-.015em;line-height:1.3;margin:0}
-.tryq-lead{font-size:14.5px;color:var(--muted);margin:6px 0 20px}
-.tryq-q{font-size:19px;font-weight:500;line-height:1.65;margin:0 0 14px;color:var(--ink)}
+.tryq{padding:22px 24px 24px;background:var(--card);border:1px solid var(--line);border-radius:18px}
+.tryq-h{font-size:21px;font-weight:700;letter-spacing:-.01em;line-height:1.35;margin:0}
+.tryq-lead{font-size:14px;color:var(--muted);margin:2px 0 14px}
+.tryq-q{font-size:17.5px;font-weight:500;line-height:1.65;margin:0;color:var(--ink)}
+.tryq .guess-opts.short{display:flex;flex-wrap:wrap}      /* half the page wide: choices take the width of their words */
+.tryq .guess-opts.short .opt{width:auto;flex:1 1 auto;padding:9px 12px 9px 10px;gap:9px;font-size:15px}
+.tryq .opt .k{width:26px;height:26px}
 .tryq-out .try{margin:14px 0 0}
 .tryq-read{display:inline-block;margin-top:12px;font-size:14.5px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .tryq-read:hover{color:var(--macc)}
-@media (max-width:640px){.tryq{padding:22px 18px;border-radius:16px}}
+@media (max-width:640px){.tryq{padding:20px 18px;border-radius:16px}.tryq .guess-opts.short .opt{width:100%;min-height:48px}}
+/* home grid: what to do next and a taste of it on the left, the chapters on the right. One column below 1024 px, in document
+   order: a first visit meets the question before the nine chapters, a returning reader meets the chapters first */
+.hero{display:grid;gap:36px;padding-top:32px;padding-bottom:64px}
+@media (min-width:1024px){
+  .hero{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr;gap:36px 56px;padding-top:56px;align-items:start}
+  .home-intro{grid-area:1/1}.hero>.tryq{grid-area:2/1}.home-list{grid-area:1/2/3/3}
+}
+.home-lead{font-size:18px;line-height:32px;max-width:540px;margin:24px 0 0;color:var(--text2)}
+.home-acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.home-resume{margin-top:24px;width:100%;gap:14px;padding:14px 16px;text-align:left}
+.home-resume+.home-acts{margin-top:16px}
+.home-resume .ic{width:44px;height:44px;border-radius:11px;display:grid;place-items:center;flex:none}
+.home-resume svg{flex:none}
+.ib{display:inline-block}   /* a chapter name moves to the next line whole before it breaks inside */
+@media (max-width:640px){.home-acts .btn{padding-inline:16px}.home-acts{gap:10px}.hero .atom-tip{left:auto;right:0;transform:translateY(10px)}}
+@media (max-width:380px){.hero h1{font-size:9.8vw}.hero .atom-btn{width:104px}}   /* keeps the headline on its two lines beside the atom */
+.hr-b{flex:1;min-width:0;display:grid;gap:2px}
+.hr-t{font-size:17px;line-height:1.45}
+.hr-s{font-size:14px;line-height:1.5;font-weight:400;color:color-mix(in srgb,currentColor 78%,transparent)}
 
 /* ── module header ── */
 .modhead{background:var(--msoft);border-bottom:1px solid var(--line)}

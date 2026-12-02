@@ -82,7 +82,7 @@ async def test_presets_set_up_the_experiment():
         # ...and they are live: the sum stands still while its parts change
         read = "() => [...document.querySelectorAll('.sim-strip [data-k]')].map(e => parseFloat(e.textContent))"
         a = await s.page.evaluate(read)
-        await s.page.wait_for_timeout(500)
+        await s.page.wait_for_function("(k) => parseFloat(document.querySelector('.sim-strip [data-k=ek]').textContent) !== k", arg=a[0], timeout=15000)   # software rendering: frames can be far apart
         b = await s.page.evaluate(read)
         assert a[0] != b[0] and a[1] != b[1] and a[2] == b[2] and abs(b[0] + b[1] - b[2]) < 0.11, (a, b)
         assert not s.errors, s.errors
