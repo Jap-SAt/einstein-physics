@@ -31,7 +31,7 @@ html{scrollbar-color:var(--line-strong) transparent}
 ::selection{background:color-mix(in srgb,var(--macc) 24%,transparent);color:var(--ink)}
 :focus-visible{outline:2px solid var(--macc);outline-offset:2px}
 input,textarea{caret-color:var(--macc)}
-.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.mono{font-family:'JetBrains Mono','IBM Plex Sans Thai',ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 a{color:inherit}
 button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0;margin:0}
 .wrap{max-width:1180px;margin-left:auto;margin-right:auto;padding-left:24px;padding-right:24px}
@@ -68,13 +68,14 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .pick-bar{position:absolute;left:16px;right:16px;bottom:5px;height:3px;border-radius:2px;background:var(--soft);overflow:hidden}
 .pick-bar i{display:block;height:100%;border-radius:inherit}
 /* home: the sample "guess before you read" question */
-.tryq{padding:22px 24px 24px;background:var(--card);border:1px solid var(--line);border-radius:18px}
+.tryq{padding:22px 24px 24px;border-radius:18px}
 .tryq-h{font-size:21px;font-weight:700;letter-spacing:-.01em;line-height:1.35;margin:0}
-.tryq-lead{font-size:14px;color:var(--muted);margin:2px 0 14px}
+.tryq-lead{font-size:14px;color:var(--text2);margin:2px 0 14px}
 .tryq-q{font-size:17.5px;font-weight:500;line-height:1.65;margin:0;color:var(--ink)}
 .tryq .guess-opts.short{display:flex;flex-wrap:wrap}      /* half the page wide: choices take the width of their words */
 .tryq .guess-opts.short .opt{width:auto;flex:1 1 auto;padding:9px 12px 9px 10px;gap:9px;font-size:15px}
 .tryq .opt .k{width:26px;height:26px}
+.tryq .tryq-out .fb{background:none;border:0;padding:0;margin:16px 0 0}
 .tryq-out .try{margin:14px 0 0}
 .tryq-read{display:inline-block;margin-top:12px;font-size:14.5px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .tryq-read:hover{color:var(--macc)}
@@ -133,6 +134,7 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .toc a:hover{color:var(--ink)}
 .toc a.on{border-color:var(--macc);color:var(--ink);font-weight:500}
 .toc a.toc-sub{padding:3px 0 3px 26px;font-size:13px}
+.toc a.toc-sub:not(.show),.secmenu a.toc-sub:not(.show){display:none}
 .toc a.toc-sub.on{font-weight:500}
 .toc a.toc-sum{margin-top:10px}
 .pick .mins{white-space:nowrap}
@@ -141,17 +143,25 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .lec h2{font-size:25px;font-weight:650;letter-spacing:-.015em;margin:60px 0 14px;scroll-margin-top:90px;line-height:1.35}
 /* rest points inside a long section */
 .lec h3.sub{font-size:19.5px;font-weight:650;letter-spacing:-.01em;line-height:1.4;margin:44px 0 12px;scroll-margin-top:90px}
+/* Each kind of box in a lecture has its own shape, so a reader knows what it asks before reading it:
+   guess = chapter tint with white choices (yours to do) · formula = between two rules, like a printed book ·
+   worked example = white sheet with a title strip · Feynman = plain neutral fill · misconception = dashed outline */
 /* "predict first": the question that opens every section; the answer waits behind a button */
-.predict{margin:16px 0 28px;padding:14px 18px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:16px;line-height:1.75}
+.predict,.tryq{background:var(--msoft);border:1px solid color-mix(in srgb,var(--macc) 14%,var(--msoft))}
+.predict{margin:16px 0 28px;padding:16px 20px 14px;border-radius:14px;font-size:16px;line-height:1.75}
+.predict .opt,.tryq .opt{border-color:color-mix(in srgb,var(--macc) 18%,var(--line))}
+.predict .opt:hover:enabled,.tryq .opt:hover:enabled{border-color:var(--macc)}
+.predict .opt.sel,.tryq .opt.sel{border-color:var(--ink)}
+.predict .opt.right,.tryq .opt.right{border-color:var(--ok-fill);background:linear-gradient(var(--ok-tint),var(--ok-tint)),var(--card)}
 .predict .tag{color:var(--macc);margin-bottom:2px}
-.predict .pq{margin:0;font-weight:500;color:var(--ink)}
+.predict .pq{margin:0;font-size:17px;font-weight:550;color:var(--ink)}
 .predict .pa{margin:12px 0 2px;color:var(--text2)}   /* over .lec p's own spacing */
 .predict .pa:focus{outline:none}
 /* a guess's choices: stacked, or in one row when they are all short and there is room */
 .guess-opts{display:grid;gap:8px;margin-top:12px}
 .guess-opts .opt{margin:0;padding:10px 14px;gap:12px;font-size:15.5px;line-height:1.5;color:var(--ink)}
 @media (min-width:641px){.guess-opts.short{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
-.guess-skip{margin-top:10px;padding:6px 0;font-size:13.5px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.guess-skip{margin-top:10px;padding:6px 0;font-size:13.5px;color:var(--text2);text-decoration:underline;text-underline-offset:3px}
 .guess-skip:hover{color:var(--ink)}
 .guess-v{display:block;font-weight:600;color:var(--ink)}
 .predict-try{white-space:nowrap;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
@@ -218,19 +228,20 @@ html.dark .fig .qsign2{fill:#0c0d10}
 .fig figcaption{max-width:560px;margin:10px auto 0;font-size:14px;line-height:1.7;color:var(--muted);text-align:center}
 /* a set of formulas: each sits on one row while they fit and wraps on narrow screens; a formula still wider than the box
    scrolls inside it, and an edge shadow shows on the side that has more (it hides once scrolled there) */
-.eq{display:flex;flex-wrap:wrap;align-items:center;column-gap:2em;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:20px 0;overflow-x:auto;
-  background:linear-gradient(to right,var(--card) 40%,transparent) left center/28px 100% no-repeat local,
-    linear-gradient(to left,var(--card) 40%,transparent) right center/28px 100% no-repeat local,
+.eq{display:flex;flex-wrap:wrap;align-items:center;column-gap:2em;border:solid var(--line-strong);border-width:1px 0;padding:8px 0;margin:24px 0;overflow-x:auto;
+  background:linear-gradient(to right,var(--bg) 40%,transparent) left center/28px 100% no-repeat local,
+    linear-gradient(to left,var(--bg) 40%,transparent) right center/28px 100% no-repeat local,
     radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--ink) 18%,transparent),transparent) left center/12px 100% no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--ink) 18%,transparent),transparent) right center/12px 100% no-repeat scroll,
-    var(--card)}
+    var(--bg)}
 .lec .eq>mjx-container[display="true"]{margin:.5em auto !important;flex:none}   /* auto side margins centre a row without hiding an overflowing formula's start; !important beats the .lec display-math rule below */
-@media (max-width:640px){.eq{padding-inline:12px;column-gap:1.4em}}
-.feyn{border-radius:14px;padding:16px 20px;margin:24px 0;background:var(--msoft);font-size:16.5px;line-height:1.8}
+@media (max-width:640px){.eq{column-gap:1.4em}}
+@media (min-width:641px){.eq{font-size:19px}}
+.feyn{border-radius:14px;padding:16px 20px;margin:24px 0;background:var(--soft);font-size:16.5px;line-height:1.8}
 .check{border:1px dashed var(--line-strong);border-radius:14px;padding:14px 20px;margin:24px 0;font-size:15.5px;line-height:1.75}
 .check p{margin:4px 0}
 .tag{font-size:11.5px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;display:flex;align-items:center;gap:6px}
-.feyn .tag{color:var(--macc)}
+.feyn .tag{color:var(--text2)}
 .check .x b{color:var(--no)}
 .check .ok b{color:var(--ok)}
 /* a folded extra misconception: the wrong idea is the summary, the fix opens below it */
@@ -250,9 +261,9 @@ details.ex summary::before{content:'＋';color:var(--macc);font-weight:600}
 details.ex[open] summary::before{content:'－'}
 details.ex .sol{padding:0 18px 14px 44px;color:var(--text2)}
 /* worked example, revealed one step at a time (PracticeUI.enhanceWorked) */
-.wx{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:24px 0;padding:16px 20px;font-size:16px;line-height:1.8;overflow-wrap:anywhere}
+.wx{position:relative;background:var(--card);border:1px solid var(--line-strong);border-radius:14px;margin:24px 0;padding:0 20px 16px;font-size:16px;line-height:1.8;overflow-wrap:anywhere}
 .wx-q{font-weight:500}
-.wx-q::before{content:'ตัวอย่าง';display:block;font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--macc);margin-bottom:2px}
+.wx-q::before{content:'ตัวอย่าง';display:block;margin:0 -20px 14px;padding:0 20px;font-size:14px;line-height:38px;font-weight:600;color:var(--ink);background:var(--soft);border-bottom:1px solid var(--line);border-radius:13px 13px 0 0}
 .lec .wx-intro{margin:6px 0 0;font-size:14px;color:var(--muted)}
 .lec .wx-steps{list-style:none;margin:10px 0 0;padding:0;counter-reset:wx}
 .lec .wx-steps>li{counter-increment:wx;margin:0;padding:10px 0 4px;border-top:1px dashed var(--line);color:var(--text2)}
@@ -263,7 +274,8 @@ details.ex .sol{padding:0 18px 14px 44px;color:var(--text2)}
 .wx-steps>li.wx-in{animation:wxIn .32s ease both}
 @keyframes wxIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .wx-ctrl{display:flex;align-items:center;gap:12px;margin-top:12px}
-.wx-count{margin-left:auto;font-size:13px;color:var(--muted)}
+.wx-count{position:absolute;top:0;right:20px;font-size:13px;line-height:38px;color:var(--text2)}
+.wx-ctrl:not(:has(button)){margin:0}
 .wx mjx-container{max-width:100%}
 @media (prefers-reduced-motion:reduce){.wx-steps>li.wx-in{animation:none}}
 table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;line-height:1.55;margin:18px 0 24px;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--line)}

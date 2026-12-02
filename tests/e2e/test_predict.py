@@ -188,12 +188,54 @@ async def test_rest_point_links_and_resume():
         await s.page.evaluate(GO, '#circuit')
         r = await s.page.evaluate("() => { const a = document.querySelector('#lec .resume'); return a && [a.getAttribute('href'), a.textContent]; }")
         assert r and r[0] == '#circuit?s=s5c' and 'หัวข้อ 5' in r[1] and 'วงจร RC' in r[1], r
+        # the lists open only the section being read: its own rest points, nobody else's
+        await s.page.evaluate(GO, '#circuit?s=s5c')
+        for box in ('#tocl', '#secmenu'):
+            r = await s.page.evaluate("(q) => [...document.querySelectorAll(q + ' a.toc-sub')].map(a => [a.dataset.t, getComputedStyle(a).display !== 'none'])", box)
+            assert {t[:2] for t, on in r if on} == {'s5'} and [t for t, on in r if t[:2] == 's5' and not on] == [] and len(r) > 8, (box, r)
         # the sim's way back still names the section, not the rest point
         await s.page.evaluate(GO, '#circuit-sim')
         assert await s.page.evaluate("() => document.querySelector('#panel .backchip').getAttribute('href')") == '#circuit?s=s5'
         assert not s.errors, s.errors
     finally:
         await s.close()
+
+
+async def test_contents_list_stays_short():
+    """However long the chapter, the contents list shows its sections, the open one's rest points and the summary."""
+    s = await open_page('home', viewport=(1280, 800))
+    try:
+        for mod in MODS:
+            await s.page.evaluate(GO, '#' + mod)
+            for sec in await s.page.evaluate("() => [...document.querySelectorAll('#lec h2')].map(h => h.id)"):
+                r = await s.page.evaluate("""async (id) => { document.getElementById(id).scrollIntoView(); await new Promise(f => setTimeout(f, 120));
+                    const seen = [...document.querySelectorAll('#tocl a')].filter(a => a.checkVisibility()), names = seen.map(a => a.firstElementChild.textContent);
+                    return { n: seen.length, dup: names.length - new Set(names).size, bottom: document.querySelector('.toc').getBoundingClientRect().bottom }; }""", sec)
+                assert r['n'] <= 11 and r['dup'] == 0 and r['bottom'] <= 800, (mod, sec, r)
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+async def test_each_kind_of_box_has_its_own_look():
+    """Guess, formula, worked example, Feynman box and misconception never share a fill-and-outline, in either theme; the
+    guess is the one in the chapter's colour, and a link card keeps its words in one piece."""
+    for theme in ('light', 'dark'):
+        s = await open_page('mech', init_script="localStorage.setItem('einstein_theme', '\"%s\"')" % theme)
+        try:
+            r = await s.page.evaluate("""() => { const look = q => { const c = getComputedStyle(document.querySelector('#lec ' + q));
+                    return [c.backgroundColor, c.borderTopStyle === 'none' || c.borderTopWidth === '0px' ? '-' : c.borderTopStyle, c.borderLeftWidth === '0px' ? 'open' : 'closed'].join(' '); };
+                const probe = document.createElement('i'); probe.style.background = 'var(--msoft)'; document.querySelector('#lec').append(probe);
+                return { looks: ['.predict', '.eq', '.wx', '.feyn', '.check'].map(look), guess: getComputedStyle(document.querySelector('#lec .predict')).backgroundColor, tint: getComputedStyle(probe).backgroundColor }; }""")
+            assert len(set(r['looks'])) == 5, (theme, r)
+            assert r['guess'] == r['tint'] and sum(r['tint'] in x for x in r['looks']) == 1, (theme, r)
+            for mod in MODS:
+                await s.page.evaluate(GO, '#' + mod)
+                kids = await s.page.evaluate("() => [...document.querySelectorAll('#lec a.try')].map(a => [...a.childNodes].filter(n => n.nodeType === 1 || n.textContent.trim()).length)")
+                assert kids and set(kids) == {1}, (mod, kids)
+            assert not s.errors, s.errors
+        finally:
+            await s.close()
 
 
 run_tests(globals())

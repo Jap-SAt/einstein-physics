@@ -303,6 +303,7 @@ function renderLecture(tv, m, sec) {
   const sum = art.querySelector('.sumbox'); if (sum) sum.id = 'sum';
   // a "try" link carries its section (the way back) and its own index (the sim shows its text as the task)
   art.querySelectorAll('a.try').forEach((a, i) => {
+    a.innerHTML = `<span>${a.innerHTML}</span>`;   // the card is a flex row: its words, subscripts and formulas stay one piece
     const h = hs.filter(x => x.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
     if (h) a.setAttribute('href', a.getAttribute('href') + (a.getAttribute('href').includes('?') ? '&' : '?') + 'from=' + h.id + '&t=' + i);
   });
@@ -314,7 +315,7 @@ function renderLecture(tv, m, sec) {
   const total = mins.reduce((a, b) => a + b, 0);
   const title = h => h.textContent.replace(/^\d+/, '');
   const links = hs.map((h, i) => `<a href="#${m.id}?s=${h.id}" data-t="${h.id}"><span>${title(h)}</span><span class="toc-min">~${mins[i]} นาที</span></a>`
-      + subs.filter(x => x.sec === h).map(x => `<a class="toc-sub" href="#${m.id}?s=${x.h.id}" data-t="${x.h.id}"><span>${x.h.textContent}</span></a>`).join('')).join('')
+      + subs.filter(x => x.sec === h).map(x => `<a class="toc-sub" data-sec="${h.id}" href="#${m.id}?s=${x.h.id}" data-t="${x.h.id}"><span>${x.h.textContent}</span></a>`).join('')).join('')
     + (sum ? `<a class="toc-sum" href="#${m.id}?s=sum" data-t="sum"><span>สูตรสำคัญ</span><span class="toc-min">สรุปท้ายบท</span></a>` : '');
   $('#tocl').innerHTML = links;
   tv.querySelector('.toc .kicker').textContent = `ในบทนี้ · ~${total} นาที`;
@@ -357,7 +358,10 @@ function renderLecture(tv, m, sec) {
     }
     shown = key;
     const on = i < hs.length ? hs[i].id : 'sum';
-    document.querySelectorAll('.toc a, .secmenu a').forEach(a => a.classList.toggle('on', a.dataset.t === on || !!(sub && a.dataset.t === sub.h.id)));
+    document.querySelectorAll('.toc a, .secmenu a').forEach(a => {
+      a.classList.toggle('on', a.dataset.t === on || !!(sub && a.dataset.t === sub.h.id));
+      if (a.dataset.sec) a.classList.toggle('show', a.dataset.sec === on || a === document.activeElement);   // rest points: only the section being read lists its own
+    });
     if (i < hs.length) { $('#sbN').textContent = `${i + 1}/${hs.length}`; $('#sbT').textContent = title(hs[i]); $('#sbM').textContent = `~${mins[i]} นาที`; }
     else { $('#sbN').textContent = 'สรุป'; $('#sbT').textContent = 'สูตรสำคัญ'; $('#sbM').textContent = ''; }
   };
