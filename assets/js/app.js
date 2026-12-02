@@ -59,16 +59,52 @@ function resumePoint() {
   const hs = [...tpl.content.querySelectorAll('h2')], sec = store.get('sec_' + m.id, ''), sub = store.get('sub_' + m.id, '');
   const i = hs.findIndex(h => h.id === sec); if (i < 0) return null;
   const subEl = sub && sub.startsWith(sec) && sub.length === sec.length + 1 ? tpl.content.getElementById(sub) : null;
-  return { m, i, h: hs[i], target: subEl ? sub : sec, sub: subEl ? subEl.textContent : '' };
+  return { m, i, h: hs[i], target: subEl ? sub : sec, sub: subEl ? subEl.textContent : '', end: store.get('end_' + m.id, false) === true };
 }
-// the home page's sample of how every lecture section opens: a question from chapter 1 to guess before reading
-const SAMPLE = { ch: 'mech', sec: 's3', preset: 'angle30', options: ['มุม 30° ไกลกว่า', 'มุม 60° ไกลกว่า', 'ไกลเท่ากัน'], right: 2 };
+// the one thing to do next, and the quieter choices beside it. Nothing read yet: start at chapter 1. Part-way through a
+// chapter: carry on there. Read to its formula summary: the next chapter, with this one's exercises beside it.
+function homeActions(rp) {
+  const quiet = (href, t) => `<a class="btn btn-ghost" href="${href}">${t}</a>`, atom = quiet('#atom-sim', 'ลองการจำลองอะตอม');
+  if (!rp) return `<div class="home-acts"><a class="btn btn-primary" href="#mech">เริ่มบทที่ 1</a>${atom}</div>`;
+  const big = (m, href, t, s) => `<a class="btn btn-primary home-resume" href="${href}"><span class="ic" style="background:${m.soft};color:${m.acc}">${ICONS[m.id]}</span>
+      <span class="hr-b"><span class="hr-t">${t}</span><span class="hr-s">${s}</span></span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>`;
+  const { m } = rp, name = x => `บทที่ ${x.no} <span class="ib">${x.title}</span>`, nx = MODS[MODS.indexOf(m) + 1], quiz = `#${m.id}-quiz`;
+  if (rp.end) return (nx ? big(nx, '#' + nx.id, `ไปต่อ ${name(nx)}`, `อ่าน${name(m)} จบแล้ว`) : big(m, quiz, `ทำแบบฝึกหัดบทที่ ${m.no}`, 'อ่านครบทุกหัวข้อของบทสุดท้ายแล้ว'))
+    + `<div class="home-acts">${nx ? quiet(quiz, `ฝึกโจทย์บทที่ ${m.no}`) : ''}${atom}</div>`;
+  return big(m, `#${m.id}?s=${rp.target}`, `อ่านต่อ หัวข้อ ${rp.i + 1} ${secTitle(rp.h)}`, name(m) + (rp.sub ? ' · ' + rp.sub : ''))
+    + `<div class="home-acts">${m === MODS[0] ? '' : quiet('#mech', 'เริ่มบทที่ 1')}${atom}</div>`;
+}
+/* ── guesses: the question that opens every lecture section, and the home page's sample of one ──
+   Markup: .predict[data-right=n] > p.pq (question) + ul.po (2–3 choices) + p.pa (the reason).
+   A guess comes before the reading, so it is not graded: the right choice turns green, a different pick only stays
+   outlined, and the verdict names the answer in words. Guesses last for the browser session (back from a sim, the
+   answer is still open) and are fresh on the next visit. */
+const guessOf = box => ({ q: box.querySelector('.pq').innerHTML, opts: [...box.querySelectorAll('.po > li')].map(li => li.textContent),
+                          right: +box.dataset.right, why: box.querySelector('.pa').innerHTML });
+const guessMem = {
+  all() { try { return JSON.parse(sessionStorage.getItem('einstein_guess')) || {}; } catch (e) { return {}; } },
+  get(id) { const k = this.all()[id]; return Number.isInteger(k) ? k : null; },            // null: not answered; -1: looked without guessing
+  set(id, k) { try { sessionStorage.setItem('einstein_guess', JSON.stringify(Object.assign(this.all(), { [id]: k }))); } catch (e) {} }
+};
+function guessOptions(g) {   // short choices share one row where there is room
+  const short = g.opts.every(o => o.replace(/[ัิ-ฺ็-๎]/g, '').length <= 16);
+  return `<div class="guess-opts${short ? ' short' : ''}" role="group" aria-label="ตัวเลือก">${g.opts.map((o, k) =>
+    `<button type="button" class="opt" data-k="${k}"><span class="k">${'กขค'[k]}</span><span>${o}</span></button>`).join('')}</div>`;
+}
+function settleGuess(host, g, k) {
+  host.querySelectorAll('.guess-opts .opt').forEach((o, j) => { o.disabled = true; o.classList.toggle('right', j === g.right); o.classList.toggle('sel', j === k && j !== g.right); });
+}
+const guessVerdict = (g, k) => `<b class="guess-v">${k === g.right ? 'ทายถูก' : 'คำตอบคือ'} “${g.opts[g.right]}”</b>`;
+
+// the home page samples one: a question from chapter 1 whose answer the projectile sim shows
+const SAMPLE = { ch: 'mech', sec: 's3', preset: 'angle30' };
 function sampleQuestion() {
   const tpl = document.getElementById('lec-' + SAMPLE.ch), h = tpl && tpl.content.getElementById(SAMPLE.sec), box = h && h.nextElementSibling;
   if (!box || !box.classList.contains('predict')) return null;
   const t = [...tpl.content.querySelectorAll('a.try')].findIndex(x => x.getAttribute('href').startsWith(`#${SAMPLE.ch}-sim?p=${SAMPLE.preset}`));
-  return { q: box.querySelector('.pq').innerHTML, a: box.querySelector('.pa').innerHTML,
-           sim: t >= 0 ? `#${SAMPLE.ch}-sim?p=${SAMPLE.preset}&from=${SAMPLE.sec}&t=${t}` : `#${SAMPLE.ch}-sim`, read: `#${SAMPLE.ch}?s=${SAMPLE.sec}` };
+  return Object.assign(guessOf(box), { id: SAMPLE.ch + ':' + SAMPLE.sec,
+    sim: t >= 0 ? `#${SAMPLE.ch}-sim?p=${SAMPLE.preset}&from=${SAMPLE.sec}&t=${t}` : `#${SAMPLE.ch}-sim`, read: `#${SAMPLE.ch}?s=${SAMPLE.sec}` });
 }
 
 function renderHome() {
@@ -86,48 +122,45 @@ function renderHome() {
   const lists = GROUPS.map(g => `<div class="grp">${g.title}<span>${g.en}</span></div>
       <div class="flex flex-col gap-2.5">${MODS.filter(m => m.group === g.id).map(pick).join('')}</div>`).join('');
   const rp = resumePoint();
-  const resume = rp ? `<a class="resume home-resume" href="#${rp.m.id}?s=${rp.target}" style="--msoft:${rp.m.soft}"><span>อ่านต่อจากที่ค้างไว้</span><b>บทที่ ${rp.m.no} ${rp.m.title} · หัวข้อ ${rp.i + 1} ${secTitle(rp.h)}${rp.sub ? ' › ' + rp.sub : ''}&nbsp;→</b></a>` : '';
   const sq = sampleQuestion(), sm = MODS.find(x => x.id === SAMPLE.ch);
-  const sample = sq ? `<section class="wrap pb-20" aria-labelledby="tryqH">
-    <div class="tryq" style="--macc:${sm.acc};--msoft:${sm.soft}">
+  const sample = sq ? `<section class="tryq" aria-labelledby="tryqH" style="--macc:${sm.acc};--msoft:${sm.soft}">
       <h2 class="tryq-h" id="tryqH">ลองทายก่อนอ่าน</h2>
-      <p class="tryq-lead">ทุกหัวข้อในบทเรียนเริ่มแบบนี้: ทายก่อน แล้วค่อยเห็นคำตอบในแบบจำลอง · ตัวอย่างจากบทที่ ${sm.no} ${sm.title}</p>
+      <p class="tryq-lead">คำถามเปิดหัวข้อ จากบทที่ ${sm.no} ${sm.title}</p>
       <p class="tryq-q">${sq.q}</p>
-      <div class="tryq-opts" role="group" aria-label="ตัวเลือก">${SAMPLE.options.map((o, k) => `<button type="button" class="opt" data-k="${k}"><span class="k">${'กขค'[k]}</span><span>${o}</span></button>`).join('')}</div>
+      ${guessOptions(sq)}
       <div class="tryq-out" aria-live="polite"></div>
-    </div>
-  </section>` : '';
+    </section>` : '';
+  const chapters = `<div class="home-list">${lists}</div>`;
   view.innerHTML = `
-  <section class="wrap hero grid lg:grid-cols-2 gap-14 items-center pt-14 pb-14">
-    <div>
+  <div class="wrap hero">
+    <div class="home-intro">
       <div class="hero-head">
         <h1>เห็นฟิสิกส์<br>ก่อน<span class="soft">จำสูตร</span></h1>
         <button class="atom-btn" id="heroAtom" aria-label="คลิกเพื่อย้อนชมกำเนิดจักรวาล" title="คลิกเพื่อย้อนชมกำเนิดจักรวาล"><span class="atom-tip">${matchMedia('(hover:none)').matches ? 'แตะอะตอมเพื่อย้อนสู่กำเนิดจักรวาล' : 'คลิกอะตอมเพื่อย้อนสู่กำเนิดจักรวาล'}</span></button>
       </div>
-      <p class="mt-6 text-[18px] leading-8 max-w-[540px]" style="color:var(--text2)">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเริ่มจากคำถามให้ทาย แล้วให้เห็นคำตอบในแบบจำลองสามมิติที่ปรับค่าได้เอง ก่อนจะถึงสูตร บทเรียนสั้นอธิบายด้วยภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์แนว TPAT3 ทีละระดับ พร้อมเฉลยที่อธิบายเหตุผล</p>
-      ${resume}
-      <div class="flex flex-wrap gap-3 mt-8">
-        <a class="btn btn-primary" href="#mech">เริ่มบทที่ 1</a>
-        <a class="btn btn-ghost" href="#atom-sim">ลองการจำลองอะตอม</a>
-      </div>
+      ${rp ? '' : `<p class="home-lead">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเปิดด้วยคำถามให้ทายก่อนอ่าน และทุกบทมีแบบจำลองสามมิติให้ปรับค่าแล้วดูผลด้วยตาตัวเอง บทเรียนใช้ภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์แนว TPAT3 ทีละระดับ พร้อมเฉลยที่อธิบายเหตุผล</p>`}
+      ${homeActions(rp)}
     </div>
-    <div>${lists}</div>
-  </section>
-  ${sample}
+    ${rp ? chapters + sample : sample + chapters}
+  </div>
   <footer class="border-t border-[var(--line)]"><div class="wrap py-8 text-[13px] text-[var(--muted)] flex flex-wrap gap-x-6 gap-y-2">
     <span>ค่าคงที่อ้างอิง CODATA 2022 (NIST)</span></div></footer>`;
   if (sq) {
     const box = view.querySelector('.tryq'), out = box.querySelector('.tryq-out');
-    box.querySelector('.tryq-opts').onclick = e => {
-      const b = e.target.closest('.opt'); if (!b || b.disabled) return;
-      const k = +b.dataset.k, ok = k === SAMPLE.right;
-      box.querySelectorAll('.opt').forEach(o => { o.disabled = true; const j = +o.dataset.k; if (j === SAMPLE.right) o.classList.add('right'); else if (j === k) o.classList.add('wrong'); });
-      out.innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><b>${ok ? 'ถูกแล้ว' : 'ยังไม่ใช่'}</b>${sq.a}</div>
+    const answer = k => {
+      settleGuess(box, sq, k);
+      out.innerHTML = `<div class="fb ${k === sq.right ? 'ok' : 'warn'}">${guessVerdict(sq, k)}${sq.why}</div>
         <a class="try" href="${sq.sim}">เห็นกับตาในการจำลอง: ยิง 30° แล้วเทียบกับ 60°</a>
         <a class="tryq-read" href="${sq.read}">อ่านหัวข้อนี้ในบทที่ ${sm.no}&nbsp;→</a>`;
       typeset(out);
-      out.querySelector('.try').focus({ preventScroll: true });
     };
+    box.querySelector('.guess-opts').onclick = e => {
+      const o = e.target.closest('.opt'); if (!o || o.disabled) return;
+      guessMem.set(sq.id, +o.dataset.k); answer(+o.dataset.k);
+      out.querySelector('.try').focus({ preventScroll: true });
+      out.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });   // the verdict opens below the choices
+    };
+    if (guessMem.get(sq.id) !== null) answer(guessMem.get(sq.id));
     typeset(box.querySelector('.tryq-q'));
   }
   const btn = $('#heroAtom');
@@ -147,7 +180,7 @@ function renderModule(m, tab, opts) {
     <div class="chpick-wrap min-w-0 mr-auto">
       <button class="chpick" id="chpick" aria-haspopup="true" aria-expanded="false" aria-controls="chsheet" title="เปลี่ยนบท">
         <span class="hidefocus" style="color:${m.acc}">${ICONS[m.id]}</span>
-        <span class="min-w-0"><span class="block text-[12px] text-[var(--muted)] truncate"><span class="mono">บทที่ ${m.no}</span> · ${m.en}</span><span class="block font-semibold text-[16px] leading-tight truncate">${m.title}</span></span>
+        <span class="min-w-0 chp-name"><span class="block text-[12px] text-[var(--muted)] truncate"><span class="mono">บทที่ ${m.no}</span><span class="chp-en"> · ${m.en}</span></span><span class="block font-semibold text-[16px] leading-tight truncate">${m.title}</span></span>
         <span class="chpick-chev" aria-hidden="true"></span>
       </button>
       <div class="chsheet" id="chsheet" hidden>${chapterList(m)}</div>
@@ -217,12 +250,12 @@ function foldChecks(art) {
   });
 }
 
-/* "predict first": every section opens with a question about something you can see; the answer waits behind a button,
-   and a box marked data-see (its section's sim "try" link shows exactly this) also offers to see it there */
-function enhancePredict(art) {
-  art.querySelectorAll('.predict').forEach((box, k) => {
-    const pa = box.querySelector('.pa'); if (!pa || box.dataset.ready) return;
-    box.dataset.ready = '1';
+/* "predict first": every section opens with a question to commit to; choosing (or asking) opens the answer, and a box
+   marked data-see (its section's sim "try" link shows exactly this) also offers to see it there */
+function enhancePredict(art, ch) {
+  art.querySelectorAll('.predict').forEach((box, n) => {
+    const pa = box.querySelector('.pa'), po = box.querySelector('.po'); if (!pa || !po) return;
+    const g = guessOf(box), id = ch + ':' + box.previousElementSibling.id;
     box.insertAdjacentHTML('afterbegin', '<div class="tag">ทายก่อนอ่าน</div>');
     let tryA = null;
     for (let el = box.nextElementSibling; el && el.tagName !== 'H2' && !el.classList.contains('nextcards'); el = el.nextElementSibling) {
@@ -230,12 +263,16 @@ function enhancePredict(art) {
       if (tryA) break;
     }
     if (tryA && box.hasAttribute('data-see')) pa.insertAdjacentHTML('beforeend', ` <a class="predict-try" href="${tryA.getAttribute('href')}">เห็นกับตาในการจำลอง&nbsp;→</a>`);
-    pa.id = 'pa-' + k; pa.hidden = true; pa.tabIndex = -1;
-    const btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'btn btn-ghost btn-sm predict-btn'; btn.textContent = 'ทายแล้ว ดูคำตอบ';
-    btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', pa.id);
-    btn.onclick = () => { pa.hidden = false; btn.remove(); pa.focus({ preventScroll: true }); };
-    pa.before(btn);
+    pa.id = 'pa-' + n; pa.hidden = true; pa.tabIndex = -1;
+    po.outerHTML = guessOptions(g) + `<button type="button" class="guess-skip" aria-controls="${pa.id}">ยังไม่ทาย ดูคำตอบเลย</button>`;
+    const open = k => {
+      settleGuess(box, g, k); box.querySelector('.guess-skip').remove();
+      pa.insertAdjacentHTML('afterbegin', guessVerdict(g, k)); pa.hidden = false;
+    };
+    const choose = k => { guessMem.set(id, k); open(k); pa.focus({ preventScroll: true }); };
+    box.querySelector('.guess-opts').onclick = e => { const o = e.target.closest('.opt'); if (o && !o.disabled) choose(+o.dataset.k); };
+    box.querySelector('.guess-skip').onclick = () => choose(-1);
+    if (guessMem.get(id) !== null) open(guessMem.get(id));
   });
 }
 
@@ -258,7 +295,7 @@ function renderLecture(tv, m, sec) {
   art.insertAdjacentHTML('beforeend', `<div class="nextcards">
      <a href="#${m.id}-sim"><b>ลองในการจำลอง 3D →</b><span>ปรับค่าเองแล้วสังเกตผล</span></a>
      <a href="#${m.id}-quiz"><b>ทำแบบฝึกหัด →</b><span>${practiceLine(m)}</span></a>
-     ${nx ? `<a class="nc-next" href="#${nx.id}" style="--ca:${nx.acc};--cs:${nx.soft}"><b>บทถัดไป: บทที่ ${nx.no} ${nx.title}&nbsp;→</b><span>${nx.sub}</span></a>`
+     ${nx ? `<a class="nc-next" href="#${nx.id}" style="--ca:${nx.acc};--cs:${nx.soft}"><b>บทถัดไป: บทที่ ${nx.no} <span class="ib">${nx.title}&nbsp;→</span></b><span>${nx.sub}</span></a>`
           : `<a class="nc-next" href="#home"><b>เรียนครบทุกบทแล้ว · กลับหน้าแรก&nbsp;→</b><span>ทบทวนบทที่อยากกลับไปอ่าน หรือดูกำเนิดจักรวาลอีกครั้ง</span></a>`}</div>`);
   foldChecks(art);
   const hs = [...art.querySelectorAll('h2')];
@@ -266,10 +303,11 @@ function renderLecture(tv, m, sec) {
   const sum = art.querySelector('.sumbox'); if (sum) sum.id = 'sum';
   // a "try" link carries its section (the way back) and its own index (the sim shows its text as the task)
   art.querySelectorAll('a.try').forEach((a, i) => {
+    a.innerHTML = `<span>${a.innerHTML}</span>`;   // the card is a flex row: its words, subscripts and formulas stay one piece
     const h = hs.filter(x => x.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
     if (h) a.setAttribute('href', a.getAttribute('href') + (a.getAttribute('href').includes('?') ? '&' : '?') + 'from=' + h.id + '&t=' + i);
   });
-  enhancePredict(art);
+  enhancePredict(art, m.id);
   // the long chapters have rest points: sub-headings inside a section, listed under it
   const parentOf = el => hs.filter(x => x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
   const subs = [...art.querySelectorAll('h3.sub')].map(h => ({ h, sec: parentOf(h) }));
@@ -277,7 +315,7 @@ function renderLecture(tv, m, sec) {
   const total = mins.reduce((a, b) => a + b, 0);
   const title = h => h.textContent.replace(/^\d+/, '');
   const links = hs.map((h, i) => `<a href="#${m.id}?s=${h.id}" data-t="${h.id}"><span>${title(h)}</span><span class="toc-min">~${mins[i]} นาที</span></a>`
-      + subs.filter(x => x.sec === h).map(x => `<a class="toc-sub" href="#${m.id}?s=${x.h.id}" data-t="${x.h.id}"><span>${x.h.textContent}</span></a>`).join('')).join('')
+      + subs.filter(x => x.sec === h).map(x => `<a class="toc-sub" data-sec="${h.id}" href="#${m.id}?s=${x.h.id}" data-t="${x.h.id}"><span>${x.h.textContent}</span></a>`).join('')).join('')
     + (sum ? `<a class="toc-sum" href="#${m.id}?s=sum" data-t="sum"><span>สูตรสำคัญ</span><span class="toc-min">สรุปท้ายบท</span></a>` : '');
   $('#tocl').innerHTML = links;
   tv.querySelector('.toc .kicker').textContent = `ในบทนี้ · ~${total} นาที`;
@@ -315,11 +353,15 @@ function renderLecture(tv, m, sec) {
     if (shown !== -1) {   // only once the learner scrolls: the first paint is not reading
       store.set('last_ch', m.id);
       store.set('max_' + m.id, Math.max(store.get('max_' + m.id, 0), Math.min(i + 1, hs.length)));   // the summary counts as all read
+      store.set('end_' + m.id, i === hs.length);   // stopped at the summary: home offers the next chapter
       if (i < hs.length) { store.set('sec_' + m.id, hs[i].id); store.set('sub_' + m.id, sub ? sub.h.id : ''); }
     }
     shown = key;
     const on = i < hs.length ? hs[i].id : 'sum';
-    document.querySelectorAll('.toc a, .secmenu a').forEach(a => a.classList.toggle('on', a.dataset.t === on || !!(sub && a.dataset.t === sub.h.id)));
+    document.querySelectorAll('.toc a, .secmenu a').forEach(a => {
+      a.classList.toggle('on', a.dataset.t === on || !!(sub && a.dataset.t === sub.h.id));
+      if (a.dataset.sec) a.classList.toggle('show', a.dataset.sec === on || a === document.activeElement);   // rest points: only the section being read lists its own
+    });
     if (i < hs.length) { $('#sbN').textContent = `${i + 1}/${hs.length}`; $('#sbT').textContent = title(hs[i]); $('#sbM').textContent = `~${mins[i]} นาที`; }
     else { $('#sbN').textContent = 'สรุป'; $('#sbT').textContent = 'สูตรสำคัญ'; $('#sbM').textContent = ''; }
   };
@@ -361,12 +403,37 @@ const SIMS = {
   mech: () => simProjectile, thermo: () => simGas, waves: () => simRipple, estat: () => simEField, circuit: () => simCircuit,
   particle: () => simParticle, em: () => simEM, atom: () => simAtom, nuclear: () => simNuclear
 };
+/* opened from its tab, a simulation starts with one thing to try: a question its controls can answer and whose numbers are in
+   the bar that stays in view, with the answer behind a fold (a lecture's "try" link brings its own task instead) */
+const STARTERS = {
+  mech: ['มุมยิงตอนนี้คือ 45° ลองเพิ่มและลดมุมยิง θ มีมุมไหนที่ระยะตก R ไกลกว่านี้ไหม?',
+    'ไม่มี ถ้ายิงจากพื้นและไม่คิดแรงต้านอากาศ 45° ไกลที่สุด ส่วนมุมคู่ที่รวมกันได้ 90° เช่น 30° กับ 60° ตกไกลเท่ากัน'],
+  thermo: ['เปลี่ยนแก๊สจาก N₂ เป็น He โดยอุณหภูมิเท่าเดิม โมเลกุลวิ่งเร็วขึ้นไหม และพลังงานจลน์เฉลี่ย Eₖ เปลี่ยนไหม?',
+    'โมเลกุลวิ่งเร็วขึ้นราว 2.6 เท่าเพราะเบากว่า แต่ Eₖ เท่าเดิม เพราะ Eₖ เฉลี่ยขึ้นกับอุณหภูมิอย่างเดียว'],
+  waves: ['เพิ่มระยะห่างแหล่ง d จาก 10 เป็น 20 cm แนวบัพ (แนวที่น้ำเกือบนิ่ง) จะมากขึ้นหรือน้อยลง?',
+    'มากขึ้น แหล่งยิ่งห่างกัน ผลต่างทางเดินยิ่งมีค่าได้มาก จึงมีจุดที่คลื่นหักล้างกันได้หลายแนวขึ้น'],
+  estat: ['ในฉากไดโพล (+ −) แตะพื้นใกล้ประจุบวก แล้วแตะใกล้ประจุลบ ค่า V ต่างกันอย่างไร และตรงไหนที่ V เป็นศูนย์?',
+    'ใกล้ประจุบวก V เป็นบวก ใกล้ประจุลบ V เป็นลบ ส่วนแนวกึ่งกลางระหว่างสองประจุ V เป็นศูนย์ตลอดแนว แต่สนาม |E| ตรงนั้นไม่เป็นศูนย์'],
+  circuit: ['ในวงจรเดี่ยว เลื่อน R จาก 2 Ω ลงเหลือ 1 Ω กระแส I เพิ่มเป็นสองเท่าพอดีไหม?',
+    'ไม่ถึงสองเท่า จาก 4.80 A เป็น 8.00 A เพราะแบตเตอรี่มีความต้านทานภายใน r = 0.50 Ω อยู่ด้วย กระแสจึงเป็น I = ε/(R + r)'],
+  particle: ['เลื่อนอัตราเร็ว v จาก 5 เป็น 10 (× 10⁵ m/s) รัศมีวง r เปลี่ยนกี่เท่า และเวลาครบรอบ T เปลี่ยนไหม?',
+    'รัศมีเป็นสองเท่า แต่ T เท่าเดิม ทางยาวขึ้นสองเท่าพอดีกับที่วิ่งเร็วขึ้นสองเท่า'],
+  em: ['กดปุ่ม “แดง” แล้วกด “ม่วง” ความถี่ f เพิ่มหรือลด และคลื่นวิ่งเร็วขึ้นไหม?',
+    'ความถี่เพิ่มขึ้นเพราะความยาวคลื่นสั้นลง แต่คลื่นวิ่งเร็วเท่าเดิม แสงทุกสีในสุญญากาศเร็ว c เท่ากัน (ค่า E / B ท้ายแผงคือ c และไม่เปลี่ยนเลย)'],
+  atom: ['แตะ n = 3 รอให้อิเล็กตรอนย้ายวง แล้วแตะ n = 2 แสงที่ปล่อยออกมาเป็นสีอะไร?',
+    'สีแดง ความยาวคลื่นราว 656 nm อิเล็กตรอนลงจากระดับ 3 มาระดับ 2 ปล่อยพลังงานที่ต่างกัน 1.89 eV ออกมาเป็นโฟตอนหนึ่งตัว'],
+  nuclear: ['กด “เริ่มใหม่” แล้วจับตาจำนวน N ผ่านไปหนึ่งครึ่งชีวิต (4 s) เหลือเท่าไร และอีก 4 s ต่อมาเหลือศูนย์ไหม?',
+    'เหลือราว 500 แล้วเหลือราว 250 ไม่ใช่ศูนย์ ทุกครึ่งชีวิตจะหายไปครึ่งหนึ่งของที่เหลืออยู่ ตัวเลขไม่ลงตัวพอดีเพราะแต่ละนิวเคลียสสลายแบบสุ่ม']
+};
+const TOOL_SVG = d => `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">${d}</svg>`;
+const SVG_PAUSE = TOOL_SVG('<path d="M3 2h3v10H3zM8 2h3v10H8z" fill="currentColor"/>'), SVG_PLAY = TOOL_SVG('<path d="M3 1.8v10.4L12 7z" fill="currentColor"/>'),
+  SVG_RESET = TOOL_SVG('<path d="M2.6 5.2A4.9 4.9 0 1 1 2.1 8M2.2 1.9v3.4h3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>');
 function renderSim(tv, m, opts = {}) {
   tv.innerHTML = `<div class="sim-wrap" id="simwrap">
     <div class="sim-stage" id="stage">
       <div class="sim-tools">
-        <button class="tool" id="tPlay"><span id="tPlayI">❚❚</span><span id="tPlayL">หยุด</span></button>
-        <button class="tool" id="tReset">↺ มุมมองเริ่มต้น</button>
+        <button class="tool" id="tPlay"><span id="tPlayI">${SVG_PAUSE}</span><span id="tPlayL">หยุด</span></button>
+        <button class="tool" id="tReset">${SVG_RESET}มุมมองเริ่มต้น</button>
       </div>
       <div class="zoomtag mono"></div>
       <div class="sim-hint">${matchMedia('(pointer:coarse)').matches ? 'ลากนิ้ว: หมุน · สองนิ้ว: ซูมและเลื่อน' : 'ลาก: หมุน · ล้อเมาส์: ซูม · คลิกขวาลาก: เลื่อน'}</div>
@@ -402,19 +469,30 @@ function renderSim(tv, m, opts = {}) {
   const tpl = document.getElementById('lec-' + m.id), hs = tpl ? [...tpl.content.querySelectorAll('h2')] : [];
   const bi = hs.findIndex(h => h.id === back), secName = bi >= 0 ? `หัวข้อ ${bi + 1} · ${hs[bi].textContent.replace(/^\d+/, '')}` : '';
   const tryA = tpl && opts.task !== null ? tpl.content.querySelectorAll('a.try')[opts.task] : null;
-  const task = tryA && tryA.getAttribute('href').startsWith('#' + m.id + '-sim') ? tryA.innerHTML.replace(/\s*→\s*$/, '') : '';
+  const task = tryA && tryA.getAttribute('href').startsWith('#' + m.id + '-sim')
+    ? tryA.innerHTML.replace(/(\s|&nbsp;)*→\s*$/, '').replace(/(\s?)ในการจำลอง(\s?)/, (_, a, b) => a || b) : '';   // we are in the simulation already
   if (task && bi >= 0) panel.insertAdjacentHTML('afterbegin', `<section class="mission" aria-label="ภารกิจจากบทเรียน">
       <div class="mission-from">ภารกิจจาก${secName}</div><p class="mission-t">${task}</p>
       <a class="mission-back" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> เห็นแล้ว กลับไปอ่านต่อ</a></section>`);
-  else if (bi >= 0) panel.insertAdjacentHTML('afterbegin',
-    `<a class="backchip" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> กลับไปที่${secName}</a>`);
-  U.group('มุมมองและขนาด');
-  U.slider({ label: 'ขนาดวัตถุ (scale)', min: 0.25, max: 4, step: 0.05, value: 1, fmt: x => '×' + x.toFixed(2) }, x => host.world.scale.setScalar(x));
-  U.note('ซูมได้อิสระด้วยล้อเมาส์หรือสองนิ้ว ส่วนแถบ scale ขยายวัตถุทั้งฉากโดยไม่เปลี่ยนมุมกล้อง');
-  const setPlayUI = p => { $('#tPlayI').textContent = p ? '❚❚' : '▶'; $('#tPlayL').textContent = p ? 'หยุด' : 'เล่น'; };
+  else {
+    const [q, a] = STARTERS[m.id];
+    panel.insertAdjacentHTML('afterbegin', (bi >= 0 ? `<a class="backchip" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> กลับไปที่${secName}</a>` : '') +
+      `<section class="mission starter" aria-label="ลองทำก่อน"><div class="mission-from">ลองทำก่อน</div><p class="mission-t">${q}</p>
+        <details class="mission-ans"><summary>ดูเฉลย</summary><p>${a}</p></details></section>`);
+  }
+  // how to move the view, and the size of the things in it: rarely needed, so folded at the foot of the panel
+  const hint = stage.querySelector('.sim-hint');
+  const vf = U.html('<details class="viewfold"><summary>มุมมองและขนาด</summary></details>');
+  vf.append(U.note(`<b>หมุนและซูมภาพ</b> ${hint.textContent}`),
+    U.slider({ label: 'ขนาดวัตถุ', min: 0.25, max: 4, step: 0.05, value: 1, fmt: x => '×' + x.toFixed(2) }, x => host.world.scale.setScalar(x)).closest('.ctl'));
+  // on a phone the hint gives the scene back after a few seconds or the first touch; its words stay in the fold above
+  const small = matchMedia('(max-width:900px),(pointer:coarse)').matches;
+  const hideHint = () => hint.classList.add('gone'), hintT = small ? setTimeout(hideHint, 7000) : 0;
+  if (small) stage.addEventListener('pointerdown', e => { if (e.target.tagName === 'CANVAS') hideHint(); });
+  const setPlayUI = p => { $('#tPlayI').innerHTML = p ? SVG_PAUSE : SVG_PLAY; $('#tPlayL').textContent = p ? 'หยุด' : 'เล่น'; };
   $('#tPlay').onclick = () => setPlayUI(sim.toggle());
-  $('#tReset').onclick = () => host.resetView();
+  $('#tReset').onclick = () => { host.resetView(); $('#tPlay').focus({ preventScroll: true }); };   // the button leaves once the view is back
   sim.onPlayChange = setPlayUI;
-  currentSim = { dispose() { window.removeEventListener('resize', fit); if (sim.dispose) sim.dispose(); host.dispose(); } };
+  currentSim = { dispose() { clearTimeout(hintT); window.removeEventListener('resize', fit); if (sim.dispose) sim.dispose(); host.dispose(); } };
   typeset(panel);
 }

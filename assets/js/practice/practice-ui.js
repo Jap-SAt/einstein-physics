@@ -10,8 +10,8 @@ var PracticeUI = (function () {
   // what a level is like, for a row not started yet (its item count already shows as 0/N beside it)
   var LEVEL_HOW = { 1: 'ปรนัย อธิบายเหตุผลทุกตัวเลือก', 2: 'เติมตัวเลข มีคำใบ้และวิธีทำ สุ่มตัวเลขชุดใหม่ได้', 3: 'เติมตัวเลข มีคำใบ้และวิธีทำ' };
   var LETTERS = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
-  var DOT_CLASS = { 'ok': 'ok', 'ok-help': 'okh', 'wrong': 'no' };
-  var DOT_TEXT = { 'ok': 'ถูกเอง', 'ok-help': 'ถูกหลังใช้ตัวช่วย', 'wrong': 'ยังผิด' };
+  var DOT_CLASS = { 'ok': 'ok', 'ok-help': 'okh', 'wrong': 'no', 'seen': 'seen' };
+  var DOT_TEXT = { 'ok': 'ถูกเอง', 'ok-help': 'ถูกหลังใช้ตัวช่วย', 'wrong': 'ยังผิด', 'seen': 'ดูวิธีทำแล้ว' };
 
   var token = 0;
   var mjChain = Promise.resolve();
@@ -22,7 +22,7 @@ var PracticeUI = (function () {
   function load(id) { return PC.readRecord(store.get(key(id), null)); }
   function save(id, itemId, s) {
     var rec = load(id), prev = rec.items[itemId];
-    rec.items[itemId] = { s: s, n: (prev ? prev.n : 0) + 1, t: Date.now() };
+    rec.items[itemId] = { s: PC.merge(prev ? prev.s : null, s), n: (prev ? prev.n : 0) + 1, t: Date.now() };
     store.set(key(id), rec);
   }
   function statusOf(rec, itemId) { var e = rec.items[itemId]; return e ? e.s : null; }
@@ -32,7 +32,7 @@ var PracticeUI = (function () {
     items.forEach(function (it) {
       var s = statusOf(rec, it.id);
       if (s) touched++;
-      if (s === 'ok' || s === 'ok-help') done++;
+      if (PC.isRight(s)) done++;
     });
     return { done: done, total: items.length, touched: touched };
   }
@@ -49,6 +49,13 @@ var PracticeUI = (function () {
   /* keep keyboard focus on the next control to use, never on <body> after a control is disabled/hidden/re-rendered */
   function focusTo(el, keepScroll) {
     if (el && !el.disabled && !el.hidden) el.focus({ preventScroll: !!keepScroll });
+  }
+  /* show what an answer just produced: scroll only as far as needed to fit `from`…`to`, never hiding the start of `from`
+     under the sticky top bar (focus moves without scrolling, so the next button cannot drag the verdict off screen) */
+  function reveal(from, to) {
+    var top = from.getBoundingClientRect().top - 80, over = (to || from).getBoundingClientRect().bottom + 16 - window.innerHeight;
+    var by = top < 0 ? top : Math.min(top, Math.max(0, over));
+    if (by) window.scrollBy(0, by);
   }
   function seed() { return (Math.random() * 4294967296) >>> 0; }
 
@@ -91,7 +98,7 @@ var PracticeUI = (function () {
     newScreen();
     var m = cur.m, items = cur.items, rec = load(m.id);
     var sum = PC.summarize(items, rec), rc = PC.recommend(sum, rec, items);
-    var wrongIds = items.filter(function (it) { return statusOf(rec, it.id) === 'wrong'; });
+    var open = items.filter(function (it) { return PC.needsRedo(statusOf(rec, it.id)); });   // wrong, or solution seen
     var touched = items.some(function (it) { return statusOf(rec, it.id); });
     var idx = MODS.findIndex(function (x) { return x.id === m.id; }), nx = MODS[idx + 1];
 
@@ -104,17 +111,17 @@ var PracticeUI = (function () {
         return '<i class="px-dot' + (s ? ' ' + DOT_CLASS[s] : '') + '" title="' + (s ? DOT_TEXT[s] : 'ยังไม่ทำ') + '"></i>';
       }).join('');
       var sub = r.todo === r.total ? (LEVEL_HOW[r.level] || lv.length + ' ข้อ') :
-        'ถูกเอง ' + r.ok + ' · ใช้ตัวช่วย ' + r.okHelp + ' · ยังผิด ' + r.wrong + ' · ยังไม่ทำ ' + r.todo;
+        'ถูกเอง ' + r.ok + ' · ใช้ตัวช่วย ' + r.okHelp + ' · ยังผิด ' + r.wrong + (r.seen ? ' · ดูวิธีทำ ' + r.seen : '') + ' · ยังไม่ทำ ' + r.todo;
       return '<div class="px-row' + (isRec ? ' rec' : '') + '" data-level="' + r.level + '">' +
         '<div class="px-lhead"><span class="px-lname">ระดับ ' + r.level + ' · ' + LEVEL_NAMES[r.level] + '</span>' +
         (isRec ? '<span class="px-rec">แนะนำ</span>' : '') + '<div class="px-sub">' + sub + '</div></div>' +
-        '<div class="px-dots" aria-label="ถูก ' + (r.ok + r.okHelp) + ' ยังผิด ' + r.wrong + ' ยังไม่ทำ ' + r.todo + '">' + dots + '</div>' +
+        '<div class="px-dots" aria-label="ถูก ' + (r.ok + r.okHelp) + ' ยังผิด ' + r.wrong + (r.seen ? ' ดูวิธีทำ ' + r.seen : '') + ' ยังไม่ทำ ' + r.todo + '">' + dots + '</div>' +
         '<span class="px-count mono">' + (r.ok + r.okHelp) + '/' + r.total + '</span>' +
         '<button class="btn btn-sm px-go ' + (isRec ? 'btn-primary' : 'btn-ghost') + '" aria-label="' + go + ' ระดับ ' + r.level + '">' + go + '</button></div>';
     }).join('');
 
     var foot = '';
-    if (wrongIds.length) foot += '<button class="btn btn-sm px-redo ' + (rc.kind === 'redo' ? 'btn-primary' : 'btn-ghost') + '">ทำข้อที่ยังผิด (' + wrongIds.length + ')</button>' +
+    if (open.length) foot += '<button class="btn btn-sm px-redo ' + (rc.kind === 'redo' ? 'btn-primary' : 'btn-ghost') + '">ทำข้อที่ยังไม่ผ่าน (' + open.length + ')</button>' +
       (rc.kind === 'redo' ? '<span class="px-rec">แนะนำ</span>' : '');
     if (rc.kind === 'next') foot += nx ? '<a class="btn btn-sm btn-primary" href="#' + nx.id + '">บทถัดไป: ' + nx.title + '</a><span class="px-rec">แนะนำ</span>'
       : '<a class="btn btn-sm btn-primary" href="#home">กลับหน้าแรก</a>';
@@ -126,7 +133,7 @@ var PracticeUI = (function () {
       '<div class="px-levels">' + rows + '</div>' +
       (foot ? '<div class="px-foot">' + foot + '</div>' : '') +
       '<div class="px-legend"><span><i class="px-sw ok"></i>ถูกเอง</span><span><i class="px-sw okh"></i>ถูกหลังใช้ตัวช่วย</span>' +
-      '<span><i class="px-sw no"></i>ยังผิด</span><span><i class="px-sw"></i>ยังไม่ทำ</span></div></div>';
+      '<span><i class="px-sw no"></i>ยังผิด</span><span><i class="px-sw seen"></i>ดูวิธีทำแล้ว</span><span><i class="px-sw"></i>ยังไม่ทำ</span></div></div>';
     cur.el = cur.tv.firstChild;
 
     cur.el.querySelectorAll('.px-row').forEach(function (row) {
@@ -141,7 +148,7 @@ var PracticeUI = (function () {
     var redo = q('.px-redo');
     if (redo) redo.onclick = function () {
       var r = load(m.id);
-      startSession(items.filter(function (it) { return statusOf(r, it.id) === 'wrong'; }), 0, 'ทบทวนข้อที่ยังผิด');
+      startSession(items.filter(function (it) { return PC.needsRedo(statusOf(r, it.id)); }), 0, 'ทำข้อที่ยังไม่ผ่าน');
     };
     var reset = q('.px-reset');
     if (reset) reset.onclick = function () {
@@ -205,7 +212,7 @@ var PracticeUI = (function () {
   function goNext() {
     var s = cur.session;
     if (s.idx < s.list.length - 1) { s.idx++; showItem(); return; }
-    var rec = load(cur.m.id), right = s.list.filter(function (it) { var x = statusOf(rec, it.id); return x === 'ok' || x === 'ok-help'; }).length;
+    var rec = load(cur.m.id), right = s.list.filter(function (it) { return PC.isRight(statusOf(rec, it.id)); }).length;
     showMap('จบชุด “' + s.label + '” แล้ว · ตอนนี้ถูก <span class="mono">' + right + '/' + s.list.length + '</span> ข้อ', true);
   }
 
@@ -216,7 +223,7 @@ var PracticeUI = (function () {
     return '<div class="qtext px-q">' + inst.q + '</div><div class="px-opts">' +
       order.map(function (oi, k) { return '<button class="opt" data-oi="' + oi + '" data-k="' + LETTERS[k] + '"><span class="k">' + LETTERS[k] + '</span><span>' + inst.options[oi].t + '</span></button>'; }).join('') +
       '</div><div class="px-fb" aria-live="polite"></div>' +
-      '<div class="px-actions"><span class="px-gap"></span><button class="btn btn-primary px-check" disabled>ตรวจคำตอบ</button>' +
+      '<div class="px-actions"><span class="px-gap px-once">ตอบได้ครั้งเดียวต่อรอบ</span><button class="btn btn-primary px-check" disabled>ตรวจคำตอบ</button>' +
       '<button class="btn btn-primary px-next" hidden>' + nextLabel() + '</button></div>';
   }
 
@@ -245,9 +252,9 @@ var PracticeUI = (function () {
         : '<div class="fb no"><b>ยังไม่ถูก</b><div class="px-why"><span class="px-lab">ทำไมข้อ ' + chosen.dataset.k + ' จึงไม่ถูก</span>' +
             inst.options[st.pick].why + '</div></div>' +
           '<div class="fb ans"><div class="px-e"><span class="px-lab">คำตอบที่ถูกและเหตุผล</span>' + inst.e + '</div></div>' + reviewHTML(it);
-      q('.px-check').hidden = true;
+      q('.px-check').hidden = true; q('.px-once').textContent = '';
       var nb = q('.px-next'); nb.hidden = false; nb.onclick = goNext;
-      focusTo(nb);
+      focusTo(nb, true); reveal(fb, q('.px-actions'));
       refreshDots();
       tset(fb);
     };
@@ -255,7 +262,7 @@ var PracticeUI = (function () {
 
   /* ── numeric (levels 2–3): unlimited tries, hints, full solution, new numbers on level 2 ── */
   function numHTML(inst, it) {
-    var n = inst.hints.length, text = inst.inputMode === 'text';
+    var n = inst.hints.length, text = inst.inputMode === 'text', earned = PC.isRight(statusOf(load(cur.m.id), it.id));
     return '<div class="qtext px-q">' + inst.q + '</div>' +
       '<div class="px-ans"><input class="px-in mono" type="text" inputmode="' + (text ? 'text' : 'decimal') + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="คำตอบ' + (inst.unit ? ' (' + esc(inst.unit) + ')' : '') + '">' +
       (inst.unit ? '<span class="px-unit">' + esc(inst.unit) + '</span>' : '') +
@@ -264,14 +271,14 @@ var PracticeUI = (function () {
       '<div class="px-hints"></div><div class="px-fb" aria-live="polite"></div><div class="px-solution" hidden></div>' +
       '<div class="px-actions">' +
       (n ? '<button class="btn btn-ghost btn-sm px-hintbtn">คำใบ้ 1/' + n + '</button>' : '') +
-      '<button class="btn btn-ghost btn-sm px-solbtn">ดูวิธีทำ</button>' +
+      '<button class="btn btn-ghost btn-sm px-solbtn">' + (earned ? 'ดูวิธีทำ' : 'ดูวิธีทำ (ยังไม่นับว่าผ่าน)') + '</button>' +
       (it.level === 2 ? '<button class="btn btn-ghost btn-sm px-newbtn" hidden>ตัวเลขชุดใหม่</button>' : '') +
       '<span class="px-gap"></span><button class="btn btn-ghost btn-sm px-skip" hidden>ข้ามข้อนี้</button>' +
       '<button class="btn btn-primary btn-sm px-next" hidden>' + nextLabel() + '</button></div>';
   }
 
   function wireNum(inst, it, st) {
-    var input = q('.px-in'), check = q('.px-check'), fb = q('.px-fb');
+    var input = q('.px-in'), check = q('.px-check'), fb = q('.px-fb'), earned = PC.isRight(statusOf(load(cur.m.id), it.id));
     var unit = inst.unit ? ' ' + esc(inst.unit) : '';
     function say(cls, html, extra) { fb.innerHTML = '<div class="fb ' + cls + '">' + html + '</div>' + (extra || ''); tset(fb); }
     function lock() { input.disabled = true; check.disabled = true; q('.px-skip').hidden = true; }
@@ -279,7 +286,12 @@ var PracticeUI = (function () {
       lock();
       var nb = q('.px-next'); nb.hidden = false; nb.onclick = goNext;
       var nw = q('.px-newbtn'); if (nw) nw.hidden = false;
-      focusTo(nb);
+      if (st.done) q('.px-solbtn').textContent = 'ดูวิธีทำ';          // answered: looking costs nothing now
+      if (nw && st.sawSolution && !earned) {                         // solution read: trying it yourself is the next step
+        nw.classList.replace('btn-ghost', 'btn-primary'); nb.classList.replace('btn-primary', 'btn-ghost');
+        focusTo(nw, true);
+      } else focusTo(nb, true);
+      reveal(fb, q('.px-actions'));
       refreshDots();
     }
 
@@ -336,12 +348,13 @@ var PracticeUI = (function () {
       sol.innerHTML = '<span class="px-lab">วิธีทำ</span>' + inst.solution;
       sol.hidden = false;
       q('.px-solbtn').disabled = true;
-      if (st.done) focusTo(q('.px-next'));
+      if (st.done) { focusTo(q('.px-next'), true); reveal(sol, q('.px-actions')); }
       else {
         st.sawSolution = true;
         save(cur.m.id, inst.id, PC.classify({ correct: false, sawSolution: true, tries: st.tries, type: 'num' }));
-        say('no', '<b>เปิดวิธีทำแล้ว</b>ข้อนี้ยังไม่นับว่าถูก · ' + (it.level === 2
-          ? 'กด “ตัวเลขชุดใหม่” แล้วลองทำเองอีกครั้ง' : 'กลับมาทำใหม่ได้ในรอบถัดไปของระดับนี้'), reviewHTML(it));
+        say('warn', '<b>ดูวิธีทำแล้ว</b>' + (earned ? 'ผลที่เคยทำข้อนี้ถูกไว้ยังอยู่'
+          : 'ไม่นับว่าผิด แต่ยังไม่นับว่าผ่าน ' + (it.level === 2 ? 'กด “ตัวเลขชุดใหม่” แล้วลองทำเอง ทำถูกเมื่อไรก็นับผ่าน'
+            : 'กลับมาทำเองได้จาก “ทำข้อที่ยังไม่ผ่าน” ในแผนที่ระดับ')), reviewHTML(it));
         finish();
       }
       tset(sol);

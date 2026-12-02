@@ -662,10 +662,13 @@ async def test_no_horizontal_overflow_390():
             await s.close()
 
 
-async def test_zoomtag_clear_of_reset_390():
-    s = await open_page('estat-sim', viewport=(390, 844))
+async def test_zoomtag_clear_of_reset():
+    """Both show only once the view has been moved (and phones never print the zoom): the narrowest side-by-side layout."""
+    s = await open_page('estat-sim', viewport=(920, 800))
     try:
+        await s.page.evaluate("() => __ef.setCamera(6, 9, 12)")
         await s.page.wait_for_selector('#tReset')
+        await s.page.wait_for_selector('.zoomtag:not(:empty)')
         r = await s.page.evaluate("""() => {
             const b = document.querySelector('#tReset').getBoundingClientRect();
             const z = document.querySelector('.zoomtag').getBoundingClientRect();

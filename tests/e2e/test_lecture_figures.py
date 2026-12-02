@@ -3,11 +3,12 @@ Run: python3 tests/e2e/test_lecture_figures.py [test_name ...]"""
 from harness import open_page, run_tests
 
 
-FIGURED = {'mech': 6, 'thermo': 5, 'waves': 5, 'estat': 5, 'circuit': 5, 'particle': 4, 'em': 5, 'atom': 5, 'nuclear': 5}   # chapters whose lectures carry one figure per section
+FIGURED = {'mech': 6, 'thermo': 5, 'waves': 5, 'estat': 5, 'circuit': 5, 'particle': 4, 'em': 5, 'atom': 5, 'nuclear': 5}   # sections per chapter: each carries a figure
+MORE = {'mech': [2, 1, 1, 3, 2, 2]}   # ...and chapter 1, the beginner's way in, draws more than one where an idea needs seeing first
 
 
 async def test_figure_per_section():
-    """Every section of an illustrated chapter carries one labelled figure with a caption."""
+    """Every section of an illustrated chapter carries a labelled figure with a caption."""
     for ch, n_sec in FIGURED.items():
         await check_figures(ch, n_sec)
 
@@ -27,7 +28,7 @@ async def check_figures(ch, n_sec):
             return [h.id, n, ok];
         })""")
         assert [x[0] for x in r] == ['s%d' % i for i in range(1, n_sec + 1)], (ch, r)
-        assert all(x[1] == 1 and x[2] for x in r), (ch, r)
+        assert [x[1] for x in r] == MORE.get(ch, [1] * n_sec) and all(x[2] for x in r), (ch, r)
         assert not s.errors, s.errors
     finally:
         await s.close()
@@ -58,11 +59,11 @@ async def check_fit(ch):
 async def test_try_link_is_a_card():
     s = await open_page('mech')
     try:
-        r = await s.page.evaluate("""() => { const a = document.querySelector('#lec a.try'); const c = getComputedStyle(a);
+        r = await s.page.evaluate("""() => { const a = document.querySelector('#lec a.try[href*="p=angle30"]'); const c = getComputedStyle(a);
             return { href: a.getAttribute('href'), display: c.display, border: c.borderTopWidth, h: a.getBoundingClientRect().height }; }""")
         assert r['href'].startswith('#mech-sim?p=angle30&from=s'), r
         assert r['display'] == 'flex' and r['border'] == '1px' and r['h'] >= 44, r
-        await s.page.click('#lec a.try')
+        await s.page.click('#lec a.try[href*="p=angle30"]')
         await s.page.wait_for_timeout(600)
         assert '#mech-sim?p=angle30&from=s' in s.page.url, s.page.url
     finally:

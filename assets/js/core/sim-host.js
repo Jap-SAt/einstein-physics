@@ -24,13 +24,20 @@ function makeHost(stage) {
   const home = { p: new THREE.Vector3(10, 10, 10), t: new THREE.Vector3() };
   function resize() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   const ro = new ResizeObserver(resize); ro.observe(stage); resize();
-  let raf = 0, last = performance.now(), fn = () => {};
+  let raf = 0, last = performance.now(), fn = () => {}, wasMoved = false, zoomText = null;
   const zt = stage.querySelector('.zoomtag');
   function loop(now) {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     fn(dt); controls.update(); renderer.render(scene, camera);
-    if (zt) { const z = home.p.distanceTo(home.t) / camera.position.distanceTo(controls.target); zt.textContent = 'ซูม ×' + z.toFixed(2) + ' · scale ×' + world.scale.x.toFixed(2); }
+    // the scene carries only what applies: "back to the first view" once it has been moved, the zoom once it is not ×1
+    const d0 = home.p.distanceTo(home.t), moved = camera.position.distanceTo(home.p) + controls.target.distanceTo(home.t) > 0.02 * d0;
+    if (moved !== wasMoved) stage.classList.toggle('moved', wasMoved = moved);
+    if (zt) {
+      const z = (d0 / camera.position.distanceTo(controls.target)).toFixed(2), s = world.scale.x.toFixed(2);
+      const t = [z !== '1.00' && 'ซูม ×' + z, s !== '1.00' && 'ขนาด ×' + s].filter(Boolean).join(' · ');
+      if (t !== zoomText) { zt.textContent = zoomText = t; zt.hidden = !t; }
+    }
   }
   raf = requestAnimationFrame(loop);
   return {
@@ -88,13 +95,19 @@ function makeUI(panel) {
       panel.insertAdjacentHTML('beforeend', `<div class="ro-box${key ? ' ro-key' : ''}"><div class="ro-title">${title}</div>${items.map(([k, l]) => `<div class="ro"><span>${l}</span><span class="mono" data-k="${k}">—</span></div>`).join('')}</div>`);
       const box = panel.lastElementChild, map = {};
       items.forEach(([k]) => map[k] = box.querySelector(`[data-k="${k}"]`));
-      const bar = key && strip && panel.parentElement && panel.parentElement.querySelector('.sim-strip');
+      if (key && strip && this.strip(map, strip)) box.classList.add('has-strip');
+      return map;
+    },
+    // strip(map, items): fill the always-visible bar from one readout box; a lecture task calls it again to watch other numbers
+    strip(map, strip) {
+      const bar = panel.parentElement && panel.parentElement.querySelector('.sim-strip');
       if (bar) {
-        box.classList.add('has-strip');
+        const box = map[strip[0][0]].closest('.ro-box');
+        if (bar.mirror) bar.mirror.disconnect();
         bar.innerHTML = strip.map(([k, s]) => `<span class="ss"><span class="ss-k">${s}</span><span class="mono ss-v" data-k="${k}">—</span></span>`).join('');
         const vals = strip.map(([k]) => [map[k], bar.querySelector(`[data-k="${k}"]`)]);
         const sync = () => vals.forEach(([src, dst]) => { if (dst.innerHTML !== src.innerHTML) dst.innerHTML = src.innerHTML; });
-        new MutationObserver(sync).observe(box, { subtree: true, childList: true, characterData: true });
+        bar.mirror = new MutationObserver(sync); bar.mirror.observe(box, { subtree: true, childList: true, characterData: true });
         bar.onclick = () => {   // bring the full box into view: inside the panel on desktop, the page on phones
           const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
           if (getComputedStyle(panel).overflowY !== 'visible' && panel.scrollHeight > panel.clientHeight + 1)
@@ -103,7 +116,7 @@ function makeUI(panel) {
         };
         bar.hidden = false; sync();
       }
-      return map;
+      return !!bar;
     }
   };
 }

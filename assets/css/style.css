@@ -31,7 +31,7 @@ html{scrollbar-color:var(--line-strong) transparent}
 ::selection{background:color-mix(in srgb,var(--macc) 24%,transparent);color:var(--ink)}
 :focus-visible{outline:2px solid var(--macc);outline-offset:2px}
 input,textarea{caret-color:var(--macc)}
-.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.mono{font-family:'JetBrains Mono','IBM Plex Sans Thai',ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 a{color:inherit}
 button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0;margin:0}
 .wrap{max-width:1180px;margin-left:auto;margin-right:auto;padding-left:24px;padding-right:24px}
@@ -68,17 +68,37 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .pick-bar{position:absolute;left:16px;right:16px;bottom:5px;height:3px;border-radius:2px;background:var(--soft);overflow:hidden}
 .pick-bar i{display:block;height:100%;border-radius:inherit}
 /* home: the sample "guess before you read" question */
-.home-resume{margin-top:22px;max-width:540px}
-.tryq{max-width:760px;margin:0 auto;padding:28px 32px;background:var(--card);border:1px solid var(--line);border-radius:20px}
-.tryq-h{font-size:clamp(22px,2.4vw,28px);font-weight:700;letter-spacing:-.015em;line-height:1.3;margin:0}
-.tryq-lead{font-size:14.5px;color:var(--muted);margin:6px 0 20px}
-.tryq-q{font-size:19px;font-weight:500;line-height:1.65;margin:0 0 14px;color:var(--ink)}
-.tryq-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.tryq-opts .opt{margin:0}
+.tryq{padding:22px 24px 24px;border-radius:18px}
+.tryq-h{font-size:21px;font-weight:700;letter-spacing:-.01em;line-height:1.35;margin:0}
+.tryq-lead{font-size:14px;color:var(--text2);margin:2px 0 14px}
+.tryq-q{font-size:17.5px;font-weight:500;line-height:1.65;margin:0;color:var(--ink)}
+.tryq .guess-opts.short{display:flex;flex-wrap:wrap}      /* half the page wide: choices take the width of their words */
+.tryq .guess-opts.short .opt{width:auto;flex:1 1 auto;padding:9px 12px 9px 10px;gap:9px;font-size:15px}
+.tryq .opt .k{width:26px;height:26px}
+.tryq .tryq-out .fb{background:none;border:0;padding:0;margin:16px 0 0}
 .tryq-out .try{margin:14px 0 0}
 .tryq-read{display:inline-block;margin-top:12px;font-size:14.5px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .tryq-read:hover{color:var(--macc)}
-@media (max-width:640px){.tryq{padding:22px 18px;border-radius:16px}.tryq-opts{grid-template-columns:1fr}}
+@media (max-width:640px){.tryq{padding:20px 18px;border-radius:16px}.tryq .guess-opts.short .opt{width:100%;min-height:48px}}
+/* home grid: what to do next and a taste of it on the left, the chapters on the right. One column below 1024 px, in document
+   order: a first visit meets the question before the nine chapters, a returning reader meets the chapters first */
+.hero{display:grid;gap:36px;padding-top:32px;padding-bottom:64px}
+@media (min-width:1024px){
+  .hero{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr;gap:36px 56px;padding-top:56px;align-items:start}
+  .home-intro{grid-area:1/1}.hero>.tryq{grid-area:2/1}.home-list{grid-area:1/2/3/3}
+}
+.home-lead{font-size:18px;line-height:32px;max-width:540px;margin:24px 0 0;color:var(--text2)}
+.home-acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.home-resume{margin-top:24px;width:100%;gap:14px;padding:14px 16px;text-align:left}
+.home-resume+.home-acts{margin-top:16px}
+.home-resume .ic{width:44px;height:44px;border-radius:11px;display:grid;place-items:center;flex:none}
+.home-resume svg{flex:none}
+.ib{display:inline-block}   /* a chapter name moves to the next line whole before it breaks inside */
+@media (max-width:640px){.home-acts .btn{padding-inline:16px}.home-acts{gap:10px}.hero .atom-tip{left:auto;right:0;transform:translateY(10px)}}
+@media (max-width:380px){.hero h1{font-size:9.8vw}.hero .atom-btn{width:104px}}   /* keeps the headline on its two lines beside the atom */
+.hr-b{flex:1;min-width:0;display:grid;gap:2px}
+.hr-t{font-size:17px;line-height:1.45}
+.hr-s{font-size:14px;line-height:1.5;font-weight:400;color:color-mix(in srgb,currentColor 78%,transparent)}
 
 /* ── module header ── */
 .modhead{background:var(--msoft);border-bottom:1px solid var(--line)}
@@ -114,6 +134,7 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .toc a:hover{color:var(--ink)}
 .toc a.on{border-color:var(--macc);color:var(--ink);font-weight:500}
 .toc a.toc-sub{padding:3px 0 3px 26px;font-size:13px}
+.toc a.toc-sub:not(.show),.secmenu a.toc-sub:not(.show){display:none}
 .toc a.toc-sub.on{font-weight:500}
 .toc a.toc-sum{margin-top:10px}
 .pick .mins{white-space:nowrap}
@@ -122,14 +143,27 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .lec h2{font-size:25px;font-weight:650;letter-spacing:-.015em;margin:60px 0 14px;scroll-margin-top:90px;line-height:1.35}
 /* rest points inside a long section */
 .lec h3.sub{font-size:19.5px;font-weight:650;letter-spacing:-.01em;line-height:1.4;margin:44px 0 12px;scroll-margin-top:90px}
+/* Each kind of box in a lecture has its own shape, so a reader knows what it asks before reading it:
+   guess = chapter tint with white choices (yours to do) · formula = between two rules, like a printed book ·
+   worked example = white sheet with a title strip · Feynman = plain neutral fill · misconception = dashed outline */
 /* "predict first": the question that opens every section; the answer waits behind a button */
-.predict{margin:16px 0 28px;padding:14px 18px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:16px;line-height:1.75}
+.predict,.tryq{background:var(--msoft);border:1px solid color-mix(in srgb,var(--macc) 14%,var(--msoft))}
+.predict{margin:16px 0 28px;padding:16px 20px 14px;border-radius:14px;font-size:16px;line-height:1.75}
+.predict .opt,.tryq .opt{border-color:color-mix(in srgb,var(--macc) 18%,var(--line))}
+.predict .opt:hover:enabled,.tryq .opt:hover:enabled{border-color:var(--macc)}
+.predict .opt.sel,.tryq .opt.sel{border-color:var(--ink)}
+.predict .opt.right,.tryq .opt.right{border-color:var(--ok-fill);background:linear-gradient(var(--ok-tint),var(--ok-tint)),var(--card)}
 .predict .tag{color:var(--macc);margin-bottom:2px}
-.predict p{margin:0}
-.predict .pq{font-weight:500;color:var(--ink)}
-.predict .pa{margin-top:8px;color:var(--text2)}
+.predict .pq{margin:0;font-size:17px;font-weight:550;color:var(--ink)}
+.predict .pa{margin:12px 0 2px;color:var(--text2)}   /* over .lec p's own spacing */
 .predict .pa:focus{outline:none}
-.predict-btn{margin-top:10px}
+/* a guess's choices: stacked, or in one row when they are all short and there is room */
+.guess-opts{display:grid;gap:8px;margin-top:12px}
+.guess-opts .opt{margin:0;padding:10px 14px;gap:12px;font-size:15.5px;line-height:1.5;color:var(--ink)}
+@media (min-width:641px){.guess-opts.short{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
+.guess-skip{margin-top:10px;padding:6px 0;font-size:13.5px;color:var(--text2);text-decoration:underline;text-underline-offset:3px}
+.guess-skip:hover{color:var(--ink)}
+.guess-v{display:block;font-weight:600;color:var(--ink)}
 .predict-try{white-space:nowrap;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .predict-try:hover{color:var(--macc)}
 .lec h2 .num{color:var(--macc);margin-right:10px;font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:500}
@@ -194,19 +228,20 @@ html.dark .fig .qsign2{fill:#0c0d10}
 .fig figcaption{max-width:560px;margin:10px auto 0;font-size:14px;line-height:1.7;color:var(--muted);text-align:center}
 /* a set of formulas: each sits on one row while they fit and wraps on narrow screens; a formula still wider than the box
    scrolls inside it, and an edge shadow shows on the side that has more (it hides once scrolled there) */
-.eq{display:flex;flex-wrap:wrap;align-items:center;column-gap:2em;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:20px 0;overflow-x:auto;
-  background:linear-gradient(to right,var(--card) 40%,transparent) left center/28px 100% no-repeat local,
-    linear-gradient(to left,var(--card) 40%,transparent) right center/28px 100% no-repeat local,
+.eq{display:flex;flex-wrap:wrap;align-items:center;column-gap:2em;border:solid var(--line-strong);border-width:1px 0;padding:8px 0;margin:24px 0;overflow-x:auto;
+  background:linear-gradient(to right,var(--bg) 40%,transparent) left center/28px 100% no-repeat local,
+    linear-gradient(to left,var(--bg) 40%,transparent) right center/28px 100% no-repeat local,
     radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--ink) 18%,transparent),transparent) left center/12px 100% no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--ink) 18%,transparent),transparent) right center/12px 100% no-repeat scroll,
-    var(--card)}
+    var(--bg)}
 .lec .eq>mjx-container[display="true"]{margin:.5em auto !important;flex:none}   /* auto side margins centre a row without hiding an overflowing formula's start; !important beats the .lec display-math rule below */
-@media (max-width:640px){.eq{padding-inline:12px;column-gap:1.4em}}
-.feyn{border-radius:14px;padding:16px 20px;margin:24px 0;background:var(--msoft);font-size:16.5px;line-height:1.8}
+@media (max-width:640px){.eq{column-gap:1.4em}}
+@media (min-width:641px){.eq{font-size:19px}}
+.feyn{border-radius:14px;padding:16px 20px;margin:24px 0;background:var(--soft);font-size:16.5px;line-height:1.8}
 .check{border:1px dashed var(--line-strong);border-radius:14px;padding:14px 20px;margin:24px 0;font-size:15.5px;line-height:1.75}
 .check p{margin:4px 0}
 .tag{font-size:11.5px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;display:flex;align-items:center;gap:6px}
-.feyn .tag{color:var(--macc)}
+.feyn .tag{color:var(--text2)}
 .check .x b{color:var(--no)}
 .check .ok b{color:var(--ok)}
 /* a folded extra misconception: the wrong idea is the summary, the fix opens below it */
@@ -226,9 +261,9 @@ details.ex summary::before{content:'＋';color:var(--macc);font-weight:600}
 details.ex[open] summary::before{content:'－'}
 details.ex .sol{padding:0 18px 14px 44px;color:var(--text2)}
 /* worked example, revealed one step at a time (PracticeUI.enhanceWorked) */
-.wx{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:24px 0;padding:16px 20px;font-size:16px;line-height:1.8;overflow-wrap:anywhere}
+.wx{position:relative;background:var(--card);border:1px solid var(--line-strong);border-radius:14px;margin:24px 0;padding:0 20px 16px;font-size:16px;line-height:1.8;overflow-wrap:anywhere}
 .wx-q{font-weight:500}
-.wx-q::before{content:'ตัวอย่าง';display:block;font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--macc);margin-bottom:2px}
+.wx-q::before{content:'ตัวอย่าง';display:block;margin:0 -20px 14px;padding:0 20px;font-size:14px;line-height:38px;font-weight:600;color:var(--ink);background:var(--soft);border-bottom:1px solid var(--line);border-radius:13px 13px 0 0}
 .lec .wx-intro{margin:6px 0 0;font-size:14px;color:var(--muted)}
 .lec .wx-steps{list-style:none;margin:10px 0 0;padding:0;counter-reset:wx}
 .lec .wx-steps>li{counter-increment:wx;margin:0;padding:10px 0 4px;border-top:1px dashed var(--line);color:var(--text2)}
@@ -239,7 +274,8 @@ details.ex .sol{padding:0 18px 14px 44px;color:var(--text2)}
 .wx-steps>li.wx-in{animation:wxIn .32s ease both}
 @keyframes wxIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .wx-ctrl{display:flex;align-items:center;gap:12px;margin-top:12px}
-.wx-count{margin-left:auto;font-size:13px;color:var(--muted)}
+.wx-count{position:absolute;top:0;right:20px;font-size:13px;line-height:38px;color:var(--text2)}
+.wx-ctrl:not(:has(button)){margin:0}
 .wx mjx-container{max-width:100%}
 @media (prefers-reduced-motion:reduce){.wx-steps>li.wx-in{animation:none}}
 table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;line-height:1.55;margin:18px 0 24px;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--line)}
@@ -268,10 +304,21 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
 .mission-t{margin:0;font-size:14.5px;line-height:1.6;font-weight:500;color:var(--ink)}
 .mission-back{display:inline-flex;gap:6px;margin-top:8px;font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .mission-back:hover{color:var(--macc)}
+.mission-ans summary,.viewfold summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.mission-ans summary::-webkit-details-marker,.viewfold summary::-webkit-details-marker{display:none}
+.mission-ans summary::after,.viewfold summary::after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s ease}
+.mission-ans[open] summary::after,.viewfold[open] summary::after{transform:rotate(-135deg) translateY(-1px)}
+.mission-ans summary{margin-top:6px;font-size:13.5px;color:var(--ink)}
+.starter{position:relative}
+.starter .mission-ans summary{position:absolute;top:0;right:6px;margin:0;padding:10px 8px;font-size:13px}   /* beside the card's name: the question is all the card needs to show */
+.mission-ans p{margin:8px 0 2px;font-size:14px;line-height:1.65;color:var(--text2)}
+.viewfold{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}
+.viewfold summary{font-size:13.5px;color:var(--text2)}
 .sumbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 24px;margin-top:56px;scroll-margin-top:90px}
 .sumbox h3{font-weight:650;font-size:18px;margin:0 0 6px}
 .sumbox .row{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid var(--soft);font-size:15px;align-items:center;flex-wrap:wrap}
 .sumbox .row:last-child{border-bottom:0}
+.sumbox .row mjx-container{display:inline-block;margin-block:3px}.sumbox .row mjx-container:not(:last-child){margin-inline-end:8px}   /* two wrapped lines of fractions keep clear of each other */
 .nextcards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
 .nextcards a.nc-next{grid-column:1/-1;background:var(--card);border:1px solid var(--line)}
 .nextcards a.nc-next b{color:var(--ca,var(--ink))}
@@ -281,6 +328,15 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
 @media (min-width:641px){.chpick>.min-w-0{flex:none}}   /* room to spare: the chapter line must not shrink into an ellipsis (phones still truncate) */
 .chpick{display:flex;align-items:center;gap:12px;max-width:100%;text-align:left;padding:6px 10px 6px 6px;margin-left:-6px;border-radius:12px;transition:background .15s}
 .chpick:hover{background:var(--tabbg)}
+/* phones: chapter number and name share one line (the English name was cut off there anyway), so the page starts sooner */
+@media (max-width:640px){
+  .modhead-in{gap:6px 18px;padding-top:6px;padding-bottom:8px}
+  .chp-en{display:none}
+  .chpick>.chp-name{display:flex;align-items:baseline;gap:8px;flex:0 1 auto}
+  .chp-name>:last-child{flex:0 0 auto;max-width:calc(100vw - 182px)}
+  .chp-name>:first-child{flex:none;font-size:13px}
+  .chpick{min-height:44px}
+}
 .chpick:focus-visible{outline:2px solid var(--macc);outline-offset:2px}
 .chpick-chev{flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s ease;margin-left:2px}
 .chpick[aria-expanded=true] .chpick-chev{transform:rotate(-135deg) translateY(-1px)}
@@ -312,7 +368,9 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
 .tool{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:13px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
 .tool:hover{border-color:var(--line-strong)}
 .zoomtag{position:absolute;right:16px;top:14px;font-size:12px;background:var(--topbar);padding:5px 9px;border-radius:8px;color:var(--muted);pointer-events:none}
-@media (max-width:420px){.zoomtag{right:auto;left:16px;top:58px}}
+.sim-hint{transition:opacity .4s ease}.sim-hint.gone{opacity:0}
+.sim-stage:not(.moved) #tReset{display:none}
+.zoomtag[hidden]{display:none}
 .sim-panel{border-left:1px solid var(--line);background:var(--card);overflow-y:auto;padding:22px 22px 48px}
 .sim-strip{display:none}
 /* the sim's key numbers, mirrored from its first readout box. Desktop: a bar heading the panel column, outside the
@@ -425,6 +483,7 @@ input[type=range]{width:100%;accent-color:var(--macc);height:18px}
 .px-dot.ok,.px-sw.ok{background:var(--ok-fill)}
 .px-dot.okh,.px-sw.okh{background:var(--okh)}
 .px-dot.no,.px-sw.no{background:var(--no-fill)}
+.px-dot.seen,.px-sw.seen{background:none;box-shadow:inset 0 0 0 2px var(--muted)}   /* solution seen: an open ring, neither right nor wrong nor untouched */
 .px-count{grid-area:count;font-size:13px;color:var(--muted);text-align:right}
 .px-go{grid-area:go;justify-content:center;min-width:92px}
 .px-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}
@@ -439,8 +498,9 @@ input[type=range]{width:100%;accent-color:var(--macc);height:18px}
 .px-back:hover{color:var(--ink)}
 .px-pos{font-size:13px;color:var(--muted)}
 .qdots i.okh{background:var(--okh)}
+.qdots i.seen{background:var(--muted)}
 .px .qdots i.cur{transform:scaleY(1.8)}
-.px .qdots i.cur:not(.ok):not(.okh):not(.no){background:var(--macc)}
+.px .qdots i.cur:not(.ok):not(.okh):not(.no):not(.seen){background:var(--macc)}
 .px-tag{display:inline-block;font-size:11.5px;font-weight:600;color:var(--macc);background:var(--msoft);padding:1px 9px;border-radius:999px;margin-bottom:10px}
 .px-item{overflow-wrap:anywhere}
 .px-ans{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -459,6 +519,7 @@ input[type=range]{width:100%;accent-color:var(--macc);height:18px}
 .px-solution li{margin:6px 0}
 .px-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:22px}
 .px-gap{flex:1}
+.px-once{font-size:13px;color:var(--muted)}
 .px-actions .px-next{margin-left:auto}   /* wrapped onto its own row on a phone, the next step still sits at the right */
 @media (max-width:640px){
   .px-row{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"head head head" "dots count go";padding:14px}
@@ -477,7 +538,7 @@ body.focus #focusExit{display:inline-flex}
 @media (max-width:900px){
   /* phones: the scene sticks under the top bar while the controls scroll beneath it,
      with the key readouts in a strip right under it, so cause and effect share one screen */
-  .sim-wrap{grid-template-columns:1fr;height:auto;--stage-h:max(240px,42svh);--tb-h:65px}
+  .sim-wrap{grid-template-columns:1fr;height:auto;--stage-h:max(240px,40svh);--tb-h:65px}
   .sim-stage{height:var(--stage-h);position:sticky;top:var(--tb-h);z-index:5;border-bottom:1px solid var(--line)}
   .sim-panel{border-left:0;overflow:visible;padding-left:max(22px,calc(50% - 320px));padding-right:max(22px,calc(50% - 320px))}   /* ≤ 640 px column: readable line length on tablets */   /* the page scrolls here, so the sticky readouts follow the viewport */
   /* the key numbers ride in a one-line strip under the scene; the full box scrolls with the panel */
@@ -486,6 +547,7 @@ body.focus #focusExit{display:inline-flex}
   .sim-strip:not([hidden]){position:sticky;top:calc(var(--tb-h) + var(--stage-h));z-index:5;flex-wrap:nowrap;gap:14px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;
     padding:8px max(16px,calc(50% - 320px));border-left:0;box-shadow:0 8px 14px -10px rgba(20,20,10,.22)}
   .sim-strip::-webkit-scrollbar{display:none}
+  .zoomtag{display:none}                     /* two fingers show the zoom themselves */
   .ss+.ss{border-left:1px solid var(--hair);padding-left:14px}   /* one line here, so dividers never start a row */
   /* fallback for a sim without a strip: a compact sticky box */
   .ro-key:not(.has-strip){top:calc(var(--tb-h) + var(--stage-h));display:grid;grid-template-columns:1fr 1fr;column-gap:14px;padding:4px 12px;margin:10px 0}
@@ -498,6 +560,28 @@ body.focus #focusExit{display:inline-flex}
   .lec h2,.lec h3.sub,.sumbox{scroll-margin-top:130px}   /* clear the top bar and the section bar */
   .nextcards{grid-template-columns:1fr}
   .qcard{padding:22px}
+}
+/* fingers: everything to press in a simulation is at least 44 px tall; a slider still lets the page scroll under the finger */
+@media (max-width:900px),(pointer:coarse){
+  .tabs a{display:inline-flex;align-items:center;min-height:44px}
+  .tool{min-height:44px;padding:9px 14px;font-size:14px}
+  .seg button,.sim-panel .btn-sm,.lv{min-height:44px}
+  .sim-panel .btn-sm{padding-inline:18px}
+  .lv{align-items:center;padding:8px 4px}
+  .chips{gap:8px}
+  .chips button{min-height:44px;min-width:44px;padding:8px 14px;font-size:13.5px}
+  .chk{min-height:44px;margin:0;font-size:14px}
+  .chk input{width:20px;height:20px}
+  .sim-panel .ctl{margin:8px 0}
+  .sim-panel .ctl-row{margin-bottom:0}
+  .sim-panel input[type=range]{height:44px;margin:-4px 0;touch-action:pan-y}
+  .note-more summary,.mission-ans summary,.viewfold summary,.mission-back,.backchip{min-height:44px;align-items:center}
+  .mission-back{margin-top:2px}
+  .starter .mission-ans summary{padding-block:0}
+  .sim-panel{padding-top:14px}
+  .starter{margin-bottom:12px}
+  .sim-panel .p-sub+.p-group{margin-top:10px}
+  .sim-strip:not([hidden]){min-height:44px;align-items:center}
 }
 mjx-container{color:inherit}
 .lec mjx-container[display="true"]{margin:.6em 0 !important}

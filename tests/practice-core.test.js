@@ -121,7 +121,9 @@ test('classify rules', () => {
   assert.equal(PC.classify({ correct: true, tries: 2 }), 'ok');
   assert.equal(PC.classify({ correct: true, tries: 3 }), 'ok-help');
   assert.equal(PC.classify({ correct: true, usedHint: true, tries: 1 }), 'ok-help');
-  assert.equal(PC.classify({ correct: true, sawSolution: true }), 'wrong');
+  // opening the solution is neither right nor wrong: the item stays open
+  assert.equal(PC.classify({ correct: true, sawSolution: true }), 'seen');
+  assert.equal(PC.classify({ correct: false, sawSolution: true, tries: 3 }), 'seen');
   assert.equal(PC.classify({ correct: false, skipped: true }), 'wrong');
   assert.equal(PC.classify({ correct: false, tries: 1, type: 'mcq' }), 'wrong');
 });
@@ -141,6 +143,26 @@ test('summary ignores unknown ids', () => {
   const s = PC.summarize(mk(3), { v: 1, items: { 'mech-9-99': { s: 'ok' } } });
   assert.equal(s.length, 3);
   assert.equal(s[0].ok, 0); assert.equal(s[0].todo, 3);
+});
+
+test('a seen solution is neither a pass, a miss nor untouched, and joins the redo list', () => {
+  const items = mk(7), its = Object.fromEntries(items.map(it => [it.id, { s: 'ok' }]));
+  its['mech-1-1'] = { s: 'seen' }; its['mech-1-2'] = { s: 'wrong' };
+  const rec = PC.readRecord({ v: 1, items: its });
+  assert.equal(rec.items['mech-1-1'].s, 'seen');          // survives a reload
+  const s = PC.summarize(items, rec);
+  assert.deepEqual([s[0].ok, s[0].seen, s[0].wrong, s[0].todo, s[0].passed], [5, 1, 1, 0, true]);
+  assert.deepEqual(PC.recommend(s, rec, items), { kind: 'redo', count: 2 });
+  assert.deepEqual(['ok', 'ok-help', 'wrong', 'seen', null].map(PC.needsRedo), [false, false, true, true, false]);
+});
+
+test('a result already earned outlives looking at the solution later', () => {
+  assert.equal(PC.merge('ok', 'seen'), 'ok');
+  assert.equal(PC.merge('ok-help', 'seen'), 'ok-help');
+  assert.equal(PC.merge('wrong', 'seen'), 'seen');
+  assert.equal(PC.merge(null, 'seen'), 'seen');
+  assert.equal(PC.merge('seen', 'ok'), 'ok');
+  assert.equal(PC.merge('ok', 'wrong'), 'wrong');         // answering again still counts, as before
 });
 
 test('recommend', () => {

@@ -71,23 +71,34 @@ async def test_presets_set_up_the_experiment():
                 assert r['P'].startswith('(0.0, 0.0)'), r
 
         links = await try_links(s, 'mech')
-        await s.page.evaluate(GO, links[0])
-        th = await s.page.evaluate("() => [...document.querySelectorAll('#panel .ctl')].find(c => c.textContent.includes('มุมยิง θ')).querySelector('.ctl-val').textContent")
-        assert th == '30°', th
+        want = {'up': (['40.0 m/s', '85°', '0.0 m'], ['t', 'vy']), 'angle30': (['20.0 m/s', '30°', '0.0 m'], ['T', 'R', 'H']),
+                'energy': (['15.0 m/s', '60°', '10.0 m'], ['ek', 'ep', 'e'])}
+        assert [h.split('p=')[1].split('&')[0] for h in links] == list(want), links
+        for href, (vals, bar) in zip(links, want.values()):
+            await s.page.evaluate(GO, href)
+            r = await s.page.evaluate("""() => ({ v: ['อัตราเร็วต้น u', 'มุมยิง θ', 'ความสูงจุดยิง h₀'].map(t => [...document.querySelectorAll('#panel .ctl')].find(c => c.textContent.includes(t)).querySelector('.ctl-val').textContent),
+                bar: [...document.querySelectorAll('.sim-strip [data-k]')].map(e => e.dataset.k) })""")
+            assert r == {'v': vals, 'bar': bar}, (href, r)               # the bar that stays in view holds the numbers the task asks about
+        # ...and they are live: the sum stands still while its parts change
+        read = "() => [...document.querySelectorAll('.sim-strip [data-k]')].map(e => parseFloat(e.textContent))"
+        a = await s.page.evaluate(read)
+        await s.page.wait_for_function("(k) => parseFloat(document.querySelector('.sim-strip [data-k=ek]').textContent) !== k", arg=a[0], timeout=15000)   # software rendering: frames can be far apart
+        b = await s.page.evaluate(read)
+        assert a[0] != b[0] and a[1] != b[1] and a[2] == b[2] and abs(b[0] + b[1] - b[2]) < 0.11, (a, b)
         assert not s.errors, s.errors
     finally:
         await s.close()
 
 
 async def test_try_link_task_travels_into_the_sim():
-    """The sim shows the try link's own words as the task, with the way back to its section."""
+    """The sim shows the try link's own words as the task (less "in the simulation": we are in it), with the way back to its section."""
     s = await open_page('home')
     try:
         for mod in ['mech', 'thermo', 'waves', 'estat', 'circuit', 'particle', 'em', 'atom', 'nuclear']:
             await s.page.evaluate(GO, '#' + mod)
             hrefs = await s.page.evaluate("() => [...document.querySelectorAll('#lec a.try')].map(a => a.getAttribute('href'))")
             src = await s.page.evaluate(r"""(m) => [...document.getElementById('lec-' + m).content.querySelectorAll('a.try')].map(a =>
-                [a.textContent.replace(/\s*→\s*$/, '').replace(/\s+/g, ' ').trim(), a.textContent.includes('\\(')])""", mod)
+                [a.textContent.replace(/\s*→\s*$/, '').replace(/(\s?)ในการจำลอง(\s?)/, (_, x, y) => x || y).replace(/\s+/g, ' ').trim(), a.textContent.includes('\\(')])""", mod)
             assert len(hrefs) == len(src) > 0, mod
             for i, (href, (text, has_math)) in enumerate(zip(hrefs, src)):
                 q = dict(kv.split('=') for kv in href.split('?')[1].split('&'))
@@ -98,6 +109,7 @@ async def test_try_link_task_travels_into_the_sim():
                                   text: m.querySelector('.mission-t').textContent.replace(/\s+/g, ' ').trim(),
                                   from: m.querySelector('.mission-from').textContent, back: m.querySelector('.mission-back').getAttribute('href') }; }""")
                 assert r and r['first'] and not r['chip'], (href, r)
+                assert 'ในการจำลอง' not in r['text'] and not await s.page.evaluate("() => !!document.querySelector('#panel .starter')"), (href, r)
                 assert r['back'] == '#%s?s=%s' % (mod, q['from']), (href, r)
                 assert ('หัวข้อ %d' % int(q['from'][1:])) in r['from'], (href, r)
                 if has_math:
@@ -114,13 +126,13 @@ async def test_try_link_task_travels_into_the_sim():
         await s.page.wait_for_timeout(1500)
         top = await s.page.evaluate("(id) => document.getElementById(id).getBoundingClientRect().top", sec)
         assert 0 <= top < 200, top
-        # an index that does not point at a try link of this sim: no task, only the chip back
+        # an index that does not point at a try link of this sim: no task from the lecture, but the chip back and the sim's own starter
         await s.page.evaluate(GO, '#circuit-sim?from=s2&t=99')
-        r = await s.page.evaluate("() => [!!document.querySelector('#panel .mission'), document.querySelector('#panel .backchip').getAttribute('href')]")
-        assert r == [False, '#circuit?s=s2'], r
-        # no section known for a chapter never read: neither
+        r = await s.page.evaluate("() => [!!document.querySelector('#panel .mission:not(.starter)'), !!document.querySelector('#panel .starter'), document.querySelector('#panel .backchip').getAttribute('href')]")
+        assert r == [False, True, '#circuit?s=s2'], r
+        # no section known for a chapter never read: only the starter
         await s.page.evaluate(GO, '#nuclear-sim')
-        assert await s.page.evaluate("() => !document.querySelector('#panel .backchip, #panel .mission')")
+        assert await s.page.evaluate("() => !document.querySelector('#panel .backchip, #panel .mission:not(.starter)') && !!document.querySelector('#panel .starter')")
         assert not s.errors, s.errors
     finally:
         await s.close()

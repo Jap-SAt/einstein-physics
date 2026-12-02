@@ -120,10 +120,90 @@ async def test_hints_and_solution():
         await s.page.wait_for_selector('.px-solution', state='visible')
         assert await s.page.is_disabled('.px-in') and await s.page.is_disabled('.px-check')
         rec = await s.page.evaluate(REC)
-        assert rec['items']['mech-3-01']['s'] == 'wrong', rec
+        assert rec['items']['mech-3-01']['s'] == 'seen', rec
         await s.page.click('.px-next')
         assert await s.page.evaluate("() => __px.current().id") == 'mech-3-02'
         assert not await s.page.is_disabled('.px-in')
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+async def test_solution_says_what_it_costs_and_stays_neutral():
+    """The button names its effect before the click; the item then reads as neutral (not red), is offered again, and a
+    later right answer passes it. A result earned earlier survives looking at the solution."""
+    s = await open_page('mech-quiz')
+    try:
+        await start_level(s, 2)
+        sol = s.page.locator('.px-solbtn')
+        assert (await sol.inner_text()).strip() == 'ดูวิธีทำ (ยังไม่นับว่าผ่าน)'
+        await sol.click()
+        r = await s.page.evaluate("""() => ({ fb: document.querySelector('.px-fb .fb').className, txt: document.querySelector('.px-fb').textContent,
+            bar: document.querySelector('.qdots i').className, neu: document.querySelector('.px-newbtn').className, next: document.querySelector('.px-next').className })""")
+        assert 'no' not in r['fb'].split() and 'no' not in r['bar'].split() and 'seen' in r['bar'].split(), r
+        assert 'ไม่นับว่าผิด' in r['txt'] and 'ตัวเลขชุดใหม่' in r['txt'], r
+        assert 'btn-primary' in r['neu'] and 'btn-ghost' in r['next'], r            # trying it yourself is the suggested step
+        # the map: its own dot and legend entry, and the item is offered again
+        await s.page.click('.px-back')
+        r = await s.page.evaluate("""() => { const row = document.querySelectorAll('.px-row')[1], d = row.querySelector('.px-dot');
+            return { dot: d.className, title: d.title, sub: row.querySelector('.px-sub').textContent, aria: row.querySelector('.px-dots').getAttribute('aria-label'),
+                     legend: document.querySelector('.px-legend').textContent, redo: document.querySelector('.px-redo').textContent.trim() }; }""")
+        assert 'seen' in r['dot'] and r['title'] == 'ดูวิธีทำแล้ว', r
+        assert 'ดูวิธีทำ 1' in r['sub'] and 'ยังผิด 0' in r['sub'] and 'ดูวิธีทำ 1' in r['aria'], r
+        assert 'ดูวิธีทำแล้ว' in r['legend'] and r['redo'] == 'ทำข้อที่ยังไม่ผ่าน (1)', r
+        # redo it alone: a right answer passes it
+        await s.page.click('.px-redo')
+        assert await s.page.evaluate("() => __px.session()") == ['mech-2-01']
+        await answer(s, await correct_value(s))
+        assert (await s.page.evaluate(REC))['items']['mech-2-01']['s'] == 'ok'
+        assert (await sol.inner_text()).strip() == 'ดูวิธีทำ'                        # answered: looking now costs nothing
+        # passed earlier, opened on a later round: the button carries no warning and the result stays
+        await s.page.click('.px-newbtn')
+        assert (await sol.inner_text()).strip() == 'ดูวิธีทำ'
+        await sol.click()
+        assert 'ยังอยู่' in await fb_text(s)
+        assert (await s.page.evaluate(REC))['items']['mech-2-01']['s'] == 'ok'
+        assert 'ok' in (await s.page.get_attribute('.qdots i', 'class')).split()
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+async def test_verdict_stays_on_screen_on_phones():
+    """Focus moves to the next control without dragging the verdict (or the start of the solution) under the top bar."""
+    TOP = """(sel) => { const r = document.querySelector(sel).getBoundingClientRect(), bar = document.querySelector('header').getBoundingClientRect().bottom;
+        return [Math.round(r.top), Math.round(bar), innerHeight]; }"""
+    s = await open_page('circuit-quiz', viewport=(390, 844))
+    try:
+        await start_level(s, 1)
+        await mcq_pick(s, False)
+        await s.page.wait_for_timeout(700)
+        top, bar, vh = await s.page.evaluate(TOP, '.px-fb .fb')
+        assert bar <= top < vh - 120, ('wrong pick', top, bar, vh)
+        await s.page.click('.px-back')
+        await start_level(s, 2)
+        await s.page.click('.px-solbtn')
+        await s.page.wait_for_timeout(700)
+        top, bar, vh = await s.page.evaluate(TOP, '.px-fb .fb')
+        assert bar <= top < vh - 120, ('solution opened', top, bar, vh)
+        await s.page.click('.px-newbtn')
+        await answer(s, await correct_value(s))
+        await s.page.click('.px-solbtn')
+        await s.page.wait_for_timeout(700)
+        top, bar, vh = await s.page.evaluate(TOP, '.px-solution')
+        assert bar <= top < vh - 120, ('solution after a right answer', top, bar, vh)
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+async def test_single_try_is_announced():
+    s = await open_page('mech-quiz')
+    try:
+        await start_level(s, 1)
+        assert 'ตอบได้ครั้งเดียวต่อรอบ' in await s.page.inner_text('.px-actions')
+        await mcq_pick(s, True)
+        assert 'ตอบได้ครั้งเดียวต่อรอบ' not in await s.page.inner_text('.px-actions')
         assert not s.errors, s.errors
     finally:
         await s.close()
@@ -195,7 +275,7 @@ async def test_progress_persists():
         assert before == after, (before, after)
         assert 'no' in after and 'ok' in after, after
         redo = s.page.locator('.px-redo')
-        assert (await redo.inner_text()).strip() == 'ทำข้อที่ยังผิด (1)'
+        assert (await redo.inner_text()).strip() == 'ทำข้อที่ยังไม่ผ่าน (1)'
         await redo.click()
         assert await s.page.evaluate("() => __px.session()") == ['mech-1-01']
         await s.page.click('.px-back')
@@ -355,7 +435,7 @@ async def test_focus_follows_the_runner():
             await s.page.click('.px-hintbtn')
         await focus_on(s, '.px-in', 'last hint')
         await s.page.click('.px-solbtn')
-        await focus_on(s, '.px-next', 'solution opened')
+        await focus_on(s, '.px-newbtn', 'solution opened')
         await s.page.click('.px-newbtn')
         await focus_on(s, '.px-in', 'new numbers')
         assert not s.errors, s.errors

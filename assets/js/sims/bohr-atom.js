@@ -81,7 +81,7 @@ function simAtom(host, U) {
   }
 
   // ── panel
-  U.head('อะตอมไฮโดรเจนตามแบบจำลองโบร์', 'คลิกระดับพลังงานเพื่อให้อิเล็กตรอนเปลี่ยนระดับ');
+  U.head('อะตอมไฮโดรเจนตามแบบจำลองโบร์', 'แตะหรือคลิกระดับพลังงานเพื่อให้อิเล็กตรอนเปลี่ยนระดับ');
   U.group('แผนภาพระดับพลังงาน (ระยะห่างไม่ตามสเกล)');
   const lvBox = U.html(`<div class="levels">${['inf', 6, 5, 4, 3, 2, 1].map(n => `<button class="lv" data-n="${n}"><span>${n === 'inf' ? 'n = ∞ (หลุดออก)' : 'n = ' + n}</span><span class="mono">${n === 'inf' ? ' 0.00' : fx(En(n), 2)} eV</span></button>`).join('')}</div>`);
   lvBox.onclick = ev => { const b = ev.target.closest('.lv'); if (!b) return; const v = b.dataset.n; transition(v === 'inf' ? Infinity : +v); };

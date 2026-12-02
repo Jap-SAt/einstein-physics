@@ -29,7 +29,7 @@ async def test_extra_misconceptions_fold():
                 for f in sec['fold']:
                     assert not f['open'] and f['q'] and f['fix'] and not f['x'], (mod, sec)  # the wrong idea is the summary
                 total_open += sec['open']; total_fold += len(sec['fold'])
-        assert total_open + total_fold == 46 and total_fold > 0, (total_open, total_fold)   # no box lost
+        assert total_open + total_fold == 48 and total_fold > 0, (total_open, total_fold)   # no box lost
         # opening a fold shows the fix
         await s.page.evaluate(GO, '#circuit')
         r = await s.page.evaluate("""async () => { const d = document.querySelector('#lec details.check-fold'); const p = d.querySelector('p.ok');
