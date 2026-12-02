@@ -5,7 +5,8 @@ from harness import open_page, run_tests
 
 MODS = ['mech', 'thermo', 'waves', 'estat', 'circuit', 'particle', 'em', 'atom', 'nuclear']
 GO = """async (h) => { location.hash = h; await new Promise(f => setTimeout(f, 900)); }"""
-LONG = {'estat', 'circuit'}
+LONG = {'estat', 'circuit'}                 # rest points in every section, each ending in "check your understanding"
+SUBBED = LONG | {'mech'}                    # chapter 1 has them too, one for each new idea
 
 
 async def test_every_section_opens_with_a_guess():
@@ -127,7 +128,7 @@ async def test_long_chapters_have_rest_points():
                 const menu = [...document.querySelectorAll('#secmenu a')].map(a => a.dataset.t);
                 return { secs: hs.map(h => h.id), subs: subs.map(h => [h.id, parent(h), h.textContent]), toc, menu,
                          checkFirst: subs.filter(h => h.textContent.startsWith('ตรวจความเข้าใจ')).every(h => { const n = h.nextElementSibling; return n && n.classList.contains('check'); }) }; }""")
-            if mod not in LONG:
+            if mod not in SUBBED:
                 assert r['subs'] == [], (mod, r['subs'])
                 continue
             per = {}
@@ -135,14 +136,38 @@ async def test_long_chapters_have_rest_points():
                 assert sid.startswith(parent) and len(sid) == len(parent) + 1, (mod, sid, parent)   # s3b sits in s3
                 per.setdefault(parent, []).append(text)
             assert set(per) == set(r['secs']), (mod, per)                                     # every section has a rest point
-            assert all(t[-1].startswith('ตรวจความเข้าใจ') for t in per.values()), (mod, per)    # ...ending at "check your understanding"
-            assert r['checkFirst'], mod
+            if mod in LONG:
+                assert all(t[-1].startswith('ตรวจความเข้าใจ') for t in per.values()), (mod, per)    # ...ending at "check your understanding"
+                assert r['checkFirst'], mod
             # sub entries follow their own section in the TOC and the phone menu
             order = [t for t, _ in r['toc'] if t != 'sum']
             want = []
             for sid in r['secs']:
                 want += [sid] + [x[0] for x in r['subs'] if x[1] == sid]
             assert order == want and [t for t in r['menu'] if t != 'sum'] == want, (mod, order, want)
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+async def test_chapter_1_starts_from_something_you_know():
+    """The way in for someone new: in every section and rest point of chapter 1 there is an everyday event in plain words
+    before the first boxed formula, and the symbols it introduces come with how to read them."""
+    s = await open_page('mech')
+    try:
+        r = await s.page.evaluate("""() => { const parts = [];
+            const tpl = document.getElementById('lec-mech').content;
+            for (const h of tpl.querySelectorAll('h2, h3.sub')) { let plain = 0, eq = false;
+                for (let el = h.nextElementSibling; el && !el.matches('h2, h3.sub, .sumbox'); el = el.nextElementSibling) {
+                    if (el.matches('.eq')) { eq = true; break; }
+                    if (el.matches('p, ul') && !el.querySelector('a.try')) plain += el.textContent.replace(/\\\\\\(.*?\\\\\\)/g, '').trim().length; }
+                parts.push([h.id, plain, eq]); }
+            return { parts, text: tpl.textContent }; }""")
+        with_eq = [p for p in r['parts'] if p[2]]
+        assert len(with_eq) >= 8, r['parts']
+        assert all(p[1] >= 130 for p in with_eq), with_eq
+        for how in ('อ่านว่า ทีตา', 'ซิกมา', 'อ่านว่า มิว', 'อ่านว่า เดลตา'):
+            assert r['text'].count(how) == 1, how
         assert not s.errors, s.errors
     finally:
         await s.close()

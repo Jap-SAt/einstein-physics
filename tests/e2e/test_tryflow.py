@@ -71,9 +71,20 @@ async def test_presets_set_up_the_experiment():
                 assert r['P'].startswith('(0.0, 0.0)'), r
 
         links = await try_links(s, 'mech')
-        await s.page.evaluate(GO, links[0])
-        th = await s.page.evaluate("() => [...document.querySelectorAll('#panel .ctl')].find(c => c.textContent.includes('มุมยิง θ')).querySelector('.ctl-val').textContent")
-        assert th == '30°', th
+        want = {'up': (['40.0 m/s', '85°', '0.0 m'], ['t', 'vy']), 'angle30': (['20.0 m/s', '30°', '0.0 m'], ['T', 'R', 'H']),
+                'energy': (['15.0 m/s', '60°', '10.0 m'], ['ek', 'ep', 'e'])}
+        assert [h.split('p=')[1].split('&')[0] for h in links] == list(want), links
+        for href, (vals, bar) in zip(links, want.values()):
+            await s.page.evaluate(GO, href)
+            r = await s.page.evaluate("""() => ({ v: ['อัตราเร็วต้น u', 'มุมยิง θ', 'ความสูงจุดยิง h₀'].map(t => [...document.querySelectorAll('#panel .ctl')].find(c => c.textContent.includes(t)).querySelector('.ctl-val').textContent),
+                bar: [...document.querySelectorAll('.sim-strip [data-k]')].map(e => e.dataset.k) })""")
+            assert r == {'v': vals, 'bar': bar}, (href, r)               # the bar that stays in view holds the numbers the task asks about
+        # ...and they are live: the sum stands still while its parts change
+        read = "() => [...document.querySelectorAll('.sim-strip [data-k]')].map(e => parseFloat(e.textContent))"
+        a = await s.page.evaluate(read)
+        await s.page.wait_for_timeout(500)
+        b = await s.page.evaluate(read)
+        assert a[0] != b[0] and a[1] != b[1] and a[2] == b[2] and abs(b[0] + b[1] - b[2]) < 0.11, (a, b)
         assert not s.errors, s.errors
     finally:
         await s.close()

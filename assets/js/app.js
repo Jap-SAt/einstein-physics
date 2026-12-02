@@ -431,7 +431,7 @@ function renderSim(tv, m, opts = {}) {
   const tpl = document.getElementById('lec-' + m.id), hs = tpl ? [...tpl.content.querySelectorAll('h2')] : [];
   const bi = hs.findIndex(h => h.id === back), secName = bi >= 0 ? `หัวข้อ ${bi + 1} · ${hs[bi].textContent.replace(/^\d+/, '')}` : '';
   const tryA = tpl && opts.task !== null ? tpl.content.querySelectorAll('a.try')[opts.task] : null;
-  const task = tryA && tryA.getAttribute('href').startsWith('#' + m.id + '-sim') ? tryA.innerHTML.replace(/\s*→\s*$/, '') : '';
+  const task = tryA && tryA.getAttribute('href').startsWith('#' + m.id + '-sim') ? tryA.innerHTML.replace(/(\s|&nbsp;)*→\s*$/, '') : '';
   if (task && bi >= 0) panel.insertAdjacentHTML('afterbegin', `<section class="mission" aria-label="ภารกิจจากบทเรียน">
       <div class="mission-from">ภารกิจจาก${secName}</div><p class="mission-t">${task}</p>
       <a class="mission-back" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> เห็นแล้ว กลับไปอ่านต่อ</a></section>`);

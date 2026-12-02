@@ -88,13 +88,19 @@ function makeUI(panel) {
       panel.insertAdjacentHTML('beforeend', `<div class="ro-box${key ? ' ro-key' : ''}"><div class="ro-title">${title}</div>${items.map(([k, l]) => `<div class="ro"><span>${l}</span><span class="mono" data-k="${k}">—</span></div>`).join('')}</div>`);
       const box = panel.lastElementChild, map = {};
       items.forEach(([k]) => map[k] = box.querySelector(`[data-k="${k}"]`));
-      const bar = key && strip && panel.parentElement && panel.parentElement.querySelector('.sim-strip');
+      if (key && strip && this.strip(map, strip)) box.classList.add('has-strip');
+      return map;
+    },
+    // strip(map, items): fill the always-visible bar from one readout box; a lecture task calls it again to watch other numbers
+    strip(map, strip) {
+      const bar = panel.parentElement && panel.parentElement.querySelector('.sim-strip');
       if (bar) {
-        box.classList.add('has-strip');
+        const box = map[strip[0][0]].closest('.ro-box');
+        if (bar.mirror) bar.mirror.disconnect();
         bar.innerHTML = strip.map(([k, s]) => `<span class="ss"><span class="ss-k">${s}</span><span class="mono ss-v" data-k="${k}">—</span></span>`).join('');
         const vals = strip.map(([k]) => [map[k], bar.querySelector(`[data-k="${k}"]`)]);
         const sync = () => vals.forEach(([src, dst]) => { if (dst.innerHTML !== src.innerHTML) dst.innerHTML = src.innerHTML; });
-        new MutationObserver(sync).observe(box, { subtree: true, childList: true, characterData: true });
+        bar.mirror = new MutationObserver(sync); bar.mirror.observe(box, { subtree: true, childList: true, characterData: true });
         bar.onclick = () => {   // bring the full box into view: inside the panel on desktop, the page on phones
           const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
           if (getComputedStyle(panel).overflowY !== 'visible' && panel.scrollHeight > panel.clientHeight + 1)
@@ -103,7 +109,7 @@ function makeUI(panel) {
         };
         bar.hidden = false; sync();
       }
-      return map;
+      return !!bar;
     }
   };
 }
