@@ -425,6 +425,7 @@ input[type=range]{width:100%;accent-color:var(--macc);height:18px}
 .px-dot.ok,.px-sw.ok{background:var(--ok-fill)}
 .px-dot.okh,.px-sw.okh{background:var(--okh)}
 .px-dot.no,.px-sw.no{background:var(--no-fill)}
+.px-dot.seen,.px-sw.seen{background:none;box-shadow:inset 0 0 0 2px var(--muted)}   /* solution seen: an open ring, neither right nor wrong nor untouched */
 .px-count{grid-area:count;font-size:13px;color:var(--muted);text-align:right}
 .px-go{grid-area:go;justify-content:center;min-width:92px}
 .px-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}
@@ -439,8 +440,9 @@ input[type=range]{width:100%;accent-color:var(--macc);height:18px}
 .px-back:hover{color:var(--ink)}
 .px-pos{font-size:13px;color:var(--muted)}
 .qdots i.okh{background:var(--okh)}
+.qdots i.seen{background:var(--muted)}
 .px .qdots i.cur{transform:scaleY(1.8)}
-.px .qdots i.cur:not(.ok):not(.okh):not(.no){background:var(--macc)}
+.px .qdots i.cur:not(.ok):not(.okh):not(.no):not(.seen){background:var(--macc)}
 .px-tag{display:inline-block;font-size:11.5px;font-weight:600;color:var(--macc);background:var(--msoft);padding:1px 9px;border-radius:999px;margin-bottom:10px}
 .px-item{overflow-wrap:anywhere}
 .px-ans{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -459,6 +461,7 @@ input[type=range]{width:100%;accent-color:var(--macc);height:18px}
 .px-solution li{margin:6px 0}
 .px-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:22px}
 .px-gap{flex:1}
+.px-once{font-size:13px;color:var(--muted)}
 .px-actions .px-next{margin-left:auto}   /* wrapped onto its own row on a phone, the next step still sits at the right */
 @media (max-width:640px){
   .px-row{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"head head head" "dots count go";padding:14px}

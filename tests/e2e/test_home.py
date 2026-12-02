@@ -22,6 +22,11 @@ async def test_fresh_home():
         assert not r['resume'] and r['bars'] == 0, r                            # nothing read yet: no resume, no bars
         assert len(r['opts']) == 3 and '30°' in r['q'] and '60°' in r['q'], r
         assert 'ทุกคนที่อยากเข้าใจฟิสิกส์' in r['lead'] and 'TPAT3' in r['lead'], r['lead']
+        # what the page promises is what the site has: a guess in every section, a simulation in every chapter
+        assert 'ทุกหัวข้อเปิดด้วยคำถาม' in r['lead'] and 'ทุกบทมีแบบจำลองสามมิติ' in r['lead'], r['lead']
+        has = await s.page.evaluate("""() => MODS.map(m => { const c = document.getElementById('lec-' + m.id).content;
+            return [m.id, c.querySelectorAll('h2').length === c.querySelectorAll('h2 + .predict').length, typeof SIMS[m.id]]; })""")
+        assert all(g and t == 'function' for _, g, t in has) and len(has) == 9, has
         assert not s.errors, s.errors
     finally:
         await s.close()

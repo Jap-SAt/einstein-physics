@@ -91,7 +91,7 @@ function renderHome() {
   const sample = sq ? `<section class="wrap pb-20" aria-labelledby="tryqH">
     <div class="tryq" style="--macc:${sm.acc};--msoft:${sm.soft}">
       <h2 class="tryq-h" id="tryqH">ลองทายก่อนอ่าน</h2>
-      <p class="tryq-lead">ทุกหัวข้อในบทเรียนเริ่มแบบนี้: ทายก่อน แล้วค่อยเห็นคำตอบในแบบจำลอง · ตัวอย่างจากบทที่ ${sm.no} ${sm.title}</p>
+      <p class="tryq-lead">ทุกหัวข้อในบทเรียนเปิดด้วยคำถามแบบนี้ ทายไว้ก่อน แล้วอ่านหาเหตุผล · ตัวอย่างจากบทที่ ${sm.no} ${sm.title}</p>
       <p class="tryq-q">${sq.q}</p>
       <div class="tryq-opts" role="group" aria-label="ตัวเลือก">${SAMPLE.options.map((o, k) => `<button type="button" class="opt" data-k="${k}"><span class="k">${'กขค'[k]}</span><span>${o}</span></button>`).join('')}</div>
       <div class="tryq-out" aria-live="polite"></div>
@@ -104,7 +104,7 @@ function renderHome() {
         <h1>เห็นฟิสิกส์<br>ก่อน<span class="soft">จำสูตร</span></h1>
         <button class="atom-btn" id="heroAtom" aria-label="คลิกเพื่อย้อนชมกำเนิดจักรวาล" title="คลิกเพื่อย้อนชมกำเนิดจักรวาล"><span class="atom-tip">${matchMedia('(hover:none)').matches ? 'แตะอะตอมเพื่อย้อนสู่กำเนิดจักรวาล' : 'คลิกอะตอมเพื่อย้อนสู่กำเนิดจักรวาล'}</span></button>
       </div>
-      <p class="mt-6 text-[18px] leading-8 max-w-[540px]" style="color:var(--text2)">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเริ่มจากคำถามให้ทาย แล้วให้เห็นคำตอบในแบบจำลองสามมิติที่ปรับค่าได้เอง ก่อนจะถึงสูตร บทเรียนสั้นอธิบายด้วยภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์แนว TPAT3 ทีละระดับ พร้อมเฉลยที่อธิบายเหตุผล</p>
+      <p class="mt-6 text-[18px] leading-8 max-w-[540px]" style="color:var(--text2)">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเปิดด้วยคำถามให้ทายก่อนอ่าน และทุกบทมีแบบจำลองสามมิติให้ปรับค่าแล้วดูผลด้วยตาตัวเอง บทเรียนใช้ภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์แนว TPAT3 ทีละระดับ พร้อมเฉลยที่อธิบายเหตุผล</p>
       ${resume}
       <div class="flex flex-wrap gap-3 mt-8">
         <a class="btn btn-primary" href="#mech">เริ่มบทที่ 1</a>

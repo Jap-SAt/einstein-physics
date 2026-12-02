@@ -7,7 +7,7 @@ var PracticeCore = (function () {
 
   var DEFAULT_TOL = 0.02;
   var PASS_NUM = 7, PASS_DEN = 10;             // pass = (ok + ok-help) / total >= 70 %
-  var STATUSES = { 'ok': 1, 'ok-help': 1, 'wrong': 1 };
+  var STATUSES = { 'ok': 1, 'ok-help': 1, 'wrong': 1, 'seen': 1 };
 
   /* mulberry32 */
   function makeRng(seed) {
@@ -130,10 +130,16 @@ var PracticeCore = (function () {
     return out;
   }
 
+  /* 'seen' = opened the full solution before getting it right: not a miss, not a pass, the item stays open */
   function classify(r) {
-    if (!r.correct || r.skipped || r.sawSolution) return 'wrong';
+    if (r.sawSolution) return 'seen';
+    if (!r.correct || r.skipped) return 'wrong';
     return ((r.tries || 1) > 2 || r.usedHint) ? 'ok-help' : 'ok';
   }
+  function isRight(s) { return s === 'ok' || s === 'ok-help'; }
+  function needsRedo(s) { return s === 'wrong' || s === 'seen'; }
+  /* what to store after a round: looking at a solution never takes back a result already earned */
+  function merge(prev, next) { return next === 'seen' && isRight(prev) ? prev : next; }
 
   function readRecord(raw) {
     var rec = { v: 1, items: {} };
@@ -149,7 +155,7 @@ var PracticeCore = (function () {
     var rec = (record && record.items) || {};
     var out = [];
     for (var level = 1; level <= 3; level++) {
-      var row = { level: level, total: 0, ok: 0, okHelp: 0, wrong: 0, todo: 0, passed: false };
+      var row = { level: level, total: 0, ok: 0, okHelp: 0, wrong: 0, seen: 0, todo: 0, passed: false };
       items.forEach(function (it) {
         if (it.level !== level) return;
         row.total++;
@@ -157,6 +163,7 @@ var PracticeCore = (function () {
         if (s === 'ok') row.ok++;
         else if (s === 'ok-help') row.okHelp++;
         else if (s === 'wrong') row.wrong++;
+        else if (s === 'seen') row.seen++;
         else row.todo++;
       });
       row.passed = row.total > 0 && (row.ok + row.okHelp) * PASS_DEN >= row.total * PASS_NUM;
@@ -165,13 +172,13 @@ var PracticeCore = (function () {
     return out;
   }
 
-  /* First unpassed level that has items; otherwise redo wrong items; otherwise move on. */
+  /* First unpassed level that has items; otherwise redo the open (wrong or seen) items; otherwise move on. */
   function recommend(summary, record, items) {
     for (var i = 0; i < summary.length; i++) {
       if (summary[i].total > 0 && !summary[i].passed) return { kind: 'level', level: summary[i].level };
     }
     var rec = (record && record.items) || {}, count = 0;
-    items.forEach(function (it) { if (rec[it.id] && rec[it.id].s === 'wrong') count++; });
+    items.forEach(function (it) { if (rec[it.id] && needsRedo(rec[it.id].s)) count++; });
     return count > 0 ? { kind: 'redo', count: count } : { kind: 'next' };
   }
 
@@ -187,7 +194,8 @@ var PracticeCore = (function () {
   var api = {
     makeRng: makeRng, pick: pick, parseAnswer: parseAnswer, checkNumeric: checkNumeric,
     unitPower: unitPower, scaleSlip: scaleSlip,
-    instantiate: instantiate, classify: classify, summarize: summarize, recommend: recommend,
+    instantiate: instantiate, classify: classify, isRight: isRight, needsRedo: needsRedo, merge: merge,
+    summarize: summarize, recommend: recommend,
     readRecord: readRecord, fmt: fmt
   };
   return api;
