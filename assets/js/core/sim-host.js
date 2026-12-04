@@ -8,6 +8,26 @@ function makeLabel(text, color = '#17191e', size = 1) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   s.scale.set(size * w / c.height, size, 1); return s;
 }
+/* a label that stays `px` CSS pixels tall however far away the camera is, in front of everything, with the stage's own colour around
+   the letters so a line can run behind it. `fit(H, k)` sizes it for a stage H px high (k: the world's own scale); `paint(colour)` recolours */
+function makeScreenLabel(text, color, px) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d'), q = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
+  const font = `600 ${px * q}px Inter, "IBM Plex Sans Thai", sans-serif`;
+  ctx.font = font; c.width = Math.ceil(ctx.measureText(text).width + 8 * q); c.height = Math.ceil((px + 6) * q);
+  const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.premultiplyAlpha = true;   // no dark fringe round the letters
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
+  s.renderOrder = 6;
+  s.paint = col => {
+    if (col === s.col) return; s.col = col;
+    ctx.clearRect(0, 0, c.width, c.height); ctx.font = font; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = isDark() ? '#0f1013' : '#fbfaf7'; ctx.lineWidth = 5 * q; ctx.strokeText(text, 4 * q, c.height / 2 + q);
+    ctx.fillStyle = col; ctx.fillText(text, 4 * q, c.height / 2 + q); tex.needsUpdate = true;
+  };
+  s.w = c.width / q; s.h = c.height / q;
+  s.fit = (H, k = 1) => { const u = 2 * Math.tan(Math.PI / 8) / H / q / k; s.scale.set(c.width * u, c.height * u, 1); };   // the camera's 45° from top to bottom
+  s.paint(color); return s;
+}
 
 function makeHost(stage) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -31,7 +51,7 @@ function makeHost(stage) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     fn(dt); controls.update(); renderer.render(scene, camera);
     // the scene carries only what applies: "back to the first view" once it has been moved, the zoom once it is not ×1
-    const d0 = home.p.distanceTo(home.t), moved = camera.position.distanceTo(home.p) + controls.target.distanceTo(home.t) > 0.02 * d0;
+    const d0 = home.p.distanceTo(home.t), moved = !host.atHome();
     if (moved !== wasMoved) stage.classList.toggle('moved', wasMoved = moved);
     if (zt) {
       const z = (d0 / camera.position.distanceTo(controls.target)).toFixed(2), s = world.scale.x.toFixed(2);
@@ -40,9 +60,11 @@ function makeHost(stage) {
     }
   }
   raf = requestAnimationFrame(loop);
-  return {
+  const host = {
     scene, camera, controls, world, renderer,
-    setHome(p, t) { home.p.copy(p); home.t.copy(t); camera.position.copy(p); controls.target.copy(t); controls.update(); },
+    // follow = false: only "the first view" changes, the learner's own view stays where they turned it
+    setHome(p, t, follow = true) { home.p.copy(p); home.t.copy(t); if (follow) { camera.position.copy(p); controls.target.copy(t); controls.update(); } },
+    atHome() { return camera.position.distanceTo(home.p) + controls.target.distanceTo(home.t) <= 0.02 * home.p.distanceTo(home.t); },
     resetView() { camera.position.copy(home.p); controls.target.copy(home.t); controls.update(); },
     onUpdate(f) { fn = f; },
     dispose() {
@@ -51,6 +73,7 @@ function makeHost(stage) {
       renderer.dispose(); renderer.domElement.remove();
     }
   };
+  return host;
 }
 
 function makeUI(panel) {

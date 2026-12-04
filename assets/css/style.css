@@ -406,6 +406,7 @@ input[type=range]{width:100%;accent-color:var(--macc);height:18px}
 .ro-title{font-size:11.5px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);padding:6px 0 4px}
 .ro{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:5px 0;border-top:1px solid var(--hair)}
 .ro span:first-child{color:var(--muted)}
+.ro sub,.lv sub{line-height:0}
 .ro .mono{font-size:12.5px;text-align:right;color:var(--ink)}
 .note{font-size:13px;color:var(--text2);background:var(--msoft);border-radius:10px;padding:10px 12px;margin:12px 0;line-height:1.6}
 .note-more{margin-top:4px}
@@ -429,9 +430,13 @@ input[type=range]{width:100%;accent-color:var(--macc);height:18px}
 .lv:disabled{opacity:.45;cursor:not-allowed}
 .vstrip{position:relative;height:30px;border-radius:6px;background:#15161a;overflow:hidden}
 .vstrip i{position:absolute;top:0;bottom:0;width:3px;transform:translateX(-1px);box-shadow:0 0 6px currentColor}
-.vscale{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:3px}
+.vscale{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:3px}
+/* the colour of a photon, beside its wavelength; hollow when the eye cannot see it */
+.sw{display:inline-block;width:11px;height:11px;border-radius:50%;margin:0 5px 0 9px;vertical-align:-1px;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 25%,transparent)}
+.sw.none{box-shadow:inset 0 0 0 1.5px var(--muted)}
+.linelist .sw{margin-left:0}
 .linelist{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.linelist span{font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--soft)}
+.linelist span{font-size:12.5px;padding:2px 9px;border-radius:999px;background:var(--soft)}
 .chart{width:100%;height:180px;display:block;background:var(--bg);border-radius:12px}
 .eqbox{background:var(--bg);border-radius:12px;padding:8px 12px;overflow-x:auto;font-size:14px;min-height:46px}
 .nogl{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;color:var(--muted)}
@@ -611,6 +616,7 @@ mjx-container{color:inherit}
 .pick.compact{padding:12px 16px}
 .pick.compact .ic{width:40px;height:40px;border-radius:11px}
 .pick .en{font-size:11.5px;color:var(--muted);font-weight:500;margin-left:6px}
+.pick .no{font-size:13px;font-weight:500;color:var(--muted);margin-right:8px}   /* the number the buttons and the lectures call it by */
 @media (max-width:640px){.pick .en{display:none}}   /* phones: the Thai title wraps instead of truncating; the English subtitle goes */
 
 /* MathJax: Tailwind's preflight makes every <svg> a block; keep inline equations inline */

@@ -102,6 +102,47 @@ async def test_every_sim_opens_with_something_to_try():
         await s.close()
 
 
+async def test_the_atom_can_be_read_and_tapped_on_a_phone():
+    """The orbits n = 1 to 4 fill the stage, each named in letters big enough to read; tapping a name or the orbit itself moves the
+    electron there; n = 6 makes the view step back by itself (the learner has not moved it) and n = 2 brings it in again; the light's
+    colour is named beside its wavelength."""
+    s = await open_page('atom-sim', viewport=(390, 844))
+    ev = s.page.evaluate
+    ORB = "() => __atom.orbits()"
+    SETTLED = """(n) => { const on = document.querySelector('.lv.on'); return on && on.dataset.n === n && !document.querySelector('.lv[data-n="1"]').disabled; }"""
+    try:
+        await s.page.wait_for_function("() => window.__atom && __atom.orbits()[3].near && __atom.orbits()[3].near[1] !== 0", timeout=15000)
+        box = await ev("() => { const r = document.querySelector('#stage canvas').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }")
+        inside = lambda p, m: abs(p[0]) < box[2] / 2 - m and abs(p[1]) < box[3] / 2 - m
+        o = await ev(ORB)
+        for x in o[:4]:
+            assert x['named'] and x['h'] >= 18 and inside(x['near'], 4) and inside(x['name'], 10), x          # 13 px letters and their margin
+        shown = [x for x in o if x['named'] and inside(x['name'], 0)]
+        for i, a in enumerate(shown):
+            for b in shown[i + 1:]:
+                assert abs(a['name'][0] - b['name'][0]) > (a['w'] + b['w']) / 2 - 8 or abs(a['name'][1] - b['name'][1]) > (a['h'] + b['h']) / 2 - 6, (a, b)
+        at = lambda p: s.page.mouse.click(box[0] + box[2] / 2 + p[0], box[1] + box[3] / 2 - p[1])
+        await at(o[2]['name'])                                                           # the name "n = 3"
+        await s.page.wait_for_function(SETTLED, arg='3', timeout=30000)
+        await at((await ev(ORB))[1]['near'])                                             # the orbit n = 2 itself
+        await s.page.wait_for_function(SETTLED, arg='2', timeout=30000)
+        b = await ev(BAR)
+        assert b['tr'].startswith('3') and abs(num(b['lam']) - 656) < 1.5 and b['lam'].endswith('แดง'), b
+        assert await ev("() => getComputedStyle(document.querySelector('.sim-strip [data-k=lam] .sw')).backgroundColor") == 'rgb(255, 0, 0)'
+        await ev("() => document.querySelector('.lv[data-n=\"6\"]').click()")
+        await s.page.wait_for_function(SETTLED, arg='6', timeout=30000)
+        far = "(n) => { const p = __atom.orbits()[n - 1].near, c = document.querySelector('#stage canvas'); return Math.abs(p[1]) < c.clientHeight / 2 - 4; }"
+        await s.page.wait_for_function(far, arg=6, timeout=15000)
+        assert await ev("() => [document.querySelector('#stage').classList.contains('moved'), document.querySelector('.zoomtag').hidden]") == [False, True]
+        await ev("() => document.querySelector('.lv[data-n=\"2\"]').click()")
+        await s.page.wait_for_function(SETTLED, arg='2', timeout=30000)
+        await s.page.wait_for_function("(f) => !eval(f)(5) && eval(f)(4)", arg=far, timeout=20000)             # back to n = 1 to 4
+        assert not await ev("() => document.querySelector('#stage').classList.contains('moved')")
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
 async def test_starter_answers_are_what_the_sim_shows():
     """Do what each starter says and read the bar: the numbers in the folded answers are the simulation's own."""
     s = await open_page('home')

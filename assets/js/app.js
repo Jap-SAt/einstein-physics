@@ -77,8 +77,8 @@ function practicePoint() {
 // chapter: carry on there. Read to its formula summary: the next chapter, with this one's exercises beside it.
 // Exercises done since the last reading (or instead of it): carry on with them, or the next chapter once every level is passed.
 function homeActions(rp, px) {
-  const quiet = (href, t) => `<a class="btn btn-ghost" href="${href}">${t}</a>`, atom = quiet('#atom-sim', 'ลองการจำลองอะตอม');
-  if (!rp && !px) return `<div class="home-acts"><a class="btn btn-primary" href="#mech">เริ่มบทที่ 1</a>${atom}</div>`;
+  const quiet = (href, t) => `<a class="btn btn-ghost" href="${href}">${t}</a>`, simOf = x => quiet(`#${x.id}-sim`, `การจำลองบทที่ ${x.no}`);
+  if (!rp && !px) return `<div class="home-acts"><a class="btn btn-primary" href="#mech">เริ่มบทที่ 1</a>${quiet('#mech-sim', 'ลองยิงลูกบอลในการจำลอง')}</div>`;
   const big = (m, href, t, s) => `<a class="btn btn-primary home-resume" href="${href}"><span class="ic" style="background:${m.soft};color:${m.acc}">${ICONS[m.id]}</span>
       <span class="hr-b"><span class="hr-t">${t}</span><span class="hr-s">${s}</span></span>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>`;
@@ -88,12 +88,12 @@ function homeActions(rp, px) {
     const read = !rp ? quiet('#' + m.id, `อ่านบทที่ ${m.no}`) : rp.end ? '' : quiet(`#${rp.m.id}?s=${rp.target}`, `อ่านต่อ บทที่ ${rp.m.no} หัวข้อ ${rp.i + 1}`);
     return (!px.passedAll ? big(m, quiz, `ทำโจทย์ต่อ ${name(m)}`, `ถูกแล้ว ${px.done} จาก ${px.total} ข้อ`)
       : nx ? big(nx, '#' + nx.id, `ไปต่อ ${name(nx)}`, `ผ่านแบบฝึกหัด${name(m)} ครบทุกระดับแล้ว`)
-        : big(m, quiz, `ทบทวนแบบฝึกหัดบทที่ ${m.no}`, 'ผ่านแบบฝึกหัดบทสุดท้ายครบทุกระดับแล้ว')) + `<div class="home-acts">${read}${atom}</div>`;
+        : big(m, quiz, `ทบทวนแบบฝึกหัดบทที่ ${m.no}`, 'ผ่านแบบฝึกหัดบทสุดท้ายครบทุกระดับแล้ว')) + `<div class="home-acts">${read}${simOf(m)}</div>`;
   }
   if (rp.end) return (nx ? big(nx, '#' + nx.id, `ไปต่อ ${name(nx)}`, rp.all ? `อ่าน${name(m)} จบแล้ว` : `อ่านถึงท้าย${name(m)} แล้ว`) : big(m, quiz, `ทำแบบฝึกหัดบทที่ ${m.no}`, 'อ่านครบทุกหัวข้อของบทสุดท้ายแล้ว'))
-    + `<div class="home-acts">${nx ? quiet(quiz, `ฝึกโจทย์บทที่ ${m.no}`) : ''}${atom}</div>`;
+    + `<div class="home-acts">${nx ? quiet(quiz, `ฝึกโจทย์บทที่ ${m.no}`) : ''}${simOf(m)}</div>`;
   return big(m, `#${m.id}?s=${rp.target}`, `อ่านต่อ หัวข้อ ${rp.i + 1} ${secTitle(rp.h)}`, name(m) + (rp.sub ? ' · ' + rp.sub : ''))
-    + `<div class="home-acts">${m === MODS[0] ? '' : quiet('#mech', 'เริ่มบทที่ 1')}${atom}</div>`;
+    + `<div class="home-acts">${m === MODS[0] ? '' : quiet('#mech', 'เริ่มบทที่ 1')}${simOf(m)}</div>`;
 }
 /* ── guesses: the question that opens every lecture section, and the home page's sample of one ──
    Markup: .predict[data-right=n] > p.pq (question) + ul.po (2–3 choices) + p.pa (the reason).
@@ -135,7 +135,7 @@ function renderHome() {
     const bar = r.read ? `<span class="pick-bar" role="img" aria-label="อ่านแล้ว ${r.read} จาก ${r.n} หัวข้อ" title="อ่านแล้ว ${r.read} จาก ${r.n} หัวข้อ"><i style="width:${(100 * r.read / r.n).toFixed(1)}%;background:${m.acc}"></i></span>` : '';
     return `<a class="pick compact" href="#${m.id}">
       <span class="ic" style="background:${m.soft};color:${m.acc}">${ICONS[m.id]}</span>
-      <span class="flex-1 min-w-0"><span class="t block">${m.title}<span class="en">${m.en}</span></span><span class="s block truncate"><span class="mins">~${chapterMins(m.id)} นาที</span> · ${m.sub}</span></span>
+      <span class="flex-1 min-w-0"><span class="t block"><span class="no mono">${m.no}</span>${m.title}<span class="en">${m.en}</span></span><span class="s block truncate"><span class="mins">~${chapterMins(m.id)} นาที</span> · ${m.sub}</span></span>
       ${badge}
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${m.acc}" stroke-width="2" style="flex:none"><path d="m9 6 6 6-6 6"/></svg>${bar}</a>`;
   };
@@ -158,7 +158,7 @@ function renderHome() {
         <h1>เห็นฟิสิกส์<br>ก่อน<span class="soft">จำสูตร</span></h1>
         <button class="atom-btn" id="heroAtom" aria-label="คลิกเพื่อย้อนชมกำเนิดจักรวาล" title="คลิกเพื่อย้อนชมกำเนิดจักรวาล"><span class="atom-tip">${matchMedia('(hover:none)').matches ? 'แตะอะตอมเพื่อย้อนสู่กำเนิดจักรวาล' : 'คลิกอะตอมเพื่อย้อนสู่กำเนิดจักรวาล'}</span></button>
       </div>
-      ${known ? '' : `<p class="home-lead">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเปิดด้วยคำถามให้ทายก่อนอ่าน และทุกบทมีแบบจำลองสามมิติให้ปรับค่าแล้วดูผลด้วยตาตัวเอง บทเรียนใช้ภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์แนว TPAT3 ทีละระดับ พร้อมเฉลยที่อธิบายเหตุผล</p>`}
+      ${known ? '' : `<p class="home-lead">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเปิดด้วยคำถามให้ทายก่อนอ่าน และทุกบทมีแบบจำลองสามมิติให้ปรับค่าแล้วดูผลด้วยตาตัวเอง บทเรียนใช้ภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์บทละ 20 ข้อ จากแนวคิดถึงโจทย์ประยุกต์ พร้อมเฉลยที่อธิบายเหตุผล</p>`}
       ${homeActions(rp, px)}
     </div>
     ${known ? chapters + sample : sample + chapters}

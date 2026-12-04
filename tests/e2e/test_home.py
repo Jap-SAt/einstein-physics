@@ -27,8 +27,12 @@ async def test_fresh_home():
         assert r['tip'] == '1' and 'กำเนิดจักรวาล' in r['tipText'], r            # the cosmos entry is named without hovering
         assert not r['resume'] and r['bars'] == 0, r                            # nothing read yet: no resume, no bars
         assert await s.page.evaluate(PRIMARY) == [['#mech', 'เริ่มบทที่ 1']]
+        # beside it, the simulation of that same chapter: throwing a ball, not the hardest one there is
+        assert await s.page.evaluate("() => [...document.querySelectorAll('.home-acts .btn-ghost')].map(a => [a.getAttribute('href'), a.textContent])") == [['#mech-sim', 'ลองยิงลูกบอลในการจำลอง']]
         assert len(r['opts']) == 3 and '30°' in r['q'] and '60°' in r['q'], r
-        assert 'ทุกคนที่อยากเข้าใจฟิสิกส์' in r['lead'] and 'TPAT3' in r['lead'], r['lead']
+        # it promises what the exercises are, not the name of an exam they were never checked against
+        assert 'ทุกคนที่อยากเข้าใจฟิสิกส์' in r['lead'] and 'บทละ 20 ข้อ' in r['lead'] and 'จากแนวคิดถึงโจทย์ประยุกต์' in r['lead'] and 'TPAT3' not in r['lead'], r['lead']
+        assert 'TPAT3' not in await s.page.evaluate("() => document.querySelector('meta[name=description]').content")
         # what the page promises is what the site has: a guess in every section, a simulation in every chapter
         assert 'ทุกหัวข้อเปิดด้วยคำถาม' in r['lead'] and 'ทุกบทมีแบบจำลองสามมิติ' in r['lead'], r['lead']
         has = await s.page.evaluate("""() => MODS.map(m => { const c = document.getElementById('lec-' + m.id).content;
@@ -90,7 +94,7 @@ async def test_resume_and_reading_bars():
             return { href: a && a.getAttribute('href'), text: a && a.textContent, circuit: bar('circuit'), mech: bar('mech'), waves: bar('waves') }; }""")
         assert r['href'] == '#circuit?s=s3b' and 'บทที่ 05' in r['text'] and 'หัวข้อ 3' in r['text'], r
         assert await s.page.evaluate(PRIMARY) == [['#circuit?s=s3b', 'อ่านต่อ หัวข้อ 3 วงจรอนุกรมและขนาน']]    # it outranks starting chapter 1
-        assert await s.page.evaluate(QUIET) == ['#mech', '#atom-sim']
+        assert await s.page.evaluate(QUIET) == ['#mech', '#circuit-sim']                # the simulation of the chapter being read
         assert r['circuit'] == ['อ่านแล้ว 2 จาก 5 หัวข้อ', 40], r
         assert r['mech'] is None, r                                               # looked up, not read
         assert r['waves'] is None, r                                              # never opened: no bar
@@ -110,12 +114,12 @@ async def test_next_step_follows_the_reading():
         await s.page.evaluate(SHOW, 's2')
         await s.page.evaluate(GO, '#home')
         assert await s.page.evaluate(PRIMARY) == [['#mech?s=s2', 'อ่านต่อ หัวข้อ 2 การเคลื่อนที่แนวตรงด้วยความเร่งคงตัว']]
-        assert await s.page.evaluate(QUIET) == ['#atom-sim']                      # no "start chapter 1" beside carrying on in chapter 1
+        assert await s.page.evaluate(QUIET) == ['#mech-sim']                      # no "start chapter 1" beside carrying on in chapter 1
         await s.page.evaluate(GO, '#mech')
         await s.page.evaluate(SHOW, ['s6', 'sum'])
         await s.page.evaluate(GO, '#home')
         assert await s.page.evaluate(PRIMARY) == [['#thermo', 'ไปต่อ บทที่ 02 สสารและอุณหพลศาสตร์']]
-        assert 'อ่านถึงท้าย' in await s.page.inner_text('.hr-s') and await s.page.evaluate(QUIET) == ['#mech-quiz', '#atom-sim']     # sections were skipped: it does not say all was read
+        assert 'อ่านถึงท้าย' in await s.page.inner_text('.hr-s') and await s.page.evaluate(QUIET) == ['#mech-quiz', '#mech-sim']     # sections were skipped: it does not say all was read
         await s.page.evaluate(GO, '#mech')
         await s.page.evaluate(SHOW, ['s2', 's3', 's4', 's5', 's6', 'sum'])
         await s.page.evaluate(GO, '#home')
@@ -169,10 +173,10 @@ async def test_exercises_count_as_having_started():
     rec = lambda n, t=5: "localStorage.setItem('einstein_practice_mech', JSON.stringify({ v: 1, items: Object.fromEntries(Array.from({ length: %d }, (_, i) => ['mech-' + (i < 7 ? 1 : i < 14 ? 2 : 3) + '-0' + (i < 7 ? i + 1 : i < 14 ? i - 6 : i - 13), { s: 'ok', n: 1, t: %d }])) }));" % (n, t)
     read = MARK(last_ch='"circuit"', sec_circuit='"s3"', read_circuit='["s1","s2"]', read_t=3)
     for init, want, quiet in (
-            (rec(6), ['#mech-quiz', 'ทำโจทย์ต่อ บทที่ 01 รากฐานและกลศาสตร์'], ['#mech', '#atom-sim']),
-            (rec(20), ['#thermo', 'ไปต่อ บทที่ 02 สสารและอุณหพลศาสตร์'], ['#mech', '#atom-sim']),
-            (rec(6) + read, ['#mech-quiz', 'ทำโจทย์ต่อ บทที่ 01 รากฐานและกลศาสตร์'], ['#circuit?s=s3', '#atom-sim']),      # exercises were later
-            (rec(6, 2) + read, ['#circuit?s=s3', 'อ่านต่อ หัวข้อ 3 วงจรอนุกรมและขนาน'], ['#mech', '#atom-sim'])):            # reading was later
+            (rec(6), ['#mech-quiz', 'ทำโจทย์ต่อ บทที่ 01 รากฐานและกลศาสตร์'], ['#mech', '#mech-sim']),
+            (rec(20), ['#thermo', 'ไปต่อ บทที่ 02 สสารและอุณหพลศาสตร์'], ['#mech', '#mech-sim']),
+            (rec(6) + read, ['#mech-quiz', 'ทำโจทย์ต่อ บทที่ 01 รากฐานและกลศาสตร์'], ['#circuit?s=s3', '#mech-sim']),      # exercises were later
+            (rec(6, 2) + read, ['#circuit?s=s3', 'อ่านต่อ หัวข้อ 3 วงจรอนุกรมและขนาน'], ['#mech', '#circuit-sim'])):         # reading was later
         s = await open_page('home', viewport=(390, 844), init_script=init)
         try:
             assert await s.page.evaluate(PRIMARY) == [want] and await s.page.evaluate(QUIET) == quiet, (want, await s.page.evaluate(PRIMARY), await s.page.evaluate(QUIET))

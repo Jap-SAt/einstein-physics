@@ -12,8 +12,12 @@ async def test_home_order():
         mods = await s.page.evaluate("() => MODS.map(m => [m.id, m.no, m.title, m.group])")
         assert [m[1] for m in mods] == ['0%d' % i for i in range(1, 10)], mods
         by = {m[0]: m for m in mods}
-        assert by['circuit'][1:] == ['05', 'ไฟฟ้ากระแสและวงจร', 'classic'], by['circuit']
-        assert by['particle'][1] == '06' and by['particle'][3] == 'modern', by['particle']
+        assert by['circuit'][1:] == ['05', 'ไฟฟ้ากระแสและวงจร', 'field'], by['circuit']
+        assert by['particle'][1] == '06' and by['particle'][3] == 'field', by['particle']
+        # grouped by what they are about: charges and fields are not modern physics, only atoms and nuclei are
+        assert [m[3] for m in mods] == ['matter'] * 3 + ['field'] * 4 + ['modern'] * 2, mods
+        grp = await s.page.evaluate("() => [...document.querySelectorAll('.grp')].map(g => [g.firstChild.textContent, [...g.nextElementSibling.querySelectorAll('a.pick .no')].map(n => n.textContent)])")
+        assert grp == [['การเคลื่อนที่ ความร้อน และคลื่น', ['01', '02', '03']], ['ไฟฟ้าและแม่เหล็ก', ['04', '05', '06', '07']], ['ฟิสิกส์ยุคใหม่', ['08', '09']]], grp
         assert by['nuclear'][1] == '09', by['nuclear']
         sub = await s.page.evaluate("() => document.querySelector('a.pick[href=\"#circuit\"] .s').textContent.trim().replace(/^~\d+ นาที · /, '')")
         assert sub == 'กระแส · กฎของโอห์ม · อนุกรมและขนาน · เคอร์ชอฟฟ์ · วงจร RC', sub
