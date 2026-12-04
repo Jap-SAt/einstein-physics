@@ -172,6 +172,9 @@ var PracticeCore = (function () {
     return out;
   }
 
+  /* how many right answers pass a level of `total` items */
+  function passNeed(total) { return Math.ceil(total * PASS_NUM / PASS_DEN); }
+
   /* First unpassed level that has items; otherwise redo the open (wrong or seen) items; otherwise move on. */
   function recommend(summary, record, items) {
     for (var i = 0; i < summary.length; i++) {
@@ -195,7 +198,7 @@ var PracticeCore = (function () {
     makeRng: makeRng, pick: pick, parseAnswer: parseAnswer, checkNumeric: checkNumeric,
     unitPower: unitPower, scaleSlip: scaleSlip,
     instantiate: instantiate, classify: classify, isRight: isRight, needsRedo: needsRedo, merge: merge,
-    summarize: summarize, recommend: recommend,
+    summarize: summarize, recommend: recommend, passNeed: passNeed,
     readRecord: readRecord, fmt: fmt
   };
   return api;

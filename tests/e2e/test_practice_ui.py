@@ -308,7 +308,7 @@ NEG_ITEMS = """() => {
   const neg = { id: 'mech-x-neg', level: 2, type: 'num', q: 'ทดสอบค่าลบ', answer: -3.2, unit: 'm/s', hints: [], solution: '' };
   const sci = { id: 'mech-x-sci', level: 2, type: 'num', q: 'ทดสอบค่าเล็ก', answer: 2.1e-5, unit: 'm', hints: [], solution: '' };
   PRACTICE.mech.splice(7, 0, neg, sci);
-  route();
+  location.hash = '#mech-quiz';
 }"""
 
 
@@ -620,5 +620,90 @@ async def test_ladder_buttons_name_their_level():
         assert not s.errors, s.errors
     finally:
         await s.close()
+
+WHERE = "() => ({ hash: location.hash, id: __px.current() && __px.current().id, map: !!document.querySelector('.px-map'), fb: !!document.querySelector('.px-fb .fb') })"
+WRONG = """() => { const a = __px.current().a; [...document.querySelectorAll('.opt')].find(o => +o.dataset.oi !== a).click(); document.querySelector('.px-check').click(); }"""
+NAV = """async (h) => { location.hash = h; await new Promise(f => setTimeout(f, 900)); }"""
+
+
+async def test_back_means_the_map():
+    """A question has its own address: Back leads to the level map, then out of practice, however many questions were opened."""
+    s = await open_page('mech', viewport=(390, 844))
+    try:
+        await s.page.evaluate(NAV, '#mech-quiz')
+        await start_level(s, 1)
+        assert (await s.page.evaluate(WHERE))['hash'] == '#mech-quiz?i=mech-1-01'
+        for _ in range(2):
+            await s.page.evaluate(WRONG)
+            await s.page.click('.px-next')
+        assert (await s.page.evaluate(WHERE))['hash'] == '#mech-quiz?i=mech-1-03'
+        await s.page.go_back(); await s.page.wait_for_timeout(700)
+        r = await s.page.evaluate(WHERE)
+        assert r['hash'] == '#mech-quiz' and r['map'], r
+        # the page's own way to the map leaves the same trail, even when a level is opened before the browser has caught up
+        await start_level(s, 1)
+        await s.page.evaluate("() => { document.querySelector('.px-back').click(); document.querySelectorAll('.px-go')[1].click(); }")
+        await s.page.wait_for_timeout(700)
+        r = await s.page.evaluate(WHERE)
+        assert r['hash'] == '#mech-quiz?i=mech-2-01' and r['id'] == 'mech-2-01', r
+        await s.page.go_back(); await s.page.wait_for_timeout(700)
+        assert (await s.page.evaluate(WHERE))['map']
+        await s.page.go_back(); await s.page.wait_for_timeout(700)
+        assert await s.page.evaluate("() => location.hash") == '#mech'
+        # an address opened directly, a bad one, and a refresh
+        await s.page.evaluate(NAV, '#mech-quiz?i=mech-3-02')
+        assert (await s.page.evaluate(WHERE))['id'] == 'mech-3-02'
+        await s.page.evaluate(NAV, '#mech-quiz?i=mech-3-99')
+        r = await s.page.evaluate(WHERE)
+        assert r['map'] and r['hash'] == '#mech-quiz', r
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+async def test_review_trip_comes_back_to_the_question():
+    """Wrong answer -> the lecture section -> back, by the button there or the browser's: the same question, numbers and verdict.
+    Looking something up on the way is not reading: it does not move the place to pick up."""
+    s = await open_page('mech-quiz', viewport=(390, 844))
+    try:
+        await start_level(s, 2)
+        await s.page.fill('.px-in', '123456'); await s.page.click('.px-check')
+        q = "() => [__px.current().id, JSON.stringify(__px.current().vars), document.querySelector('.px-q').textContent, document.querySelector('.px-fb').textContent, document.querySelector('.px-in').value]"
+        before = await s.page.evaluate(q)
+        for way in ('button', 'browser'):
+            await s.page.click('.px-review a'); await s.page.wait_for_timeout(1800)
+            r = await s.page.evaluate("""() => { const a = document.querySelector('.px-return'), b = a.getBoundingClientRect(); return { href: a.getAttribute('href'), seen: b.top > 0 && b.bottom <= innerHeight && b.height >= 44, top: document.getElementById('s1').getBoundingClientRect().top }; }""")
+            assert r['href'] == '#mech-quiz?i=mech-2-01' and r['seen'] and 0 <= r['top'] < 200, r
+            await s.page.evaluate("async () => { for (let k = 0; k < 14; k++) { window.scrollBy(0, 400); await new Promise(f => setTimeout(f, 60)); } }")
+            assert await s.page.evaluate("() => Object.keys(localStorage).filter(k => /last_ch|sec_|read_|end_/.test(k))") == []
+            await (s.page.click('.px-return') if way == 'button' else s.page.go_back())
+            await s.page.wait_for_timeout(800)
+            assert await s.page.evaluate(q) == before, way
+            seen = await s.page.evaluate("() => { const b = document.querySelector('.px-fb').getBoundingClientRect(); return [b.top, b.bottom, innerHeight]; }")
+            assert 60 <= seen[0] and seen[1] <= seen[2], seen                      # the verdict is on screen
+        await s.page.fill('.px-in', str(await s.page.evaluate("() => __px.current().answer"))); await s.page.click('.px-check')      # and the question still works
+        assert 'ถูกต้อง' in await s.page.inner_text('.px-fb')
+        # a lecture opened any other way has no such button
+        await s.page.evaluate(NAV, '#mech?s=s1')
+        assert await s.page.evaluate("() => !document.querySelector('.px-return')")
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+async def test_passing_is_said():
+    """The map promises that 70 % passes a level; the level says so when it does, and the closing line how far it is."""
+    rec = lambda n: "localStorage.setItem('einstein_practice_mech', JSON.stringify({ v: 1, items: Object.fromEntries(Array.from({ length: %d }, (_, i) => ['mech-1-0' + (i + 1), { s: 'ok', n: 1, t: 1 }])) }));" % n
+    for n, said, tags in ((3, 'ถูกอีก 1 ข้อจะผ่านระดับนี้', 0), (4, 'ผ่านระดับนี้แล้ว', 1)):
+        s = await open_page('mech-quiz?i=mech-1-07', init_script=rec(n))
+        try:
+            await s.page.evaluate("() => { const a = __px.current().a; document.querySelector('.opt[data-oi=\"' + a + '\"]').click(); document.querySelector('.px-check').click(); document.querySelector('.px-next').click(); }")
+            await s.page.wait_for_timeout(300)
+            r = await s.page.evaluate("() => [document.querySelector('.px-note').textContent, [...document.querySelectorAll('.px-pass')].map(x => x.closest('.px-row').dataset.level)]")
+            assert said in r[0] and len(r[1]) == tags, r
+            assert not s.errors, s.errors
+        finally:
+            await s.close()
+
 
 run_tests(globals())

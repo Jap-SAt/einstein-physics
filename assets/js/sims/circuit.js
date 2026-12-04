@@ -404,7 +404,7 @@ function simCircuit(host, U) {
     const el = U.slider({ label, min, max, step, value: toPos(st.p[name]), fmt: x => fmt(toVal(x)) }, x => { if (uiReady) setParam(name, toVal(x), true); });
     el.dataset.p = name;
     const box = el.closest('.ctl');
-    SL[name] = { el, toPos, fmt, box, lab: box.querySelector('label'), val: box.querySelector('.ctl-val') };
+    SL[name] = { el, toPos, fmt, box, lab: box.querySelector('label') };
   }
   const lin = x => x, logv = x => r2s(Math.pow(10, x)), logp = v => Math.log10(v);
   addSlider('eps', 'แรงเคลื่อนไฟฟ้า ε', 1, 24, 0.5, lin, lin, v => v.toFixed(1) + ' V');
@@ -415,13 +415,13 @@ function simCircuit(host, U) {
   U.note('ความต้านทานภายใน r มีค่าต่ำสุด ' + Circuit.R_INTERNAL_MIN + ' Ω (ไม่เป็นศูนย์) วงจรจึงไม่มีกระแสเป็นอนันต์ · ตัวต้านทานทุกตัวเป็นแบบโอห์ม (R คงที่)');
 
   const rcBox = U.html(`<div class="ck-rc">
-    <div class="p-group">สวิตช์และเวลา</div>
-    <div class="ctl"><div class="seg ck-mode"><button data-v="charge">ชาร์จ (ต่อแบตเตอรี่)</button><button data-v="discharge">คายประจุ (ผ่าน R)</button></div></div>
+    <h2 class="p-group">สวิตช์และเวลา</h2>
+    <div class="ctl"><div class="seg ck-mode" role="group" aria-label="สวิตช์"><button data-v="charge">ชาร์จ (ต่อแบตเตอรี่)</button><button data-v="discharge">คายประจุ (ผ่าน R)</button></div></div>
     <div class="chips"><button class="ck-restart">↺ เริ่มจับเวลาใหม่</button></div>
     <div class="ck-msg" role="status" aria-live="polite"></div>
-    <canvas class="chart ck-chart" aria-label="กราฟความต่างศักย์คร่อมตัวเก็บประจุเทียบกับเวลา"></canvas>
+    <canvas class="chart ck-chart" role="img" aria-label="กราฟความต่างศักย์คร่อมตัวเก็บประจุเทียบกับเวลา"></canvas>
     <div class="legend"><span><i style="background:${CH.acc}"></i>V<sub>C</sub>(t) ที่ผ่านมา</span><span><i style="background:${CH.muted}"></i>ทั้งช่วง 0 ถึง 5τ</span><span>เส้นประตั้ง: t = τ</span></div>
-    <div class="ro-box"><div class="ro-title">ตัวเก็บประจุ</div>
+    <div class="ro-box"><h2 class="ro-title">ตัวเก็บประจุ</h2>
       <div class="ro"><span>เวลา t</span><span class="mono" data-k="t">—</span></div>
       <div class="ro"><span data-l="tau">τ</span><span class="mono" data-k="tau">—</span></div>
       <div class="ro"><span>t / τ</span><span class="mono" data-k="tt">—</span></div>
@@ -450,7 +450,7 @@ function simCircuit(host, U) {
   U.group('ชิ้นหรือสายที่เลือก · แตะในฉากหรือเลือกที่นี่');
   const chips = U.html('<div class="chips ck-chips"></div>');
   chips.onclick = ev => { const b = ev.target.closest('button'); if (b) select(b.dataset.id); };
-  const pickBox = U.html(`<div class="ro-box ck-pick"><div class="ro-title"></div>
+  const pickBox = U.html(`<div class="ro-box ck-pick"><h2 class="ro-title"></h2>
     <div class="ro"><span data-l="I">กระแส I</span><span class="mono" data-k="I">—</span></div>
     <div class="ro"><span data-l="V"></span><span class="mono" data-k="V">—</span></div>
     <div class="ro"><span data-l="P"></span><span class="mono" data-k="P">—</span></div>
@@ -471,7 +471,7 @@ function simCircuit(host, U) {
 
   function syncSliders() {
     Object.keys(SL).forEach(k => {
-      const s = SL[k]; s.el.value = s.toPos(st.p[k]); s.val.textContent = s.fmt(st.p[k]);
+      const s = SL[k]; s.el.value = s.toPos(st.p[k]); s.el.show(s.fmt(st.p[k]));
       s.box.style.display = VIS[st.scene].includes(k) ? '' : 'none';
     });
     SL.R1.lab.textContent = 'ความต้านทาน ' + nm('R1');
@@ -588,7 +588,7 @@ function simCircuit(host, U) {
     if (!RANGE[name] || typeof v !== 'number' || !isFinite(v)) return;
     v = Math.min(RANGE[name][1], Math.max(RANGE[name][0], v));
     st.p[name] = v;
-    if (!fromSlider) { const s = SL[name]; s.el.value = s.toPos(v); s.val.textContent = s.fmt(v); }
+    if (!fromSlider) { const s = SL[name]; s.el.value = s.toPos(v); s.el.show(s.fmt(v)); }
     if (st.scene === 'rc') restartRC(true);
     update();
   }

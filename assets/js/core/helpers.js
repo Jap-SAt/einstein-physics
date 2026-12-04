@@ -7,10 +7,20 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('einstein_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('einstein_' + k, JSON.stringify(v)); } catch (e) {} }
 };
+// MathJax does one job at a time: every caller queues here. After typesetting, formulas too wide for their text are broken up
+let mathJobs = Promise.resolve();
+function mathJob(job) { mathJobs = mathJobs.then(job).catch(() => {}); return mathJobs; }
 function typeset(el) {
-  if (window.MathJax && MathJax.typesetPromise) { MathJax.typesetPromise([el]).catch(() => {}); }
+  if (window.MathJax && MathJax.typesetPromise) mathJob(() => MathJax.typesetPromise([el]).then(() => fitMath(el)));
   else setTimeout(() => typeset(el), 150);
 }
+// text that was hidden (a step, an answer, a fold) has no width until it shows; a turned phone has another one
+function refit(el) { if (el) mathJob(() => fitMath(el)); }
+let fitW = 0, fitT = 0;
+window.addEventListener('resize', () => {
+  if (window.innerWidth === fitW) return;        // a phone's address bar changes only the height
+  fitW = window.innerWidth; clearTimeout(fitT); fitT = setTimeout(() => refit(document.getElementById('view')), 250);
+});
 const SUP = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
 function sci(x, d = 2) {
   if (!isFinite(x)) return '—';
@@ -45,9 +55,10 @@ const rgbCss = a => `rgb(${Math.round(a[0]*255)},${Math.round(a[1]*255)},${Math.
 /* theme: 'light' | 'dark' — stored per browser, applied on <html> */
 const Theme = {
   get() { return isDark() ? 'dark' : 'light'; },
-  set(t) {
+  set(t) { store.set('theme', t); this.show(t); },
+  // show a theme without choosing it for the learner (the cosmos journey plays in the dark and hands the old one back)
+  show(t) {
     document.documentElement.classList.toggle('dark', t === 'dark');
-    store.set('theme', t);
     window.dispatchEvent(new CustomEvent('themechange', { detail: t }));
   },
   toggle() { this.set(isDark() ? 'light' : 'dark'); }

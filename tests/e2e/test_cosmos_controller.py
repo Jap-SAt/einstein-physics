@@ -112,8 +112,8 @@ async def test_hero_atom_entry():
         assert ok, await s.page.evaluate("({ open: Cosmos.isOpen(), audio: Cosmos.debug.audioState && Cosmos.debug.audioState() })")
         await s.page.keyboard.press('Escape')
         await s.page.wait_for_timeout(1000)
-        r = await s.page.evaluate("({ open: Cosmos.isOpen(), dark: document.documentElement.classList.contains('dark'), home: !!document.querySelector('#heroAtom') })")
-        assert r == {'open': False, 'dark': True, 'home': True}, r
+        r = await s.page.evaluate("({ open: Cosmos.isOpen(), dark: document.documentElement.classList.contains('dark'), stored: localStorage.getItem('einstein_theme'), home: !!document.querySelector('#heroAtom'), focus: document.activeElement.id })")
+        assert r == {'open': False, 'dark': False, 'stored': None, 'home': True, 'focus': 'heroAtom'}, r   # the film was dark; the site is as it was
         assert not page_errors(s), s.errors
     finally:
         await s.close()

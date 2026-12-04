@@ -32,6 +32,7 @@ const Cosmos = (() => {
     const s = {
       onClose: typeof options.onClose === 'function' ? options.onClose : () => { if (typeof route === 'function') route(true); },
       prevFocus: document.activeElement,
+      prevTheme: typeof Theme !== 'undefined' ? Theme.get() : null,
       prevOverflow: document.body.style.overflow,
       reducedMotion: prefersReducedMotion(),
       u: 0, playing: true, speed: 1, scrubbing: false, ended: false,
@@ -54,9 +55,11 @@ const Cosmos = (() => {
     const root = s.ui.root;
     s.flash = el('div', 'cc-flash'); root.appendChild(s.flash);
     s.end = buildEnd(s); root.appendChild(s.end);
+    // a dialog: the page behind it cannot be tabbed to or read until it closes
+    s.behind = [...document.body.children].filter(e => !e.inert && !/^(SCRIPT|TEMPLATE|STYLE)$/.test(e.tagName)); s.behind.forEach(e => { e.inert = true; });
     document.body.appendChild(root);
     document.body.style.overflow = 'hidden';
-    if (typeof Theme !== 'undefined') Theme.set('dark');   // after S is set: app.js ignores themechange while open
+    if (typeof Theme !== 'undefined') Theme.show('dark');   // after S is set: app.js ignores themechange while open
 
     try {
       s.vis = CosmosVisuals.create(s.ui.stage, {
@@ -86,6 +89,7 @@ const Cosmos = (() => {
   function close() {
     const s = S;
     if (!s) return;
+    if (s.prevTheme) Theme.show(s.prevTheme);   // while S is still set: app.js redraws the page once, in onClose
     S = null;
     cancelAnimationFrame(s.raf);
     s.timers.forEach(clearTimeout); s.timers.clear();
@@ -95,8 +99,11 @@ const Cosmos = (() => {
     s.ui.root.classList.remove('on');
     setTimeout(() => s.ui.dispose(), CLOSE_FADE_MS);
     document.body.style.overflow = s.prevOverflow;
+    s.behind.forEach(e => { e.inert = false; });
     if (s.prevFocus && typeof s.prevFocus.focus === 'function' && document.contains(s.prevFocus)) s.prevFocus.focus({ preventScroll: true });
     s.onClose();
+    const again = s.prevFocus && s.prevFocus.id && document.getElementById(s.prevFocus.id);   // the page was redrawn: same control, new element
+    if (again && document.activeElement === document.body) again.focus({ preventScroll: true });
   }
 
   /* ── helpers ── */
@@ -112,6 +119,7 @@ const Cosmos = (() => {
   function flash(s) {
     const f = s.flash;
     f.style.transition = 'none'; f.style.opacity = '1';
+    s.ui.root.classList.add('flashing'); later(s, () => s.ui.root.classList.remove('flashing'), 900);   // light words on a white sky: they wait for it to fade
     void f.offsetWidth;
     f.style.transition = 'opacity 1.8s ease-out'; f.style.opacity = '0';
   }

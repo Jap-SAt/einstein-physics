@@ -4,7 +4,7 @@ from harness import open_page, run_tests
 
 
 FIGURED = {'mech': 6, 'thermo': 5, 'waves': 5, 'estat': 5, 'circuit': 5, 'particle': 4, 'em': 5, 'atom': 5, 'nuclear': 5}   # sections per chapter: each carries a figure
-MORE = {'mech': [2, 1, 1, 3, 2, 2]}   # ...and chapter 1, the beginner's way in, draws more than one where an idea needs seeing first
+MORE = {'mech': [2, 1, 1, 3, 2, 2], 'thermo': [3, 1, 2, 2, 2], 'waves': [2, 3, 4, 2, 2]}   # ...and the chapters rewritten to show before they calculate draw more than one where an idea needs seeing first
 
 
 async def test_figure_per_section():

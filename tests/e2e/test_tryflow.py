@@ -90,6 +90,69 @@ async def test_presets_set_up_the_experiment():
         await s.close()
 
 
+async def test_gas_does_what_the_lecture_says():
+    """Chapter 2's two tasks, done: twice as hot in the same room gives about twice the pressure; an insulated gas pressed to half
+    its volume warms by itself, by about 2^(2/3) as theory has it."""
+    s = await open_page('home')
+    SET = """([label, x]) => { const el = [...document.querySelectorAll('#panel .ctl')].find(c => c.querySelector('label') && c.querySelector('label').textContent.includes(label)).querySelector('input'); el.value = x; el.dispatchEvent(new Event('input', { bubbles: true })); }"""
+    BAR = "() => Object.fromEntries([...document.querySelectorAll('.sim-strip [data-k]')].map(e => [e.dataset.k, parseFloat(e.textContent)]))"
+    try:
+        heat, insulated = await try_links(s, 'thermo')
+        assert 'p=heat&' in heat and 'p=insulated&' in insulated, (heat, insulated)
+        await s.page.evaluate(GO, heat)
+        a = await s.page.evaluate(BAR)
+        assert set(a) == {'pm', 'v'}, a
+        lo = []
+        for _ in range(10):
+            lo.append((await s.page.evaluate(BAR))['pm']); await s.page.wait_for_timeout(700)
+        await s.page.evaluate(SET, ['อุณหภูมิ T', 600]); await s.page.wait_for_timeout(9000)
+        hi = []
+        for _ in range(10):
+            hi.append((await s.page.evaluate(BAR))['pm']); await s.page.wait_for_timeout(700)
+        assert 1.7 < (sum(hi) / sum(lo)) < 2.3, (lo, hi)
+        await s.page.evaluate(GO, insulated)
+        a = await s.page.evaluate(BAR)
+        assert set(a) == {'T', 'vrms'} and abs(a['T'] - 300) <= 1, a
+        await s.page.evaluate(SET, ['ตำแหน่งลูกสูบ', 5])
+        await s.page.wait_for_function("() => parseFloat(document.querySelector('#panel .ro [data-k=v]').textContent) <= 500", timeout=90000)
+        await s.page.wait_for_timeout(1000)
+        b = await s.page.evaluate(BAR)
+        assert 1.5 < b['T'] / a['T'] < 1.85, (a, b)
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
+async def test_waves_do_what_the_lecture_says():
+    """Chapter 3's two tasks, done on a phone: a longer wave has a lower frequency and the same speed; P on the middle line is
+    strong and P on a dashed line is weak, and the bar in view shows both numbers."""
+    s = await open_page('home', viewport=(390, 844))
+    SET = """([label, x]) => { const el = [...document.querySelectorAll('#panel .ctl')].find(c => c.querySelector('label') && c.querySelector('label').textContent.includes(label)).querySelector('input'); el.value = x; el.dispatchEvent(new Event('input', { bubbles: true })); }"""
+    BAR = "() => Object.fromEntries([...document.querySelectorAll('.sim-strip [data-k]')].map(e => [e.dataset.k, parseFloat(e.textContent.replace('≈', ''))]))"
+    try:
+        speed, probe = await try_links(s, 'waves')
+        assert 'p=speed&' in speed and 'p=probe&' in probe, (speed, probe)
+        await s.page.evaluate(GO, speed)
+        assert await s.page.evaluate(BAR) == {'lam': 3, 'f': 2, 'v': 6}
+        await s.page.evaluate(SET, ['ความยาวคลื่น', 6])
+        await s.page.wait_for_function("() => document.querySelector('.sim-strip [data-k=lam]').textContent.startsWith('6')", timeout=15000)
+        assert await s.page.evaluate(BAR) == {'lam': 6, 'f': 1, 'v': 6}
+        await s.page.evaluate(GO, probe)
+        await s.page.wait_for_function("() => /[0-9]/.test(document.querySelector('.sim-strip [data-k=amp]').textContent)", timeout=15000)
+        assert set(await s.page.evaluate(BAR)) == {'drl', 'amp'}
+        box = await s.page.evaluate("() => { const r = document.querySelector('#stage canvas').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }")
+        seen = []
+        for k in range(14):                                                           # walk P sideways from the middle line
+            await s.page.mouse.click(box[0] + box[2] * (0.5 + 0.02 * k), box[1] + box[3] * 0.62); await s.page.wait_for_timeout(500)
+            r = await s.page.evaluate(BAR); seen.append((r['drl'], r['amp']))
+        assert seen[0][0] < 0.05 and seen[0][1] > 1.95, seen                          # equally far from both: as strong as it gets
+        near = min(seen, key=lambda x: abs(x[0] - 0.5))
+        assert abs(near[0] - 0.5) < 0.15 and near[1] < 1.0, seen                      # half a wavelength further: they cancel
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
 async def test_try_link_task_travels_into_the_sim():
     """The sim shows the try link's own words as the task (less "in the simulation": we are in it), with the way back to its section."""
     s = await open_page('home')
@@ -151,7 +214,9 @@ async def test_practice_points_back_to_the_lesson():
         topics = await s.page.evaluate(TOPICS)
         await s.page.evaluate("() => { const a = __px.current().a; [...document.querySelectorAll('.opt')].find(o => +o.dataset.oi !== a).click(); document.querySelector('.px-check').click(); }")
         links = await s.page.evaluate(LINKS)
-        assert [h for h, _ in links] == ['#circuit?s=' + t for t in topics], (links, topics)
+        OPEN = "() => '&q=' + __px.current().id"                              # the lecture is told which question to come back to
+        q = await s.page.evaluate(OPEN)
+        assert [h for h, _ in links] == ['#circuit?s=' + t + q for t in topics], (links, topics)
         for (h, text), t in zip(links, topics):
             title = await s.page.evaluate(r"(t) => document.getElementById('lec-circuit').content.getElementById(t).textContent.replace(/^\d+/, '')", t)
             assert ('หัวข้อ %s' % t[1:]) in text and title in text, (text, title)
@@ -167,9 +232,10 @@ async def test_practice_points_back_to_the_lesson():
         topics = await s.page.evaluate(TOPICS)
         await s.page.fill('.px-in', '123456')
         await s.page.click('.px-check')
-        assert [h for h, _ in await s.page.evaluate(LINKS)] == ['#circuit?s=' + t for t in topics]
+        q = await s.page.evaluate(OPEN)
+        assert [h for h, _ in await s.page.evaluate(LINKS)] == ['#circuit?s=' + t + q for t in topics]
         await s.page.click('.px-solbtn')
-        assert [h for h, _ in await s.page.evaluate(LINKS)] == ['#circuit?s=' + t for t in topics]
+        assert [h for h, _ in await s.page.evaluate(LINKS)] == ['#circuit?s=' + t + q for t in topics]
         # following it opens the lecture at that section
         await s.page.click('.px-fb .px-review a')
         await s.page.wait_for_timeout(1500)

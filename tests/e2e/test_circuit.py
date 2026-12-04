@@ -12,8 +12,12 @@ async def test_home_order():
         mods = await s.page.evaluate("() => MODS.map(m => [m.id, m.no, m.title, m.group])")
         assert [m[1] for m in mods] == ['0%d' % i for i in range(1, 10)], mods
         by = {m[0]: m for m in mods}
-        assert by['circuit'][1:] == ['05', 'ไฟฟ้ากระแสและวงจร', 'classic'], by['circuit']
-        assert by['particle'][1] == '06' and by['particle'][3] == 'modern', by['particle']
+        assert by['circuit'][1:] == ['05', 'ไฟฟ้ากระแสและวงจร', 'field'], by['circuit']
+        assert by['particle'][1] == '06' and by['particle'][3] == 'field', by['particle']
+        # grouped by what they are about: charges and fields are not modern physics, only atoms and nuclei are
+        assert [m[3] for m in mods] == ['matter'] * 3 + ['field'] * 4 + ['modern'] * 2, mods
+        grp = await s.page.evaluate("() => [...document.querySelectorAll('.grp')].map(g => [g.firstChild.textContent.trim(), [...g.nextElementSibling.querySelectorAll('a.pick .no')].map(n => n.textContent)])")
+        assert grp == [['การเคลื่อนที่ ความร้อน และคลื่น', ['01', '02', '03']], ['ไฟฟ้าและแม่เหล็ก', ['04', '05', '06', '07']], ['ฟิสิกส์ยุคใหม่', ['08', '09']]], grp
         assert by['nuclear'][1] == '09', by['nuclear']
         sub = await s.page.evaluate("() => document.querySelector('a.pick[href=\"#circuit\"] .s').textContent.trim().replace(/^~\d+ นาที · /, '')")
         assert sub == 'กระแส · กฎของโอห์ม · อนุกรมและขนาน · เคอร์ชอฟฟ์ · วงจร RC', sub
@@ -440,7 +444,7 @@ async def test_document_title_names_the_chapter():
         assert 'อนุภาค' not in home and 'Einstein' in home, home
         await s.page.evaluate("() => { location.hash = '#circuit-sim'; }")
         await s.page.wait_for_timeout(400)
-        assert await s.page.title() == 'บทที่ 05 ไฟฟ้ากระแสและวงจร · Einstein'
+        assert await s.page.title() == 'การจำลอง บทที่ 05 ไฟฟ้ากระแสและวงจร · Einstein'
         await s.page.evaluate("() => { location.hash = '#home'; }")
         await s.page.wait_for_timeout(300)
         assert await s.page.title() == home
@@ -489,7 +493,7 @@ async def test_desktop_key_values_head_the_panel():
         assert abs(r['strip'][0] - r['panel'][0]) < 1 and abs(r['strip'][2] - r['panel'][1]) < 1, r   # right above the panel, same column
         assert r['key'] == 'static' and 'R' in r['text'] and 'A' in r['text'], r
         await s.page.click('.sim-strip')
-        await s.page.wait_for_timeout(900)
+        await s.page.wait_for_function("() => document.querySelector('.ro-key').getBoundingClientRect().top - document.querySelector('#panel').getBoundingClientRect().top < 40", timeout=15000)      # a smooth scroll takes as long as the machine needs
         r = await s.page.evaluate("""() => { const k = document.querySelector('.ro-key').getBoundingClientRect(), pn = document.querySelector('#panel');
             return { off: k.top - pn.getBoundingClientRect().top, scrolled: pn.scrollTop, page: scrollY }; }""")
         assert 0 <= r['off'] < 40 and r['scrolled'] > 0 and r['page'] == 0, r

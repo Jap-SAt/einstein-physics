@@ -1,5 +1,5 @@
 /* ════════════════ router ════════════════
-   #home · #<id> (บทเรียน; ?s=<section>) · #<id>-sim (การจำลอง; ?p=<preset>&from=<section>) · #<id>-quiz (แบบฝึกหัด; PracticeUI) */
+   #home · #<id> (บทเรียน; ?s=<section>&q=<question left open>) · #<id>-sim (การจำลอง; ?p=<preset>&from=<section>) · #<id>-quiz (แบบฝึกหัด; ?i=<item>; PracticeUI) */
 const view = $('#view');
 let currentSim = null;
 function stopSim() { if (currentSim) { try { currentSim.dispose(); } catch (e) {} currentSim = null; } }
@@ -21,13 +21,14 @@ window.addEventListener('themechange', () => {
 
 const HOME_TITLE = document.title;
 function route(keepScroll) {
+  if (PracticeUI.ownMove()) return;
   stopSim();
   if (cancelRescroll) { cancelRescroll(); cancelRescroll = null; }
   if (lecObs) { lecObs.disconnect(); lecObs = null; }
   const [h, q] = location.hash.slice(1).split('?');
   const [id, tab] = h.split('-');
-  const qp = new URLSearchParams(q || ''), secOf = k => (/^(s\d+[a-z]?|sum)$/.test(qp.get(k) || '') ? qp.get(k) : null);
-  const opts = { sec: secOf('s'), from: secOf('from'), preset: qp.get('p'), task: /^\d{1,2}$/.test(qp.get('t') || '') ? +qp.get('t') : null };
+  const qp = new URLSearchParams(q || ''), secOf = k => (/^(s\d+[a-z]?|sum)$/.test(qp.get(k) || '') ? qp.get(k) : null), itemOf = k => (/^[a-z]+-\d-\d\d$/.test(qp.get(k) || '') ? qp.get(k) : null);
+  const opts = { sec: secOf('s'), item: itemOf('i'), back: itemOf('q'), from: secOf('from'), preset: qp.get('p'), task: /^\d{1,2}$/.test(qp.get('t') || '') ? +qp.get('t') : null };
   const m = MODS.find(x => x.id === id);
   document.querySelectorAll('#mainnav a').forEach(a => {
     const on = !!(m && a.dataset.id === m.id);
@@ -38,19 +39,32 @@ function route(keepScroll) {
   if (keepScroll !== true) window.scrollTo(0, 0);
   const root = document.documentElement.style;
   if (!m) { document.title = HOME_TITLE; root.setProperty('--macc', 'var(--ink)'); root.setProperty('--msoft', 'var(--soft)'); return renderHome(); }
-  document.title = `บทที่ ${m.no} ${m.title} · Einstein`;   // the tab and history name the chapter
+  document.title = `${tab === 'sim' ? 'การจำลอง ' : tab === 'quiz' ? 'แบบฝึกหัด ' : ''}บทที่ ${m.no} ${m.title} · Einstein`;   // the tab and history name the chapter and which part of it
   root.setProperty('--macc', m.acc);
   root.setProperty('--msoft', m.soft);
   renderModule(m, tab === 'sim' || tab === 'quiz' ? tab : 'learn', opts);
 }
-window.addEventListener('hashchange', () => route());
+window.addEventListener('hashchange', () => { route(); if (!view.contains(document.activeElement) || document.activeElement === view) arrive(); });   // an exercise has already put the cursor in its answer
+
+/* where a keyboard or a screen reader goes on from: the part of the page a link led to, not the link that is gone.
+   A simulation's is its panel, a lesson's the section asked for, otherwise the page's heading */
+function placeFocus(el, scroll) { if (!el) return; el.tabIndex = -1; el.focus({ preventScroll: !scroll }); }
+const mainPart = () => $('#panel') || view.querySelector('h1') || view;
+function arrive() { const q = new URLSearchParams(location.hash.split('?')[1] || ''), sec = $('#lec') && q.get('s'); placeFocus((sec && document.getElementById(sec)) || mainPart()); }
+$('#skip').onclick = e => { e.preventDefault(); placeFocus(mainPart(), true); };
 
 /* ════════════════ home ════════════════ */
 const secTitle = h => h.textContent.replace(/^\d+/, '');
-// how far the learner has read a chapter: sections reached, out of all
+// the sections of a chapter the learner has read through: scrolled out of the end of, not jumped over (a look at the formula
+// summary is not reading). `max_` is what older visits stored: the furthest section reached
+function readSections(m) {
+  const tpl = document.getElementById('lec-' + m.id), ids = tpl ? [...tpl.content.querySelectorAll('h2')].map(h => h.id) : [];
+  const saved = store.get('read_' + m.id, null);
+  return Array.isArray(saved) ? ids.filter(id => saved.includes(id)) : ids.slice(0, store.get('max_' + m.id, 0));
+}
 function readOf(m) {
-  const tpl = document.getElementById('lec-' + m.id), n = tpl ? tpl.content.querySelectorAll('h2').length : 0;
-  return { n, read: Math.min(n, store.get('max_' + m.id, 0)) };
+  const tpl = document.getElementById('lec-' + m.id);
+  return { n: tpl ? tpl.content.querySelectorAll('h2').length : 0, read: readSections(m).length };
 }
 // the place to pick up: the section (or rest point) last read in the chapter last read
 function resumePoint() {
@@ -59,21 +73,34 @@ function resumePoint() {
   const hs = [...tpl.content.querySelectorAll('h2')], sec = store.get('sec_' + m.id, ''), sub = store.get('sub_' + m.id, '');
   const i = hs.findIndex(h => h.id === sec); if (i < 0) return null;
   const subEl = sub && sub.startsWith(sec) && sub.length === sec.length + 1 ? tpl.content.getElementById(sub) : null;
-  return { m, i, h: hs[i], target: subEl ? sub : sec, sub: subEl ? subEl.textContent : '', end: store.get('end_' + m.id, false) === true };
+  return { m, i, h: hs[i], target: subEl ? sub : sec, sub: subEl ? subEl.textContent : '', t: store.get('read_t', Infinity),
+    end: store.get('end_' + m.id, false) === true && Array.isArray(store.get('read_' + m.id, null)), all: readSections(m).length === hs.length };
+}
+// the chapter whose exercises were answered last
+function practicePoint() {
+  return MODS.map(m => Object.assign({ m }, PracticeUI.standing(m.id))).filter(p => p.touched).sort((a, b) => b.t - a.t)[0] || null;
 }
 // the one thing to do next, and the quieter choices beside it. Nothing read yet: start at chapter 1. Part-way through a
 // chapter: carry on there. Read to its formula summary: the next chapter, with this one's exercises beside it.
-function homeActions(rp) {
-  const quiet = (href, t) => `<a class="btn btn-ghost" href="${href}">${t}</a>`, atom = quiet('#atom-sim', 'ลองการจำลองอะตอม');
-  if (!rp) return `<div class="home-acts"><a class="btn btn-primary" href="#mech">เริ่มบทที่ 1</a>${atom}</div>`;
+// Exercises done since the last reading (or instead of it): carry on with them, or the next chapter once every level is passed.
+function homeActions(rp, px) {
+  const quiet = (href, t) => `<a class="btn btn-ghost" href="${href}">${t}</a>`, simOf = x => quiet(`#${x.id}-sim`, `การจำลองบทที่ ${x.no}`);
+  if (!rp && !px) return `<div class="home-acts"><a class="btn btn-primary" href="#mech">เริ่มบทที่ 1</a>${quiet('#mech-sim', 'ลองยิงลูกบอลในการจำลอง')}</div>`;
   const big = (m, href, t, s) => `<a class="btn btn-primary home-resume" href="${href}"><span class="ic" style="background:${m.soft};color:${m.acc}">${ICONS[m.id]}</span>
       <span class="hr-b"><span class="hr-t">${t}</span><span class="hr-s">${s}</span></span>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>`;
-  const { m } = rp, name = x => `บทที่ ${x.no} <span class="ib">${x.title}</span>`, nx = MODS[MODS.indexOf(m) + 1], quiz = `#${m.id}-quiz`;
-  if (rp.end) return (nx ? big(nx, '#' + nx.id, `ไปต่อ ${name(nx)}`, `อ่าน${name(m)} จบแล้ว`) : big(m, quiz, `ทำแบบฝึกหัดบทที่ ${m.no}`, 'อ่านครบทุกหัวข้อของบทสุดท้ายแล้ว'))
-    + `<div class="home-acts">${nx ? quiet(quiz, `ฝึกโจทย์บทที่ ${m.no}`) : ''}${atom}</div>`;
+  const drill = px && (!rp || px.t > rp.t), { m } = drill ? px : rp;
+  const name = x => `บทที่ ${x.no} <span class="ib">${x.title}</span>`, nx = MODS[MODS.indexOf(m) + 1], quiz = `#${m.id}-quiz`;
+  if (drill) {
+    const read = !rp ? quiet('#' + m.id, `อ่านบทที่ ${m.no}`) : rp.end ? '' : quiet(`#${rp.m.id}?s=${rp.target}`, `อ่านต่อ บทที่ ${rp.m.no} หัวข้อ ${rp.i + 1}`);
+    return (!px.passedAll ? big(m, quiz, `ทำโจทย์ต่อ ${name(m)}`, `ถูกแล้ว ${px.done} จาก ${px.total} ข้อ`)
+      : nx ? big(nx, '#' + nx.id, `ไปต่อ ${name(nx)}`, `ผ่านแบบฝึกหัด${name(m)} ครบทุกระดับแล้ว`)
+        : big(m, quiz, `ทบทวนแบบฝึกหัดบทที่ ${m.no}`, 'ผ่านแบบฝึกหัดบทสุดท้ายครบทุกระดับแล้ว')) + `<div class="home-acts">${read}${simOf(m)}</div>`;
+  }
+  if (rp.end) return (nx ? big(nx, '#' + nx.id, `ไปต่อ ${name(nx)}`, rp.all ? `อ่าน${name(m)} จบแล้ว` : `อ่านถึงท้าย${name(m)} แล้ว`) : big(m, quiz, `ทำแบบฝึกหัดบทที่ ${m.no}`, 'อ่านครบทุกหัวข้อของบทสุดท้ายแล้ว'))
+    + `<div class="home-acts">${nx ? quiet(quiz, `ฝึกโจทย์บทที่ ${m.no}`) : ''}${simOf(m)}</div>`;
   return big(m, `#${m.id}?s=${rp.target}`, `อ่านต่อ หัวข้อ ${rp.i + 1} ${secTitle(rp.h)}`, name(m) + (rp.sub ? ' · ' + rp.sub : ''))
-    + `<div class="home-acts">${m === MODS[0] ? '' : quiet('#mech', 'เริ่มบทที่ 1')}${atom}</div>`;
+    + `<div class="home-acts">${m === MODS[0] ? '' : quiet('#mech', 'เริ่มบทที่ 1')}${simOf(m)}</div>`;
 }
 /* ── guesses: the question that opens every lecture section, and the home page's sample of one ──
    Markup: .predict[data-right=n] > p.pq (question) + ul.po (2–3 choices) + p.pa (the reason).
@@ -87,10 +114,10 @@ const guessMem = {
   get(id) { const k = this.all()[id]; return Number.isInteger(k) ? k : null; },            // null: not answered; -1: looked without guessing
   set(id, k) { try { sessionStorage.setItem('einstein_guess', JSON.stringify(Object.assign(this.all(), { [id]: k }))); } catch (e) {} }
 };
-function guessOptions(g) {   // short choices share one row where there is room
+function guessOptions(g, qid) {   // short choices share one row where there is room; the question names the group
   const short = g.opts.every(o => o.replace(/[ัิ-ฺ็-๎]/g, '').length <= 16);
-  return `<div class="guess-opts${short ? ' short' : ''}" role="group" aria-label="ตัวเลือก">${g.opts.map((o, k) =>
-    `<button type="button" class="opt" data-k="${k}"><span class="k">${'กขค'[k]}</span><span>${o}</span></button>`).join('')}</div>`;
+  return `<div class="guess-opts${short ? ' short' : ''}" role="group" aria-labelledby="${qid}">${g.opts.map((o, k) =>
+    `<button type="button" class="opt" data-k="${k}"><span class="k">${'กขค'[k]}</span> <span>${o}</span></button>`).join('')}</div>`;
 }
 function settleGuess(host, g, k) {
   host.querySelectorAll('.guess-opts .opt').forEach((o, j) => { o.disabled = true; o.classList.toggle('right', j === g.right); o.classList.toggle('sel', j === k && j !== g.right); });
@@ -112,22 +139,22 @@ function renderHome() {
     const t = PracticeUI.progressText(m.id), r = readOf(m);
     // a progress badge only once the learner has started; nine identical 'not started' pills say nothing
     const badge = /^\d/.test(t) ? `<span class="badge mono" title="แบบฝึกหัดที่ทำถูก">${t}</span>` : '';
-    const bar = r.read ? `<span class="pick-bar" role="img" aria-label="อ่านถึงหัวข้อ ${r.read} จาก ${r.n}" title="อ่านถึงหัวข้อ ${r.read} จาก ${r.n}"><i style="width:${(100 * r.read / r.n).toFixed(1)}%;background:${m.acc}"></i></span>` : '';
+    const bar = r.read ? `<span class="pick-bar" role="img" aria-label="อ่านแล้ว ${r.read} จาก ${r.n} หัวข้อ" title="อ่านแล้ว ${r.read} จาก ${r.n} หัวข้อ"><i style="width:${(100 * r.read / r.n).toFixed(1)}%;background:${m.acc}"></i></span>` : '';
     return `<a class="pick compact" href="#${m.id}">
       <span class="ic" style="background:${m.soft};color:${m.acc}">${ICONS[m.id]}</span>
-      <span class="flex-1 min-w-0"><span class="t block">${m.title}<span class="en">${m.en}</span></span><span class="s block truncate"><span class="mins">~${chapterMins(m.id)} นาที</span> · ${m.sub}</span></span>
+      <span class="flex-1 min-w-0"><span class="t block"><span class="no mono">${m.no}</span>${m.title}<span class="en">${m.en}</span></span><span class="s block truncate"><span class="mins">~${chapterMins(m.id)} นาที</span> · ${m.sub}</span></span>
       ${badge}
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${m.acc}" stroke-width="2" style="flex:none"><path d="m9 6 6 6-6 6"/></svg>${bar}</a>`;
   };
-  const lists = GROUPS.map(g => `<div class="grp">${g.title}<span>${g.en}</span></div>
+  const lists = GROUPS.map(g => `<h2 class="grp">${g.title} <span lang="en">${g.en}</span></h2>
       <div class="flex flex-col gap-2.5">${MODS.filter(m => m.group === g.id).map(pick).join('')}</div>`).join('');
-  const rp = resumePoint();
+  const rp = resumePoint(), px = practicePoint(), known = rp || px;
   const sq = sampleQuestion(), sm = MODS.find(x => x.id === SAMPLE.ch);
   const sample = sq ? `<section class="tryq" aria-labelledby="tryqH" style="--macc:${sm.acc};--msoft:${sm.soft}">
       <h2 class="tryq-h" id="tryqH">ลองทายก่อนอ่าน</h2>
       <p class="tryq-lead">คำถามเปิดหัวข้อ จากบทที่ ${sm.no} ${sm.title}</p>
-      <p class="tryq-q">${sq.q}</p>
-      ${guessOptions(sq)}
+      <p class="tryq-q" id="tryqQ">${sq.q}</p>
+      ${guessOptions(sq, 'tryqQ')}
       <div class="tryq-out" aria-live="polite"></div>
     </section>` : '';
   const chapters = `<div class="home-list">${lists}</div>`;
@@ -138,10 +165,10 @@ function renderHome() {
         <h1>เห็นฟิสิกส์<br>ก่อน<span class="soft">จำสูตร</span></h1>
         <button class="atom-btn" id="heroAtom" aria-label="คลิกเพื่อย้อนชมกำเนิดจักรวาล" title="คลิกเพื่อย้อนชมกำเนิดจักรวาล"><span class="atom-tip">${matchMedia('(hover:none)').matches ? 'แตะอะตอมเพื่อย้อนสู่กำเนิดจักรวาล' : 'คลิกอะตอมเพื่อย้อนสู่กำเนิดจักรวาล'}</span></button>
       </div>
-      ${rp ? '' : `<p class="home-lead">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเปิดด้วยคำถามให้ทายก่อนอ่าน และทุกบทมีแบบจำลองสามมิติให้ปรับค่าแล้วดูผลด้วยตาตัวเอง บทเรียนใช้ภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์แนว TPAT3 ทีละระดับ พร้อมเฉลยที่อธิบายเหตุผล</p>`}
-      ${homeActions(rp)}
+      ${known ? '' : `<p class="home-lead">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเปิดด้วยคำถามให้ทายก่อนอ่าน และทุกบทมีแบบจำลองสามมิติให้ปรับค่าแล้วดูผลด้วยตาตัวเอง บทเรียนใช้ภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์บทละ 20 ข้อ จากแนวคิดถึงโจทย์ประยุกต์ พร้อมเฉลยที่อธิบายเหตุผล</p>`}
+      ${homeActions(rp, px)}
     </div>
-    ${rp ? chapters + sample : sample + chapters}
+    ${known ? chapters + sample : sample + chapters}
   </div>
   <footer class="border-t border-[var(--line)]"><div class="wrap py-8 text-[13px] text-[var(--muted)] flex flex-wrap gap-x-6 gap-y-2">
     <span>ค่าคงที่อ้างอิง CODATA 2022 (NIST)</span></div></footer>`;
@@ -178,34 +205,38 @@ function renderModule(m, tab, opts) {
   view.innerHTML = `
   <div class="modhead"><div class="wrap modhead-in">
     <div class="chpick-wrap min-w-0 mr-auto">
-      <button class="chpick" id="chpick" aria-haspopup="true" aria-expanded="false" aria-controls="chsheet" title="เปลี่ยนบท">
+      <button class="chpick" id="chpick" aria-expanded="false" aria-controls="chsheet" title="เปลี่ยนบท">
         <span class="hidefocus" style="color:${m.acc}">${ICONS[m.id]}</span>
         <span class="min-w-0 chp-name"><span class="block text-[12px] text-[var(--muted)] truncate"><span class="mono">บทที่ ${m.no}</span><span class="chp-en"> · ${m.en}</span></span><span class="block font-semibold text-[16px] leading-tight truncate">${m.title}</span></span>
         <span class="chpick-chev" aria-hidden="true"></span>
       </button>
       <div class="chsheet" id="chsheet" hidden>${chapterList(m)}</div>
     </div>
-    <nav class="tabs">${tabs.map(([k, l, h]) => `<a href="#${h}"${k === tab ? ' class="on" aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
+    <nav class="tabs" aria-label="ส่วนของบทนี้">${tabs.map(([k, l, h]) => `<a href="#${h}"${k === tab ? ' class="on" aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
   </div></div>
   <div id="tabview"></div>`;
   const pickBtn = $('#chpick'), sheet = $('#chsheet');
   const openSheet = on => { sheet.hidden = !on; pickBtn.setAttribute('aria-expanded', on); document.body.classList.toggle('sheet-open', on); };
   pickBtn.onclick = e => { e.stopPropagation(); openSheet(sheet.hidden); };
   sheet.onclick = e => { if (e.target === sheet || e.target.closest('a')) openSheet(false); };
+  leaving(pickBtn.parentElement, () => openSheet(false));
   const tv = $('#tabview');
-  if (tab === 'learn') renderLecture(tv, m, opts.sec);
+  if (tab === 'learn') renderLecture(tv, m, opts.sec, opts.back);
   else if (tab === 'sim') renderSim(tv, m, opts);
-  else PracticeUI.render(tv, m);
+  else PracticeUI.render(tv, m, opts.item);
 }
+
+// tabbing out of an open list closes it: what has the focus is never underneath
+const leaving = (box, close) => box.addEventListener('focusout', e => { if (e.relatedTarget && !box.contains(e.relatedTarget)) close(); });
 
 /* chapter picker (the top-bar chapter nav is hidden below 1280 px): every chapter with its progress */
 function chapterList(cur) {
-  return `<div class="chsheet-in" role="menu" aria-label="เลือกบท">${GROUPS.map(g => `<div class="chsheet-grp">${g.title}</div>` +
+  return `<nav class="chsheet-in" aria-label="เลือกบท">${GROUPS.map(g => `<div class="chsheet-grp">${g.title}</div>` +
     MODS.filter(x => x.group === g.id).map(x => {
       const t = PracticeUI.progressText(x.id), done = /^\d/.test(t);
-      return `<a role="menuitem" href="#${x.id}"${x.id === cur.id ? ' aria-current="page" class="on"' : ''} style="--ca:${x.acc}">
-        <span class="mono chs-no">${x.no}</span><span class="chs-t">${x.title}</span>${done ? `<span class="mono chs-p">${t}</span>` : ''}</a>`;
-    }).join('')).join('')}</div>`;
+      return `<a href="#${x.id}"${x.id === cur.id ? ' aria-current="page" class="on"' : ''} style="--ca:${x.acc}">
+        <span class="mono chs-no">${x.no}</span> <span class="chs-t">${x.title}</span>${done ? `<span class="mono chs-p">${t}</span>` : ''}</a>`;
+    }).join('')).join('')}</nav>`;
 }
 document.addEventListener('keydown', e => {   // Esc closes the chapter sheet wherever focus is
   const sh = $('#chsheet');
@@ -246,6 +277,7 @@ function foldChecks(art) {
     d.innerHTML = `<summary><span class="cf-q">${x.innerHTML.trim()}</span></summary>`;   // "เข้าใจผิด:" marks it; a tag would repeat it
     x.remove(); const tag = el.querySelector('.tag'); if (tag) tag.remove();
     while (el.firstChild) d.appendChild(el.firstChild);
+    d.addEventListener('toggle', () => { if (d.open) refit(d); });
     el.replaceWith(d);
   });
 }
@@ -263,11 +295,11 @@ function enhancePredict(art, ch) {
       if (tryA) break;
     }
     if (tryA && box.hasAttribute('data-see')) pa.insertAdjacentHTML('beforeend', ` <a class="predict-try" href="${tryA.getAttribute('href')}">เห็นกับตาในการจำลอง&nbsp;→</a>`);
-    pa.id = 'pa-' + n; pa.hidden = true; pa.tabIndex = -1;
-    po.outerHTML = guessOptions(g) + `<button type="button" class="guess-skip" aria-controls="${pa.id}">ยังไม่ทาย ดูคำตอบเลย</button>`;
+    pa.id = 'pa-' + n; pa.hidden = true; pa.tabIndex = -1; box.querySelector('.pq').id = 'pq-' + n;
+    po.outerHTML = guessOptions(g, 'pq-' + n) + `<button type="button" class="guess-skip" aria-controls="${pa.id}">ยังไม่ทาย ดูคำตอบเลย</button>`;
     const open = k => {
       settleGuess(box, g, k); box.querySelector('.guess-skip').remove();
-      pa.insertAdjacentHTML('afterbegin', guessVerdict(g, k)); pa.hidden = false;
+      pa.insertAdjacentHTML('afterbegin', guessVerdict(g, k)); pa.hidden = false; refit(pa);
     };
     const choose = k => { guessMem.set(id, k); open(k); pa.focus({ preventScroll: true }); };
     box.querySelector('.guess-opts').onclick = e => { const o = e.target.closest('.opt'); if (o && !o.disabled) choose(+o.dataset.k); };
@@ -284,10 +316,10 @@ function practiceLine(m) {
 }
 
 /* ── lecture ── */
-let lecObs = null, rescrollT = null, cancelRescroll = null;
-function renderLecture(tv, m, sec) {
+let lecObs = null, rescrollT = null, cancelRescroll = null, onJump = null;   // onJump: a link is about to move the open lecture
+function renderLecture(tv, m, sec, back) {
   const tpl = document.getElementById('lec-' + m.id);
-  tv.innerHTML = `<div class="lec-grid"><aside class="toc"><div class="kicker">ในบทนี้</div><div id="tocl"></div></aside>
+  tv.innerHTML = `<div class="lec-grid"><aside class="toc" aria-label="หัวข้อในบทนี้"><div class="kicker">ในบทนี้</div><div id="tocl"></div></aside>
     <article class="lec" id="lec"><h1>${m.title}</h1></article></div>`;
   const art = $('#lec');
   art.appendChild(tpl.content.cloneNode(true));
@@ -298,6 +330,7 @@ function renderLecture(tv, m, sec) {
      ${nx ? `<a class="nc-next" href="#${nx.id}" style="--ca:${nx.acc};--cs:${nx.soft}"><b>บทถัดไป: บทที่ ${nx.no} <span class="ib">${nx.title}&nbsp;→</span></b><span>${nx.sub}</span></a>`
           : `<a class="nc-next" href="#home"><b>เรียนครบทุกบทแล้ว · กลับหน้าแรก&nbsp;→</b><span>ทบทวนบทที่อยากกลับไปอ่าน หรือดูกำเนิดจักรวาลอีกครั้ง</span></a>`}</div>`);
   foldChecks(art);
+  art.querySelectorAll('figure svg').forEach(x => x.setAttribute('aria-hidden', 'true'));   // loose labels without the picture say nothing; the caption says it in words
   const hs = [...art.querySelectorAll('h2')];
   // the formula summary closes every chapter: give it a place in the section lists
   const sum = art.querySelector('.sumbox'); if (sum) sum.id = 'sum';
@@ -336,12 +369,33 @@ function renderLecture(tv, m, sec) {
     const a = e.target.closest('a[data-t]'); if (!a) return;
     e.preventDefault(); openMenu(false);
     history.replaceState(null, '', a.getAttribute('href'));
-    document.getElementById(a.dataset.t).scrollIntoView({ behavior: 'smooth' });
+    onJump();
+    const to = document.getElementById(a.dataset.t);
+    to.scrollIntoView({ behavior: 'smooth' }); placeFocus(to);
   };
   $('#tocl').onclick = jump; secmenu.onclick = jump;
   tv.querySelector('.secbar').onkeydown = e => { if (e.key === 'Escape' && !secmenu.hidden) { openMenu(false); secbtn.focus(); } };
+  leaving(tv.querySelector('.secbar'), () => openMenu(false));
   // the current section is the last heading above the upper third of the screen, in either scroll direction
-  let shown = -1, raf = 0;
+  // what is remembered is reading, not looking something up: a link that moves the page records nothing until the learner
+  // scrolls on from where it landed, and only a section scrolled out of the end of counts as read
+  let shown = -1, raf = 0, at = 0, noted = '', landY = 0, jumping = false, jumpT = 0;
+  const land = () => { jumping = false; landY = scrollY; at = now; };
+  let now = 0;
+  onJump = wait => { jumping = true; clearTimeout(jumpT); jumpT = setTimeout(land, wait || 700); };
+  const note = (i, sub, key) => {
+    if (back || jumping || key === noted) return;                       // `back`: here from a question, to review
+    if (landY !== null) { if (Math.abs(scrollY - landY) < 24) return; landY = null; }
+    noted = key;
+    store.set('last_ch', m.id); store.set('read_t', Date.now());
+    if (i < hs.length) { store.set('sec_' + m.id, hs[i].id); store.set('sub_' + m.id, sub ? sub.h.id : ''); }
+    const read = readSections(m);
+    if (i === at + 1 && !read.includes(hs[at].id)) read.push(hs[at].id);
+    store.set('read_' + m.id, read);
+    if (i === hs.length && at === hs.length - 1) store.set('end_' + m.id, true);      // through to the summary: home offers the next chapter
+    else if (i < hs.length - 1) store.set('end_' + m.id, false);
+    at = i;
+  };
   const sync = () => {
     raf = 0;
     let i = 0;
@@ -349,13 +403,9 @@ function renderLecture(tv, m, sec) {
     if (sum && sum.getBoundingClientRect().top <= innerHeight * 0.3) i = hs.length;   // the summary, after the last section
     const sub = i < hs.length ? subs.filter(x => x.sec === hs[i] && x.h.getBoundingClientRect().top <= innerHeight * 0.3).pop() : null;
     const key = i + (sub ? sub.h.id : '');
+    now = i;
+    if (shown === -1) land(); else note(i, sub, key);
     if (key === shown) return;
-    if (shown !== -1) {   // only once the learner scrolls: the first paint is not reading
-      store.set('last_ch', m.id);
-      store.set('max_' + m.id, Math.max(store.get('max_' + m.id, 0), Math.min(i + 1, hs.length)));   // the summary counts as all read
-      store.set('end_' + m.id, i === hs.length);   // stopped at the summary: home offers the next chapter
-      if (i < hs.length) { store.set('sec_' + m.id, hs[i].id); store.set('sub_' + m.id, sub ? sub.h.id : ''); }
-    }
     shown = key;
     const on = i < hs.length ? hs[i].id : 'sum';
     document.querySelectorAll('.toc a, .secmenu a').forEach(a => {
@@ -365,13 +415,17 @@ function renderLecture(tv, m, sec) {
     if (i < hs.length) { $('#sbN').textContent = `${i + 1}/${hs.length}`; $('#sbT').textContent = title(hs[i]); $('#sbM').textContent = `~${mins[i]} นาที`; }
     else { $('#sbN').textContent = 'สรุป'; $('#sbT').textContent = 'สูตรสำคัญ'; $('#sbM').textContent = ''; }
   };
-  const onScroll = () => { if (!raf) raf = requestAnimationFrame(sync); };
+  const onScroll = () => {
+    if (jumping) { clearTimeout(jumpT); jumpT = setTimeout(land, 160); }     // still moving
+    if (!raf) raf = requestAnimationFrame(sync);
+  };
   if (lecObs) lecObs.disconnect();
   window.addEventListener('scroll', onScroll, { passive: true });
-  lecObs = { disconnect() { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); } };
+  lecObs = { disconnect() { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); clearTimeout(jumpT); onJump = null; } };
   sync();
   if (typeof PracticeUI !== 'undefined') PracticeUI.enhanceWorked(art);
   typeset(art);
+  if (back) tv.insertAdjacentHTML('beforeend', `<a class="btn btn-primary px-return" href="#${m.id}-quiz?i=${back}"><span aria-hidden="true">←</span> กลับไปทำโจทย์ต่อ</a>`);
   if (sec) {
     goSection(sec);
     // again once MathJax has settled the layout, unless the user has moved on or started scrolling
@@ -386,11 +440,11 @@ document.addEventListener('click', e => {
   const menu = $('#secmenu');
   if (menu && !menu.hidden && !e.target.closest('.secbar')) { menu.hidden = true; $('#secbtn').setAttribute('aria-expanded', 'false'); }
 });
-function goSection(sec) { const h = document.querySelector('#lec #' + sec); if (h) h.scrollIntoView(); }   // h2 has scroll-margin-top (sticky header)
+function goSection(sec) { const h = document.querySelector('#lec #' + sec); if (h) { if (onJump) onJump(80); h.scrollIntoView(); } }   // h2 has scroll-margin-top (sticky header)
 // a link to the section of the lecture that is already open does not fire hashchange: just scroll
 document.addEventListener('click', e => {
   const a = e.target.closest && e.target.closest('a[href*="?s="]');
-  if (a && a.getAttribute('href') === location.hash && $('#lec')) { e.preventDefault(); goSection(location.hash.split('?s=')[1]); }
+  if (a && a.getAttribute('href') === location.hash && $('#lec')) { e.preventDefault(); goSection(location.hash.split('?s=')[1]); arrive(); }
 });
 window.addEventListener('scroll', () => {
   const bar = $('#readbar'); if (!$('#lec')) { bar.style.width = '0'; return; }
@@ -439,7 +493,8 @@ function renderSim(tv, m, opts = {}) {
       <div class="sim-hint">${matchMedia('(pointer:coarse)').matches ? 'ลากนิ้ว: หมุน · สองนิ้ว: ซูมและเลื่อน' : 'ลาก: หมุน · ล้อเมาส์: ซูม · คลิกขวาลาก: เลื่อน'}</div>
     </div>
     <div class="sim-strip" id="simstrip" title="ดูค่าทั้งหมด" aria-hidden="true" hidden></div>
-    <aside class="sim-panel" id="panel"></aside></div>`;
+    <aside class="sim-panel" id="panel" aria-label="การจำลอง ${m.title}"></aside>
+    <div class="sr-only" role="status" id="simsay"></div></div>`;
   const wrap = $('#simwrap'), stage = $('#stage'), panel = $('#panel');
   const fit = () => { if (innerWidth > 900) wrap.style.height = Math.max(540, innerHeight - wrap.getBoundingClientRect().top - scrollY) + 'px'; else wrap.style.height = ''; };
   const showError = msg => stage.insertAdjacentHTML('beforeend', `<div class="nogl">${msg}</div>`);
@@ -483,16 +538,49 @@ function renderSim(tv, m, opts = {}) {
   // how to move the view, and the size of the things in it: rarely needed, so folded at the foot of the panel
   const hint = stage.querySelector('.sim-hint');
   const vf = U.html('<details class="viewfold"><summary>มุมมองและขนาด</summary></details>');
-  vf.append(U.note(`<b>หมุนและซูมภาพ</b> ${hint.textContent}`),
+  const small = matchMedia('(max-width:900px),(pointer:coarse)').matches, K = sim.keys;
+  const byKey = K ? K.hint + ' · Shift + ลูกศร: หมุน · + และ −: ซูม' : 'ลูกศร: หมุน · + และ −: ซูม';
+  vf.append(U.note(`<b>หมุนและซูมภาพ</b> ${hint.textContent}${small ? '' : `<br><b>แป้นพิมพ์</b> กด Tab จนมีกรอบรอบภาพ แล้วใช้ ${byKey}`}`),
     U.slider({ label: 'ขนาดวัตถุ', min: 0.25, max: 4, step: 0.05, value: 1, fmt: x => '×' + x.toFixed(2) }, x => host.world.scale.setScalar(x)).closest('.ctl'));
   // on a phone the hint gives the scene back after a few seconds or the first touch; its words stay in the fold above
-  const small = matchMedia('(max-width:900px),(pointer:coarse)').matches;
   const hideHint = () => hint.classList.add('gone'), hintT = small ? setTimeout(hideHint, 7000) : 0;
   if (small) stage.addEventListener('pointerdown', e => { if (e.target.tagName === 'CANVAS') hideHint(); });
   const setPlayUI = p => { $('#tPlayI').innerHTML = p ? SVG_PAUSE : SVG_PLAY; $('#tPlayL').textContent = p ? 'หยุด' : 'เล่น'; };
   $('#tPlay').onclick = () => setPlayUI(sim.toggle());
   $('#tReset').onclick = () => { host.resetView(); $('#tPlay').focus({ preventScroll: true }); };   // the button leaves once the view is back
   sim.onPlayChange = setPlayUI;
-  currentSim = { dispose() { clearTimeout(hintT); window.removeEventListener('resize', fit); if (sim.dispose) sim.dispose(); host.dispose(); } };
+
+  // ── the scene from the keyboard: arrows turn the view, or move the point this sim lets you place (Shift + arrows then turn it)
+  const canvas = host.renderer.domElement, ARROW = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  canvas.tabIndex = 0; canvas.setAttribute('role', K ? 'application' : 'img');
+  canvas.setAttribute('aria-label', `ภาพสามมิติ ${(panel.querySelector('.p-title') || {}).textContent || m.title} · ${byKey}`);
+  canvas.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const a = ARROW[e.key];
+    if (a && K && !e.shiftKey) {      // the ground direction nearest to the arrow as seen from here
+      const c = host.camera.position, t = host.controls.target, q = Math.round(Math.atan2(c.x - t.x, c.z - t.z) / (Math.PI / 2)) * Math.PI / 2, co = Math.round(Math.cos(q)), si = Math.round(Math.sin(q));
+      K.move(a[0] * co + a[1] * si, a[1] * co - a[0] * si); speak();
+    } else if (a) host.turn(a[0] * 0.12, -a[1] * 0.08);
+    else if (e.key === '+' || e.key === '=') host.zoom(1 / 1.12);
+    else if (e.key === '-' || e.key === '_') host.zoom(1.12);
+    else if (K && K.press && K.press(e.key)) speak();
+    else return;
+    e.preventDefault();
+  });
+  let hintWas = null;                 // reached with Tab: the hint on the scene speaks of keys while the focus is there
+  canvas.addEventListener('focus', () => { if (canvas.matches(':focus-visible')) { hintWas = hint.textContent; hint.textContent = byKey; hint.classList.remove('gone'); } });
+  canvas.addEventListener('blur', () => { if (hintWas !== null) { hint.textContent = hintWas; hintWas = null; if (small) hideHint(); } });
+
+  // what a change did, for someone who cannot see the numbers change: the key numbers, said once things settle
+  let sayT = 0;
+  const speak = () => { clearTimeout(sayT); sayT = setTimeout(() => { const s = $('#simsay'); if (s) s.textContent = K && K.say ? K.say() : [...document.querySelectorAll('.sim-strip .ss')].map(x => [...x.children].map(c => c.textContent).join(' ')).join(' · '); }, 700); };
+  panel.addEventListener('change', speak);
+  panel.addEventListener('click', e => { if (e.target.closest('button')) speak(); });
+
+  // which of a row of choices is on, said as well as shown; some are switched by the sim itself, so follow the class
+  const press = () => panel.querySelectorAll('.seg button,.lv').forEach(b => { const on = String(b.classList.contains('on')); if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on); });
+  new MutationObserver(press).observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  press();
+  currentSim = { dispose() { clearTimeout(hintT); clearTimeout(sayT); window.removeEventListener('resize', fit); if (sim.dispose) sim.dispose(); host.dispose(); } };
   typeset(panel);
 }
