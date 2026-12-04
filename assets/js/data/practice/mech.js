@@ -391,7 +391,8 @@
       ],
       solution: steps([
         String.raw`รัศมีวงโคจรวัดจากศูนย์กลางโลก: \(r = 6.37\times10^{6} + 4.0\times10^{5} = 6.77\times10^{6}\ \text{m}\)`,
-        String.raw`แรงโน้มถ่วงเป็นแรงสู่ศูนย์กลาง: \(\dfrac{GMm}{r^2} = \dfrac{mv^2}{r} \Rightarrow v = \sqrt{\dfrac{GM}{r}} = \sqrt{\dfrac{(6.674\times10^{-11})(5.97\times10^{24})}{6.77\times10^{6}}} \approx ${f(v, 4)}\ \text{m/s}\)`,
+        String.raw`แรงโน้มถ่วงเป็นแรงสู่ศูนย์กลาง: \(\dfrac{GMm}{r^2} = \dfrac{mv^2}{r} \Rightarrow v = \sqrt{\dfrac{GM}{r}}\)`,
+        String.raw`แทนค่าทีละส่วน: \(GM = (6.674\times10^{-11})(5.97\times10^{24}) = 3.984\times10^{14}\) จึงได้ \(v = \sqrt{\dfrac{3.984\times10^{14}}{6.77\times10^{6}}} \approx ${f(v, 4)}\ \text{m/s}\)`,
         String.raw`คาบ = เส้นรอบวง ÷ อัตราเร็ว: \(T = \dfrac{2\pi r}{v} = \dfrac{2\pi (6.77\times10^{6})}{${f(v, 4)}} \approx ${f(Ts, 4)}\ \text{s}\)`,
         String.raw`แปลงเป็นนาที: \(${f(Ts, 4)} \div 60\) (สอดคล้องกับที่สถานีอวกาศโคจรรอบโลกวันละราว 15–16 รอบ)`
       ], ans, 'min') };

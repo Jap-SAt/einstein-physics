@@ -266,6 +266,7 @@ function foldChecks(art) {
     d.innerHTML = `<summary><span class="cf-q">${x.innerHTML.trim()}</span></summary>`;   // "เข้าใจผิด:" marks it; a tag would repeat it
     x.remove(); const tag = el.querySelector('.tag'); if (tag) tag.remove();
     while (el.firstChild) d.appendChild(el.firstChild);
+    d.addEventListener('toggle', () => { if (d.open) refit(d); });
     el.replaceWith(d);
   });
 }
@@ -287,7 +288,7 @@ function enhancePredict(art, ch) {
     po.outerHTML = guessOptions(g) + `<button type="button" class="guess-skip" aria-controls="${pa.id}">ยังไม่ทาย ดูคำตอบเลย</button>`;
     const open = k => {
       settleGuess(box, g, k); box.querySelector('.guess-skip').remove();
-      pa.insertAdjacentHTML('afterbegin', guessVerdict(g, k)); pa.hidden = false;
+      pa.insertAdjacentHTML('afterbegin', guessVerdict(g, k)); pa.hidden = false; refit(pa);
     };
     const choose = k => { guessMem.set(id, k); open(k); pa.focus({ preventScroll: true }); };
     box.querySelector('.guess-opts').onclick = e => { const o = e.target.closest('.opt'); if (o && !o.disabled) choose(+o.dataset.k); };

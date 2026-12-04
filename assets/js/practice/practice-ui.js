@@ -16,7 +16,6 @@ var PracticeUI = (function () {
   var DOT_TEXT = { 'ok': 'ถูกเอง', 'ok-help': 'ถูกหลังใช้ตัวช่วย', 'wrong': 'ยังผิด', 'seen': 'ดูวิธีทำแล้ว' };
 
   var token = 0;
-  var mjChain = Promise.resolve();
   var cur = null;   // { m, tv, items, session, inst, st, el }
 
   /* ── progress ── */
@@ -72,16 +71,16 @@ var PracticeUI = (function () {
     if (tok == null) tok = token;
     if (tok !== token || !el.isConnected) return;
     if (!(window.MathJax && MathJax.typesetPromise)) { setTimeout(function () { tset(el, tok); }, 150); return; }
-    mjChain = mjChain.then(function () {
-      if (tok === token && el.isConnected) return MathJax.typesetPromise([el]);
-    }).catch(function () {});
+    mathJob(function () {
+      if (tok === token && el.isConnected) return MathJax.typesetPromise([el]).then(function () { return fitMath(el); });
+    });
   }
   /* forget MathJax items of a screen we are about to throw away */
   function release(el) {
     if (!el) return;
-    mjChain = mjChain.then(function () {
+    mathJob(function () {
       if (window.MathJax && MathJax.typesetClear) MathJax.typesetClear([el]);
-    }).catch(function () {});
+    });
   }
   function newScreen() {
     token++;
@@ -459,6 +458,7 @@ var PracticeUI = (function () {
         var li = steps[shown++];
         li.hidden = false;
         li.classList.add('wx-in');
+        refit(li);
         count.textContent = 'ขั้น ' + shown + '/' + n;
         if (shown === n) {
           // the button goes away; keep keyboard focus nearby instead of dropping it to <body>

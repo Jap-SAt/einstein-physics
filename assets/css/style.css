@@ -337,6 +337,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
   .chp-name>:first-child{flex:none;font-size:13px}
   .chpick{min-height:44px}
 }
+@media (max-width:359px){.tabs a{padding-inline:11px;font-size:13.5px}#focusBtn{font-size:0;gap:0;padding:9px}}   /* 320 px: the three tabs and the top bar fit; the button keeps its icon and its name */
 .chpick:focus-visible{outline:2px solid var(--macc);outline-offset:2px}
 .chpick-chev{flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s ease;margin-left:2px}
 .chpick[aria-expanded=true] .chpick-chev{transform:rotate(-135deg) translateY(-1px)}
@@ -614,6 +615,7 @@ mjx-container{color:inherit}
 
 /* MathJax: Tailwind's preflight makes every <svg> a block; keep inline equations inline */
 mjx-container > svg{display:inline-block}
+.mx>mjx-container{display:inline-block;margin-block:4px}   /* a long formula broken onto lines (math-fit.js): fractions keep clear of each other */
 
 /* ════════ Cosmos Cinematic (cosmos-ui.js) ════════ */
 .cc{position:fixed;inset:0;z-index:100;background:#05050a;color:#efe8da;overflow:hidden;font-family:'Inter','IBM Plex Sans Thai',system-ui,sans-serif;opacity:0;transition:opacity .9s ease}
