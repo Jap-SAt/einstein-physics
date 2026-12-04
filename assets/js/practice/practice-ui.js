@@ -1,5 +1,7 @@
 /* ════════════════ practice-ui: แผนที่ระดับ · ตัวทำโจทย์ทีละข้อ · ความคืบหน้า ════════════════
-   Global PracticeUI = { render(tv, m), progressText(id), solved(id), enhanceWorked(root) }.
+   Global PracticeUI = { render(tv, m, item), progressText(id), solved(id), standing(id), ownMove(), enhanceWorked(root) }.
+   Addresses: #<id>-quiz is the level map, #<id>-quiz?i=<item> one question. Opening a question adds one history entry and
+   the next ones replace it, so Back always means "the map"; a question left for the lecture comes back as it was.
    Progress lives in store key practice_<id> (localStorage einstein_practice_<id>) and is always
    read through PracticeCore.readRecord. Every screen render bumps `token`; async work (MathJax,
    timers) checks it first, so a stale callback never writes into a newer item (Review Focus 5). */
@@ -35,6 +37,12 @@ var PracticeUI = (function () {
       if (PC.isRight(s)) done++;
     });
     return { done: done, total: items.length, touched: touched };
+  }
+  /* where a learner stands in a chapter's exercises: right answers, levels passed, and when they last answered */
+  function standing(id) {
+    var items = PRACTICE[id] || [], rec = load(id), sum = PC.summarize(items, rec).filter(function (r) { return r.total; }), s = solved(id);
+    var t = Object.keys(rec.items).reduce(function (a, k) { return Math.max(a, +rec.items[k].t || 0); }, 0);
+    return { done: s.done, total: s.total, touched: s.touched, t: t, passedAll: sum.length > 0 && sum.every(function (r) { return r.passed; }) };
   }
   function progressText(id) {
     var p = solved(id);
@@ -81,8 +89,42 @@ var PracticeUI = (function () {
     cur.inst = null; cur.st = null;
   }
 
+  /* ── addresses (see the top of the file) ── */
+  var backing = 0, queued = null;                              // a history.back() of our own is on its way; an entry to add after it
+  function addr(id) { return '#' + cur.m.id + '-quiz' + (id ? '?i=' + id : ''); }
+  function inQuestion() { return location.hash.indexOf('-quiz?i=') > 0; }
+  function enterAddr(id) {
+    var u = addr(id);
+    if (backing) { queued = u; return; }
+    if (location.hash === u) return;
+    if (inQuestion()) history.replaceState(history.state, '', u); else history.pushState({ px: 1 }, '', u);
+  }
+  function leaveAddr() {
+    if (!inQuestion() || backing) { queued = null; return; }
+    if (history.state && history.state.px) {                   // the map is the entry before this one: go back to it
+      backing = setTimeout(function () { backing = 0; }, 1500);
+      history.back();
+    } else history.replaceState(null, '', addr());             // came straight to the question by its address
+  }
+  /* the router asks before redrawing: true when the address change is only our own step back to the map, already on screen */
+  function ownMove() {
+    if (!backing) return false;
+    clearTimeout(backing); backing = 0;
+    if (queued) { var u = queued; queued = null; history.pushState({ px: 1 }, '', u); }
+    return true;
+  }
+  function toMap(note) { leaveAddr(); showMap(note, true); }
+
   /* ════════ level map ════════ */
-  function render(tv, m) {
+  function render(tv, m, item) {
+    /* back from the lecture (or by the Back button) to the question left open: the same screen, numbers and verdict included */
+    if (item && cur && cur.m === m && cur.session && cur.inst && cur.inst.id === item && cur.el) {
+      cur.tv = tv; tv.innerHTML = ''; tv.appendChild(cur.el);
+      var told = cur.st.done || cur.st.sawSolution || cur.st.tries;
+      focusTo(told ? q('.px-newbtn.btn-primary') || (q('.px-next').hidden ? q('.px-in') : q('.px-next')) : q('.opt') || q('.px-in'), true);
+      if (told) reveal(q('.px-fb'), q('.px-actions'));
+      return;
+    }
     var data = PRACTICE[m.id];
     if (!data || !data.length) {
       if (cur) newScreen();
@@ -91,8 +133,12 @@ var PracticeUI = (function () {
       return;
     }
     cur = { m: m, tv: tv, items: data, session: null, inst: null, st: null, el: null };
-    showMap();
+    var it = item && data.find(function (x) { return x.id === item; });
+    if (!it) { if (item) history.replaceState(null, '', addr()); return showMap(); }
+    var list = data.filter(function (x) { return x.level === it.level; });
+    startSession(list, list.indexOf(it), levelLabel(it.level));
   }
+  function levelLabel(level) { return 'ระดับ ' + level + ' · ' + LEVEL_NAMES[level]; }
 
   function showMap(note, focus) {
     newScreen();
@@ -114,7 +160,7 @@ var PracticeUI = (function () {
         'ถูกเอง ' + r.ok + ' · ใช้ตัวช่วย ' + r.okHelp + ' · ยังผิด ' + r.wrong + (r.seen ? ' · ดูวิธีทำ ' + r.seen : '') + ' · ยังไม่ทำ ' + r.todo;
       return '<div class="px-row' + (isRec ? ' rec' : '') + '" data-level="' + r.level + '">' +
         '<div class="px-lhead"><span class="px-lname">ระดับ ' + r.level + ' · ' + LEVEL_NAMES[r.level] + '</span>' +
-        (isRec ? '<span class="px-rec">แนะนำ</span>' : '') + '<div class="px-sub">' + sub + '</div></div>' +
+        (r.passed ? '<span class="px-pass">ผ่านแล้ว</span>' : '') + (isRec ? '<span class="px-rec">แนะนำ</span>' : '') + '<div class="px-sub">' + sub + '</div></div>' +
         '<div class="px-dots" aria-label="ถูก ' + (r.ok + r.okHelp) + ' ยังผิด ' + r.wrong + (r.seen ? ' ดูวิธีทำ ' + r.seen : '') + ' ยังไม่ทำ ' + r.todo + '">' + dots + '</div>' +
         '<span class="px-count mono">' + (r.ok + r.okHelp) + '/' + r.total + '</span>' +
         '<button class="btn btn-sm px-go ' + (isRec ? 'btn-primary' : 'btn-ghost') + '" aria-label="' + go + ' ระดับ ' + r.level + '">' + go + '</button></div>';
@@ -142,7 +188,7 @@ var PracticeUI = (function () {
         var list = items.filter(function (it) { return it.level === level; });
         var start = 0;
         if (r.todo > 0 && r.todo < r.total) start = list.findIndex(function (it) { return !statusOf(load(m.id), it.id); });
-        startSession(list, Math.max(0, start), 'ระดับ ' + level + ' · ' + LEVEL_NAMES[level]);
+        startSession(list, Math.max(0, start), levelLabel(level));
       };
     });
     var redo = q('.px-redo');
@@ -179,6 +225,7 @@ var PracticeUI = (function () {
   function showItem(inst) {
     newScreen();
     var tok = token, s = cur.session, it = s.list[s.idx];
+    enterAddr(it.id);
     inst = inst || PC.instantiate(it, PC.makeRng(seed()));
     var st = { tries: 0, usedHint: false, sawSolution: false, done: false, hints: 0, pick: -1 };
     cur.inst = inst; cur.st = st;
@@ -189,7 +236,7 @@ var PracticeUI = (function () {
       '<div class="kicker">' + s.label + '</div><div class="qdots">' + sessionDots() + '</div>' +
       '<div class="qcard px-item" data-id="' + it.id + '">' + lvTag + body + '</div></div>';
     cur.el = cur.tv.firstChild;
-    q('.px-back').onclick = function () { showMap(null, true); };
+    q('.px-back').onclick = function () { toMap(); };
     if (it.type === 'mcq') wireMcq(inst, st); else wireNum(inst, it, st);
     if (cur.tv.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
     focusTo(q(it.type === 'mcq' ? '.opt' : '.px-in'), true);   // the question stays in view
@@ -203,7 +250,7 @@ var PracticeUI = (function () {
     var hs = [].slice.call(tpl.content.querySelectorAll('h2'));
     var links = (it.topics || (it.topic ? [it.topic] : [])).map(function (t) {
       var i = hs.findIndex(function (h) { return h.id === t; });
-      return i < 0 ? '' : '<a href="#' + cur.m.id + '?s=' + t + '">หัวข้อ ' + (i + 1) + ' · ' + esc(hs[i].textContent.replace(/^\d+/, '')) + '&nbsp;→</a>';
+      return i < 0 ? '' : '<a href="#' + cur.m.id + '?s=' + t + '&q=' + it.id + '">หัวข้อ ' + (i + 1) + ' · ' + esc(hs[i].textContent.replace(/^\d+/, '')) + '&nbsp;→</a>';
     }).filter(Boolean);
     return links.length ? '<div class="px-review"><span class="px-lab">ทบทวนในบทเรียน</span>' + links.join('') + '</div>' : '';
   }
@@ -212,8 +259,11 @@ var PracticeUI = (function () {
   function goNext() {
     var s = cur.session;
     if (s.idx < s.list.length - 1) { s.idx++; showItem(); return; }
-    var rec = load(cur.m.id), right = s.list.filter(function (it) { return PC.isRight(statusOf(rec, it.id)); }).length;
-    showMap('จบชุด “' + s.label + '” แล้ว · ตอนนี้ถูก <span class="mono">' + right + '/' + s.list.length + '</span> ข้อ', true);
+    var rec = load(cur.m.id), right = s.list.filter(function (it) { return PC.isRight(statusOf(rec, it.id)); }).length, n = s.list.length;
+    var whole = s.label === levelLabel(s.list[0].level), need = PC.passNeed(n) - right;
+    toMap('จบชุด “' + s.label + '” แล้ว · ตอนนี้ถูก <span class="mono">' + right + '/' + n + '</span> ข้อ' +
+      (standing(cur.m.id).passedAll ? ' · <b>ผ่านครบทุกระดับของบทนี้แล้ว</b>'
+        : !whole ? '' : need <= 0 ? ' · <b>ผ่านระดับนี้แล้ว</b>' : ' · ถูกอีก ' + need + ' ข้อจะผ่านระดับนี้'));
   }
 
   /* ── multiple choice (level 1): one answer per round, then the explanation ── */
@@ -426,5 +476,5 @@ var PracticeUI = (function () {
     state: function () { return cur ? cur.st : null; }
   };
 
-  return { render: render, progressText: progressText, solved: solved, enhanceWorked: enhanceWorked };
+  return { render: render, progressText: progressText, solved: solved, standing: standing, ownMove: ownMove, enhanceWorked: enhanceWorked };
 })();

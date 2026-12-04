@@ -45,9 +45,10 @@ const rgbCss = a => `rgb(${Math.round(a[0]*255)},${Math.round(a[1]*255)},${Math.
 /* theme: 'light' | 'dark' — stored per browser, applied on <html> */
 const Theme = {
   get() { return isDark() ? 'dark' : 'light'; },
-  set(t) {
+  set(t) { store.set('theme', t); this.show(t); },
+  // show a theme without choosing it for the learner (the cosmos journey plays in the dark and hands the old one back)
+  show(t) {
     document.documentElement.classList.toggle('dark', t === 'dark');
-    store.set('theme', t);
     window.dispatchEvent(new CustomEvent('themechange', { detail: t }));
   },
   toggle() { this.set(isDark() ? 'light' : 'dark'); }

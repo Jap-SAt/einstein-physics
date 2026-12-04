@@ -1,5 +1,5 @@
 /* ════════════════ router ════════════════
-   #home · #<id> (บทเรียน; ?s=<section>) · #<id>-sim (การจำลอง; ?p=<preset>&from=<section>) · #<id>-quiz (แบบฝึกหัด; PracticeUI) */
+   #home · #<id> (บทเรียน; ?s=<section>&q=<question left open>) · #<id>-sim (การจำลอง; ?p=<preset>&from=<section>) · #<id>-quiz (แบบฝึกหัด; ?i=<item>; PracticeUI) */
 const view = $('#view');
 let currentSim = null;
 function stopSim() { if (currentSim) { try { currentSim.dispose(); } catch (e) {} currentSim = null; } }
@@ -21,13 +21,14 @@ window.addEventListener('themechange', () => {
 
 const HOME_TITLE = document.title;
 function route(keepScroll) {
+  if (PracticeUI.ownMove()) return;
   stopSim();
   if (cancelRescroll) { cancelRescroll(); cancelRescroll = null; }
   if (lecObs) { lecObs.disconnect(); lecObs = null; }
   const [h, q] = location.hash.slice(1).split('?');
   const [id, tab] = h.split('-');
-  const qp = new URLSearchParams(q || ''), secOf = k => (/^(s\d+[a-z]?|sum)$/.test(qp.get(k) || '') ? qp.get(k) : null);
-  const opts = { sec: secOf('s'), from: secOf('from'), preset: qp.get('p'), task: /^\d{1,2}$/.test(qp.get('t') || '') ? +qp.get('t') : null };
+  const qp = new URLSearchParams(q || ''), secOf = k => (/^(s\d+[a-z]?|sum)$/.test(qp.get(k) || '') ? qp.get(k) : null), itemOf = k => (/^[a-z]+-\d-\d\d$/.test(qp.get(k) || '') ? qp.get(k) : null);
+  const opts = { sec: secOf('s'), item: itemOf('i'), back: itemOf('q'), from: secOf('from'), preset: qp.get('p'), task: /^\d{1,2}$/.test(qp.get('t') || '') ? +qp.get('t') : null };
   const m = MODS.find(x => x.id === id);
   document.querySelectorAll('#mainnav a').forEach(a => {
     const on = !!(m && a.dataset.id === m.id);
@@ -47,10 +48,16 @@ window.addEventListener('hashchange', () => route());
 
 /* ════════════════ home ════════════════ */
 const secTitle = h => h.textContent.replace(/^\d+/, '');
-// how far the learner has read a chapter: sections reached, out of all
+// the sections of a chapter the learner has read through: scrolled out of the end of, not jumped over (a look at the formula
+// summary is not reading). `max_` is what older visits stored: the furthest section reached
+function readSections(m) {
+  const tpl = document.getElementById('lec-' + m.id), ids = tpl ? [...tpl.content.querySelectorAll('h2')].map(h => h.id) : [];
+  const saved = store.get('read_' + m.id, null);
+  return Array.isArray(saved) ? ids.filter(id => saved.includes(id)) : ids.slice(0, store.get('max_' + m.id, 0));
+}
 function readOf(m) {
-  const tpl = document.getElementById('lec-' + m.id), n = tpl ? tpl.content.querySelectorAll('h2').length : 0;
-  return { n, read: Math.min(n, store.get('max_' + m.id, 0)) };
+  const tpl = document.getElementById('lec-' + m.id);
+  return { n: tpl ? tpl.content.querySelectorAll('h2').length : 0, read: readSections(m).length };
 }
 // the place to pick up: the section (or rest point) last read in the chapter last read
 function resumePoint() {
@@ -59,18 +66,31 @@ function resumePoint() {
   const hs = [...tpl.content.querySelectorAll('h2')], sec = store.get('sec_' + m.id, ''), sub = store.get('sub_' + m.id, '');
   const i = hs.findIndex(h => h.id === sec); if (i < 0) return null;
   const subEl = sub && sub.startsWith(sec) && sub.length === sec.length + 1 ? tpl.content.getElementById(sub) : null;
-  return { m, i, h: hs[i], target: subEl ? sub : sec, sub: subEl ? subEl.textContent : '', end: store.get('end_' + m.id, false) === true };
+  return { m, i, h: hs[i], target: subEl ? sub : sec, sub: subEl ? subEl.textContent : '', t: store.get('read_t', Infinity),
+    end: store.get('end_' + m.id, false) === true && Array.isArray(store.get('read_' + m.id, null)), all: readSections(m).length === hs.length };
+}
+// the chapter whose exercises were answered last
+function practicePoint() {
+  return MODS.map(m => Object.assign({ m }, PracticeUI.standing(m.id))).filter(p => p.touched).sort((a, b) => b.t - a.t)[0] || null;
 }
 // the one thing to do next, and the quieter choices beside it. Nothing read yet: start at chapter 1. Part-way through a
 // chapter: carry on there. Read to its formula summary: the next chapter, with this one's exercises beside it.
-function homeActions(rp) {
+// Exercises done since the last reading (or instead of it): carry on with them, or the next chapter once every level is passed.
+function homeActions(rp, px) {
   const quiet = (href, t) => `<a class="btn btn-ghost" href="${href}">${t}</a>`, atom = quiet('#atom-sim', 'ลองการจำลองอะตอม');
-  if (!rp) return `<div class="home-acts"><a class="btn btn-primary" href="#mech">เริ่มบทที่ 1</a>${atom}</div>`;
+  if (!rp && !px) return `<div class="home-acts"><a class="btn btn-primary" href="#mech">เริ่มบทที่ 1</a>${atom}</div>`;
   const big = (m, href, t, s) => `<a class="btn btn-primary home-resume" href="${href}"><span class="ic" style="background:${m.soft};color:${m.acc}">${ICONS[m.id]}</span>
       <span class="hr-b"><span class="hr-t">${t}</span><span class="hr-s">${s}</span></span>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>`;
-  const { m } = rp, name = x => `บทที่ ${x.no} <span class="ib">${x.title}</span>`, nx = MODS[MODS.indexOf(m) + 1], quiz = `#${m.id}-quiz`;
-  if (rp.end) return (nx ? big(nx, '#' + nx.id, `ไปต่อ ${name(nx)}`, `อ่าน${name(m)} จบแล้ว`) : big(m, quiz, `ทำแบบฝึกหัดบทที่ ${m.no}`, 'อ่านครบทุกหัวข้อของบทสุดท้ายแล้ว'))
+  const drill = px && (!rp || px.t > rp.t), { m } = drill ? px : rp;
+  const name = x => `บทที่ ${x.no} <span class="ib">${x.title}</span>`, nx = MODS[MODS.indexOf(m) + 1], quiz = `#${m.id}-quiz`;
+  if (drill) {
+    const read = !rp ? quiet('#' + m.id, `อ่านบทที่ ${m.no}`) : rp.end ? '' : quiet(`#${rp.m.id}?s=${rp.target}`, `อ่านต่อ บทที่ ${rp.m.no} หัวข้อ ${rp.i + 1}`);
+    return (!px.passedAll ? big(m, quiz, `ทำโจทย์ต่อ ${name(m)}`, `ถูกแล้ว ${px.done} จาก ${px.total} ข้อ`)
+      : nx ? big(nx, '#' + nx.id, `ไปต่อ ${name(nx)}`, `ผ่านแบบฝึกหัด${name(m)} ครบทุกระดับแล้ว`)
+        : big(m, quiz, `ทบทวนแบบฝึกหัดบทที่ ${m.no}`, 'ผ่านแบบฝึกหัดบทสุดท้ายครบทุกระดับแล้ว')) + `<div class="home-acts">${read}${atom}</div>`;
+  }
+  if (rp.end) return (nx ? big(nx, '#' + nx.id, `ไปต่อ ${name(nx)}`, rp.all ? `อ่าน${name(m)} จบแล้ว` : `อ่านถึงท้าย${name(m)} แล้ว`) : big(m, quiz, `ทำแบบฝึกหัดบทที่ ${m.no}`, 'อ่านครบทุกหัวข้อของบทสุดท้ายแล้ว'))
     + `<div class="home-acts">${nx ? quiet(quiz, `ฝึกโจทย์บทที่ ${m.no}`) : ''}${atom}</div>`;
   return big(m, `#${m.id}?s=${rp.target}`, `อ่านต่อ หัวข้อ ${rp.i + 1} ${secTitle(rp.h)}`, name(m) + (rp.sub ? ' · ' + rp.sub : ''))
     + `<div class="home-acts">${m === MODS[0] ? '' : quiet('#mech', 'เริ่มบทที่ 1')}${atom}</div>`;
@@ -112,7 +132,7 @@ function renderHome() {
     const t = PracticeUI.progressText(m.id), r = readOf(m);
     // a progress badge only once the learner has started; nine identical 'not started' pills say nothing
     const badge = /^\d/.test(t) ? `<span class="badge mono" title="แบบฝึกหัดที่ทำถูก">${t}</span>` : '';
-    const bar = r.read ? `<span class="pick-bar" role="img" aria-label="อ่านถึงหัวข้อ ${r.read} จาก ${r.n}" title="อ่านถึงหัวข้อ ${r.read} จาก ${r.n}"><i style="width:${(100 * r.read / r.n).toFixed(1)}%;background:${m.acc}"></i></span>` : '';
+    const bar = r.read ? `<span class="pick-bar" role="img" aria-label="อ่านแล้ว ${r.read} จาก ${r.n} หัวข้อ" title="อ่านแล้ว ${r.read} จาก ${r.n} หัวข้อ"><i style="width:${(100 * r.read / r.n).toFixed(1)}%;background:${m.acc}"></i></span>` : '';
     return `<a class="pick compact" href="#${m.id}">
       <span class="ic" style="background:${m.soft};color:${m.acc}">${ICONS[m.id]}</span>
       <span class="flex-1 min-w-0"><span class="t block">${m.title}<span class="en">${m.en}</span></span><span class="s block truncate"><span class="mins">~${chapterMins(m.id)} นาที</span> · ${m.sub}</span></span>
@@ -121,7 +141,7 @@ function renderHome() {
   };
   const lists = GROUPS.map(g => `<div class="grp">${g.title}<span>${g.en}</span></div>
       <div class="flex flex-col gap-2.5">${MODS.filter(m => m.group === g.id).map(pick).join('')}</div>`).join('');
-  const rp = resumePoint();
+  const rp = resumePoint(), px = practicePoint(), known = rp || px;
   const sq = sampleQuestion(), sm = MODS.find(x => x.id === SAMPLE.ch);
   const sample = sq ? `<section class="tryq" aria-labelledby="tryqH" style="--macc:${sm.acc};--msoft:${sm.soft}">
       <h2 class="tryq-h" id="tryqH">ลองทายก่อนอ่าน</h2>
@@ -138,10 +158,10 @@ function renderHome() {
         <h1>เห็นฟิสิกส์<br>ก่อน<span class="soft">จำสูตร</span></h1>
         <button class="atom-btn" id="heroAtom" aria-label="คลิกเพื่อย้อนชมกำเนิดจักรวาล" title="คลิกเพื่อย้อนชมกำเนิดจักรวาล"><span class="atom-tip">${matchMedia('(hover:none)').matches ? 'แตะอะตอมเพื่อย้อนสู่กำเนิดจักรวาล' : 'คลิกอะตอมเพื่อย้อนสู่กำเนิดจักรวาล'}</span></button>
       </div>
-      ${rp ? '' : `<p class="home-lead">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเปิดด้วยคำถามให้ทายก่อนอ่าน และทุกบทมีแบบจำลองสามมิติให้ปรับค่าแล้วดูผลด้วยตาตัวเอง บทเรียนใช้ภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์แนว TPAT3 ทีละระดับ พร้อมเฉลยที่อธิบายเหตุผล</p>`}
-      ${homeActions(rp)}
+      ${known ? '' : `<p class="home-lead">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเปิดด้วยคำถามให้ทายก่อนอ่าน และทุกบทมีแบบจำลองสามมิติให้ปรับค่าแล้วดูผลด้วยตาตัวเอง บทเรียนใช้ภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์แนว TPAT3 ทีละระดับ พร้อมเฉลยที่อธิบายเหตุผล</p>`}
+      ${homeActions(rp, px)}
     </div>
-    ${rp ? chapters + sample : sample + chapters}
+    ${known ? chapters + sample : sample + chapters}
   </div>
   <footer class="border-t border-[var(--line)]"><div class="wrap py-8 text-[13px] text-[var(--muted)] flex flex-wrap gap-x-6 gap-y-2">
     <span>ค่าคงที่อ้างอิง CODATA 2022 (NIST)</span></div></footer>`;
@@ -193,9 +213,9 @@ function renderModule(m, tab, opts) {
   pickBtn.onclick = e => { e.stopPropagation(); openSheet(sheet.hidden); };
   sheet.onclick = e => { if (e.target === sheet || e.target.closest('a')) openSheet(false); };
   const tv = $('#tabview');
-  if (tab === 'learn') renderLecture(tv, m, opts.sec);
+  if (tab === 'learn') renderLecture(tv, m, opts.sec, opts.back);
   else if (tab === 'sim') renderSim(tv, m, opts);
-  else PracticeUI.render(tv, m);
+  else PracticeUI.render(tv, m, opts.item);
 }
 
 /* chapter picker (the top-bar chapter nav is hidden below 1280 px): every chapter with its progress */
@@ -284,8 +304,8 @@ function practiceLine(m) {
 }
 
 /* ── lecture ── */
-let lecObs = null, rescrollT = null, cancelRescroll = null;
-function renderLecture(tv, m, sec) {
+let lecObs = null, rescrollT = null, cancelRescroll = null, onJump = null;   // onJump: a link is about to move the open lecture
+function renderLecture(tv, m, sec, back) {
   const tpl = document.getElementById('lec-' + m.id);
   tv.innerHTML = `<div class="lec-grid"><aside class="toc"><div class="kicker">ในบทนี้</div><div id="tocl"></div></aside>
     <article class="lec" id="lec"><h1>${m.title}</h1></article></div>`;
@@ -336,12 +356,31 @@ function renderLecture(tv, m, sec) {
     const a = e.target.closest('a[data-t]'); if (!a) return;
     e.preventDefault(); openMenu(false);
     history.replaceState(null, '', a.getAttribute('href'));
+    onJump();
     document.getElementById(a.dataset.t).scrollIntoView({ behavior: 'smooth' });
   };
   $('#tocl').onclick = jump; secmenu.onclick = jump;
   tv.querySelector('.secbar').onkeydown = e => { if (e.key === 'Escape' && !secmenu.hidden) { openMenu(false); secbtn.focus(); } };
   // the current section is the last heading above the upper third of the screen, in either scroll direction
-  let shown = -1, raf = 0;
+  // what is remembered is reading, not looking something up: a link that moves the page records nothing until the learner
+  // scrolls on from where it landed, and only a section scrolled out of the end of counts as read
+  let shown = -1, raf = 0, at = 0, noted = '', landY = 0, jumping = false, jumpT = 0;
+  const land = () => { jumping = false; landY = scrollY; at = now; };
+  let now = 0;
+  onJump = wait => { jumping = true; clearTimeout(jumpT); jumpT = setTimeout(land, wait || 700); };
+  const note = (i, sub, key) => {
+    if (back || jumping || key === noted) return;                       // `back`: here from a question, to review
+    if (landY !== null) { if (Math.abs(scrollY - landY) < 24) return; landY = null; }
+    noted = key;
+    store.set('last_ch', m.id); store.set('read_t', Date.now());
+    if (i < hs.length) { store.set('sec_' + m.id, hs[i].id); store.set('sub_' + m.id, sub ? sub.h.id : ''); }
+    const read = readSections(m);
+    if (i === at + 1 && !read.includes(hs[at].id)) read.push(hs[at].id);
+    store.set('read_' + m.id, read);
+    if (i === hs.length && at === hs.length - 1) store.set('end_' + m.id, true);      // through to the summary: home offers the next chapter
+    else if (i < hs.length - 1) store.set('end_' + m.id, false);
+    at = i;
+  };
   const sync = () => {
     raf = 0;
     let i = 0;
@@ -349,13 +388,9 @@ function renderLecture(tv, m, sec) {
     if (sum && sum.getBoundingClientRect().top <= innerHeight * 0.3) i = hs.length;   // the summary, after the last section
     const sub = i < hs.length ? subs.filter(x => x.sec === hs[i] && x.h.getBoundingClientRect().top <= innerHeight * 0.3).pop() : null;
     const key = i + (sub ? sub.h.id : '');
+    now = i;
+    if (shown === -1) land(); else note(i, sub, key);
     if (key === shown) return;
-    if (shown !== -1) {   // only once the learner scrolls: the first paint is not reading
-      store.set('last_ch', m.id);
-      store.set('max_' + m.id, Math.max(store.get('max_' + m.id, 0), Math.min(i + 1, hs.length)));   // the summary counts as all read
-      store.set('end_' + m.id, i === hs.length);   // stopped at the summary: home offers the next chapter
-      if (i < hs.length) { store.set('sec_' + m.id, hs[i].id); store.set('sub_' + m.id, sub ? sub.h.id : ''); }
-    }
     shown = key;
     const on = i < hs.length ? hs[i].id : 'sum';
     document.querySelectorAll('.toc a, .secmenu a').forEach(a => {
@@ -365,13 +400,17 @@ function renderLecture(tv, m, sec) {
     if (i < hs.length) { $('#sbN').textContent = `${i + 1}/${hs.length}`; $('#sbT').textContent = title(hs[i]); $('#sbM').textContent = `~${mins[i]} นาที`; }
     else { $('#sbN').textContent = 'สรุป'; $('#sbT').textContent = 'สูตรสำคัญ'; $('#sbM').textContent = ''; }
   };
-  const onScroll = () => { if (!raf) raf = requestAnimationFrame(sync); };
+  const onScroll = () => {
+    if (jumping) { clearTimeout(jumpT); jumpT = setTimeout(land, 160); }     // still moving
+    if (!raf) raf = requestAnimationFrame(sync);
+  };
   if (lecObs) lecObs.disconnect();
   window.addEventListener('scroll', onScroll, { passive: true });
-  lecObs = { disconnect() { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); } };
+  lecObs = { disconnect() { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); clearTimeout(jumpT); onJump = null; } };
   sync();
   if (typeof PracticeUI !== 'undefined') PracticeUI.enhanceWorked(art);
   typeset(art);
+  if (back) tv.insertAdjacentHTML('beforeend', `<a class="btn btn-primary px-return" href="#${m.id}-quiz?i=${back}"><span aria-hidden="true">←</span> กลับไปทำโจทย์ต่อ</a>`);
   if (sec) {
     goSection(sec);
     // again once MathJax has settled the layout, unless the user has moved on or started scrolling
@@ -386,7 +425,7 @@ document.addEventListener('click', e => {
   const menu = $('#secmenu');
   if (menu && !menu.hidden && !e.target.closest('.secbar')) { menu.hidden = true; $('#secbtn').setAttribute('aria-expanded', 'false'); }
 });
-function goSection(sec) { const h = document.querySelector('#lec #' + sec); if (h) h.scrollIntoView(); }   // h2 has scroll-margin-top (sticky header)
+function goSection(sec) { const h = document.querySelector('#lec #' + sec); if (h) { if (onJump) onJump(80); h.scrollIntoView(); } }   // h2 has scroll-margin-top (sticky header)
 // a link to the section of the lecture that is already open does not fire hashchange: just scroll
 document.addEventListener('click', e => {
   const a = e.target.closest && e.target.closest('a[href*="?s="]');

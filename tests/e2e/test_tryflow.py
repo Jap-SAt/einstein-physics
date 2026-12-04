@@ -151,7 +151,9 @@ async def test_practice_points_back_to_the_lesson():
         topics = await s.page.evaluate(TOPICS)
         await s.page.evaluate("() => { const a = __px.current().a; [...document.querySelectorAll('.opt')].find(o => +o.dataset.oi !== a).click(); document.querySelector('.px-check').click(); }")
         links = await s.page.evaluate(LINKS)
-        assert [h for h, _ in links] == ['#circuit?s=' + t for t in topics], (links, topics)
+        OPEN = "() => '&q=' + __px.current().id"                              # the lecture is told which question to come back to
+        q = await s.page.evaluate(OPEN)
+        assert [h for h, _ in links] == ['#circuit?s=' + t + q for t in topics], (links, topics)
         for (h, text), t in zip(links, topics):
             title = await s.page.evaluate(r"(t) => document.getElementById('lec-circuit').content.getElementById(t).textContent.replace(/^\d+/, '')", t)
             assert ('หัวข้อ %s' % t[1:]) in text and title in text, (text, title)
@@ -167,9 +169,10 @@ async def test_practice_points_back_to_the_lesson():
         topics = await s.page.evaluate(TOPICS)
         await s.page.fill('.px-in', '123456')
         await s.page.click('.px-check')
-        assert [h for h, _ in await s.page.evaluate(LINKS)] == ['#circuit?s=' + t for t in topics]
+        q = await s.page.evaluate(OPEN)
+        assert [h for h, _ in await s.page.evaluate(LINKS)] == ['#circuit?s=' + t + q for t in topics]
         await s.page.click('.px-solbtn')
-        assert [h for h, _ in await s.page.evaluate(LINKS)] == ['#circuit?s=' + t for t in topics]
+        assert [h for h, _ in await s.page.evaluate(LINKS)] == ['#circuit?s=' + t + q for t in topics]
         # following it opens the lecture at that section
         await s.page.click('.px-fb .px-review a')
         await s.page.wait_for_timeout(1500)

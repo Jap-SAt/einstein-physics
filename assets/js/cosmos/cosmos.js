@@ -32,6 +32,7 @@ const Cosmos = (() => {
     const s = {
       onClose: typeof options.onClose === 'function' ? options.onClose : () => { if (typeof route === 'function') route(true); },
       prevFocus: document.activeElement,
+      prevTheme: typeof Theme !== 'undefined' ? Theme.get() : null,
       prevOverflow: document.body.style.overflow,
       reducedMotion: prefersReducedMotion(),
       u: 0, playing: true, speed: 1, scrubbing: false, ended: false,
@@ -56,7 +57,7 @@ const Cosmos = (() => {
     s.end = buildEnd(s); root.appendChild(s.end);
     document.body.appendChild(root);
     document.body.style.overflow = 'hidden';
-    if (typeof Theme !== 'undefined') Theme.set('dark');   // after S is set: app.js ignores themechange while open
+    if (typeof Theme !== 'undefined') Theme.show('dark');   // after S is set: app.js ignores themechange while open
 
     try {
       s.vis = CosmosVisuals.create(s.ui.stage, {
@@ -86,6 +87,7 @@ const Cosmos = (() => {
   function close() {
     const s = S;
     if (!s) return;
+    if (s.prevTheme) Theme.show(s.prevTheme);   // while S is still set: app.js redraws the page once, in onClose
     S = null;
     cancelAnimationFrame(s.raf);
     s.timers.forEach(clearTimeout); s.timers.clear();
@@ -97,6 +99,8 @@ const Cosmos = (() => {
     document.body.style.overflow = s.prevOverflow;
     if (s.prevFocus && typeof s.prevFocus.focus === 'function' && document.contains(s.prevFocus)) s.prevFocus.focus({ preventScroll: true });
     s.onClose();
+    const again = s.prevFocus && s.prevFocus.id && document.getElementById(s.prevFocus.id);   // the page was redrawn: same control, new element
+    if (again && document.activeElement === document.body) again.focus({ preventScroll: true });
   }
 
   /* ── helpers ── */

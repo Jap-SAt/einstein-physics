@@ -183,7 +183,7 @@ async def test_rest_point_links_and_resume():
         assert r['bar'] <= r['top'] < r['bar'] + 120, r                    # not hidden under the sticky bars
         assert r['on'] == ['s5', 's5c'], r                                   # section and rest point both marked
         await s.page.evaluate("() => window.scrollBy(0, 40)")               # a little reading
-        await s.page.wait_for_timeout(300)
+        await s.page.wait_for_function("() => localStorage.einstein_sub_circuit === '\"s5c\"'", timeout=15000)
         await s.page.evaluate(GO, '#home')
         await s.page.evaluate(GO, '#circuit')
         r = await s.page.evaluate("() => { const a = document.querySelector('#lec .resume'); return a && [a.getAttribute('href'), a.textContent]; }")

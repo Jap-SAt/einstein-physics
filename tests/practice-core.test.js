@@ -234,3 +234,13 @@ test('instantiate resolves per-element hints and mistake values', () => {
   assert.deepEqual(PC.checkNumeric(16, x.answer, x.tol, x.mistakes), { ok: false, msg: 'twice' });
   assert.equal(typeof item.mistakes[0].value, 'function', 'item itself is not mutated');
 });
+
+test('passNeed is the smallest number of right answers that summarize calls passed', () => {
+  for (let total = 1; total <= 12; total++) {
+    const items = Array.from({ length: total }, (_, i) => ({ id: 'a-1-' + i, level: 1 }));
+    const passed = n => PC.summarize(items, { v: 1, items: Object.fromEntries(items.slice(0, n).map(it => [it.id, { s: 'ok' }])) })[0].passed;
+    const need = PC.passNeed(total);
+    assert.equal(passed(need), true);
+    assert.equal(passed(need - 1), false);
+  }
+});
