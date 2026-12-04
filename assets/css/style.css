@@ -358,7 +358,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
 }
 .nextcards a{display:block;padding:18px 20px;border-radius:14px;background:var(--msoft);text-decoration:none}
 .nextcards a b{display:block;font-size:16px}
-.nextcards a span{font-size:13.5px;color:var(--muted)}
+.nextcards a>span{font-size:13.5px;color:var(--muted)}
 
 /* ── simulation ── */
 .sim-wrap{display:grid;grid-template-columns:minmax(0,1fr) 350px;height:calc(100vh - 130px);min-height:540px}

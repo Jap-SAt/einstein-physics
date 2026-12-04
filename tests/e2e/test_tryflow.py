@@ -90,6 +90,39 @@ async def test_presets_set_up_the_experiment():
         await s.close()
 
 
+async def test_gas_does_what_the_lecture_says():
+    """Chapter 2's two tasks, done: twice as hot in the same room gives about twice the pressure; an insulated gas pressed to half
+    its volume warms by itself, by about 2^(2/3) as theory has it."""
+    s = await open_page('home')
+    SET = """([label, x]) => { const el = [...document.querySelectorAll('#panel .ctl')].find(c => c.querySelector('label') && c.querySelector('label').textContent.includes(label)).querySelector('input'); el.value = x; el.dispatchEvent(new Event('input', { bubbles: true })); }"""
+    BAR = "() => Object.fromEntries([...document.querySelectorAll('.sim-strip [data-k]')].map(e => [e.dataset.k, parseFloat(e.textContent)]))"
+    try:
+        heat, insulated = await try_links(s, 'thermo')
+        assert 'p=heat&' in heat and 'p=insulated&' in insulated, (heat, insulated)
+        await s.page.evaluate(GO, heat)
+        a = await s.page.evaluate(BAR)
+        assert set(a) == {'pm', 'v'}, a
+        lo = []
+        for _ in range(10):
+            lo.append((await s.page.evaluate(BAR))['pm']); await s.page.wait_for_timeout(700)
+        await s.page.evaluate(SET, ['อุณหภูมิ T', 600]); await s.page.wait_for_timeout(9000)
+        hi = []
+        for _ in range(10):
+            hi.append((await s.page.evaluate(BAR))['pm']); await s.page.wait_for_timeout(700)
+        assert 1.7 < (sum(hi) / sum(lo)) < 2.3, (lo, hi)
+        await s.page.evaluate(GO, insulated)
+        a = await s.page.evaluate(BAR)
+        assert set(a) == {'T', 'vrms'} and abs(a['T'] - 300) <= 1, a
+        await s.page.evaluate(SET, ['ตำแหน่งลูกสูบ', 5])
+        await s.page.wait_for_function("() => parseFloat(document.querySelector('#panel .ro [data-k=v]').textContent) <= 500", timeout=90000)
+        await s.page.wait_for_timeout(1000)
+        b = await s.page.evaluate(BAR)
+        assert 1.5 < b['T'] / a['T'] < 1.85, (a, b)
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
 async def test_try_link_task_travels_into_the_sim():
     """The sim shows the try link's own words as the task (less "in the simulation": we are in it), with the way back to its section."""
     s = await open_page('home')

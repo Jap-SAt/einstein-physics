@@ -6,7 +6,8 @@ from harness import open_page, run_tests
 MODS = ['mech', 'thermo', 'waves', 'estat', 'circuit', 'particle', 'em', 'atom', 'nuclear']
 GO = """async (h) => { location.hash = h; await new Promise(f => setTimeout(f, 900)); }"""
 LONG = {'estat', 'circuit'}                 # rest points in every section, each ending in "check your understanding"
-SUBBED = LONG | {'mech'}                    # chapter 1 has them too, one for each new idea
+SHOWN_FIRST = ['mech', 'thermo']            # chapters written so that something you know or can see comes before every formula
+SUBBED = LONG | set(SHOWN_FIRST)            # they have rest points too, one for each new idea
 
 
 async def test_every_section_opens_with_a_guess():
@@ -150,24 +151,26 @@ async def test_long_chapters_have_rest_points():
         await s.close()
 
 
-async def test_chapter_1_starts_from_something_you_know():
-    """The way in for someone new: in every section and rest point of chapter 1 there is an everyday event in plain words
-    before the first boxed formula, and the symbols it introduces come with how to read them."""
+async def test_something_you_know_before_every_formula():
+    """The way in for someone new: in every section and rest point there is an everyday event in plain words before the first
+    boxed formula, formulas are not piled into one block, and the symbols it introduces come with how to read them."""
     s = await open_page('mech')
     try:
-        r = await s.page.evaluate("""() => { const parts = [];
-            const tpl = document.getElementById('lec-mech').content;
+        for mod, n, reads in (('mech', 8, ('อ่านว่า ทีตา', 'ซิกมา', 'อ่านว่า มิว', 'อ่านว่า เดลตา')), ('thermo', 10, ('อ่านว่า โร', 'อ่านว่า อีตา'))):
+            r = await s.page.evaluate("""(mod) => { const parts = [];
+            const tpl = document.getElementById('lec-' + mod).content;
             for (const h of tpl.querySelectorAll('h2, h3.sub')) { let plain = 0, eq = false;
                 for (let el = h.nextElementSibling; el && !el.matches('h2, h3.sub, .sumbox'); el = el.nextElementSibling) {
                     if (el.matches('.eq')) { eq = true; break; }
                     if (el.matches('p, ul') && !el.querySelector('a.try')) plain += el.textContent.replace(/\\\\\\(.*?\\\\\\)/g, '').trim().length; }
                 parts.push([h.id, plain, eq]); }
-            return { parts, text: tpl.textContent }; }""")
-        with_eq = [p for p in r['parts'] if p[2]]
-        assert len(with_eq) >= 8, r['parts']
-        assert all(p[1] >= 130 for p in with_eq), with_eq
-        for how in ('อ่านว่า ทีตา', 'ซิกมา', 'อ่านว่า มิว', 'อ่านว่า เดลตา'):
-            assert r['text'].count(how) == 1, how
+            return { parts, text: tpl.textContent, most: Math.max(...[...tpl.querySelectorAll('.eq')].map(e => e.textContent.split('\\\\[').length - 1)) }; }""", mod)
+            with_eq = [p for p in r['parts'] if p[2]]
+            assert len(with_eq) >= n, (mod, r['parts'])
+            assert all(p[1] >= 130 for p in with_eq), (mod, with_eq)
+            assert r['most'] <= 3, (mod, r['most'])
+            for how in reads:
+                assert r['text'].count(how) == 1, (mod, how)
         assert not s.errors, s.errors
     finally:
         await s.close()

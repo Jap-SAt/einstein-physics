@@ -1,6 +1,9 @@
 /* ─────────── Sim : ideal gas in a box with a piston (บทที่ 02 อุณหพลศาสตร์) ───────────
-   Hard-sphere-free point particles bounce elastically off the walls. Pressure is measured from the
-   momentum delivered to the walls and compared with kinetic theory  P = N m⟨v²⟩ / 3V.
+   Point particles bounce elastically off the walls. Pressure is measured from the momentum delivered to the walls and
+   compared with kinetic theory  P = N m⟨v²⟩ / 3V. Each also meets a neighbour about 3 times a second: the pair's relative
+   velocity turns to a random direction (energy and momentum kept), so work done by the piston, which only pushes up and
+   down, is shared by all three directions as in a real gas. Insulated, the piston moves at 0.5 units/s, a quarter of the
+   molecules' speed along one axis: half the volume then gives T × 1.6–1.75 (the slow limit is 2^(2/3) = 1.59).
    Visual speed scale: per-component σ = 2.0·√(T/300 K)·√(28/M) units/s, so N₂ at 300 K has σ = 2. */
 function simGas(host, U) {
   const { world } = host;
@@ -20,6 +23,9 @@ function simGas(host, U) {
       vel[i * 3] = gauss() * s; vel[i * 3 + 1] = gauss() * s; vel[i * 3 + 2] = gauss() * s;
     }
     measure();
+    const f = Math.sqrt(st.T / Tm);                       // a few hundred random speeds never average to exactly T
+    for (let i = 0; i < MAXN * 3; i++) vel[i] *= f;
+    measure();
     Pm = st.N * (st.M / 28) * v2 / 3 / (L * L * st.H);   // start the running average at the theory value
   }
   const dark = isDark();
@@ -36,6 +42,22 @@ function simGas(host, U) {
   const dummy = new THREE.Object3D(), cSlow = new THREE.Color(0x3a6fd9), cFast = new THREE.Color(0xe8743b), cTmp = new THREE.Color();
   let Pm = 0, Tm = 300, v2 = 0;
 
+  let due = 0;
+  function collide(dt) {
+    due += st.N * 3 * dt / 2;
+    while (due >= 1) {
+      due--;
+      const i = Math.floor(rnd() * st.N) * 3; let j = -1, best = Infinity;
+      for (let k = 0; k < st.N * 3; k += 3) {
+        if (k === i) continue;
+        const dx = pos[k] - pos[i], dy = pos[k + 1] - pos[i + 1], dz = pos[k + 2] - pos[i + 2], d = dx * dx + dy * dy + dz * dz;
+        if (d < best) { best = d; j = k; }
+      }
+      const g = Math.hypot(vel[i] - vel[j], vel[i + 1] - vel[j + 1], vel[i + 2] - vel[j + 2]) / 2;
+      const z = 2 * rnd() - 1, a = 6.28318 * rnd(), r = Math.sqrt(1 - z * z), n = [r * Math.cos(a), z, r * Math.sin(a)];
+      for (let k = 0; k < 3; k++) { const c = (vel[i + k] + vel[j + k]) / 2; vel[i + k] = c + g * n[k]; vel[j + k] = c - g * n[k]; }
+    }
+  }
   function measure() {
     let s = 0; for (let i = 0; i < st.N * 3; i++) s += vel[i] * vel[i];
     v2 = s / st.N; Tm = 300 * (st.M / 28) * (v2 / 3) / 4;
@@ -50,16 +72,16 @@ function simGas(host, U) {
     st.M = Mn;
   });
   U.group('กระบวนการ');
-  U.seg({ value: 'iso', options: [['iso', 'ควบคุมอุณหภูมิ'], ['adi', 'หุ้มฉนวน (Q = 0)']] }, v => {
+  const modeBox = U.seg({ value: 'iso', options: [['iso', 'ควบคุมอุณหภูมิ'], ['adi', 'หุ้มฉนวน (Q = 0)']] }, v => {
     st.mode = v; if (tSlider) { tSlider.disabled = v === 'adi'; if (v === 'iso') tSlider.setValue(Math.round(Tm / 10) * 10); }
   });
   tSlider = U.slider({ label: 'อุณหภูมิ T (เมื่อควบคุม)', min: 100, max: 1000, step: 10, value: 300, fmt: x => x + ' K' }, x => { st.T = x; });
-  U.slider({ label: 'ตำแหน่งลูกสูบ (ปริมาตร)', min: 4, max: 16, step: 0.1, value: 10, fmt: x => (x * L * L).toFixed(0) + ' หน่วย³' }, x => { st.Ht = x; });
+  const hSlider = U.slider({ label: 'ตำแหน่งลูกสูบ (ปริมาตร)', min: 4, max: 16, step: 0.1, value: 10, fmt: x => (x * L * L).toFixed(0) + ' หน่วย³' }, x => { st.Ht = x; });
   U.seg({ label: 'จำนวนโมเลกุล N', value: '200', options: [['60', '60'], ['200', '200'], ['400', '400']] }, v => { st.N = +v; mesh.count = st.N; init(); });
   U.html('<div class="ctl-row" style="margin-top:16px"><label>การกระจายอัตราเร็ว (แมกซ์เวลล์–โบลตซ์มันน์)</label></div>');
   cv = U.html('<canvas class="chart" style="height:150px"></canvas>');
   U.html('<div class="legend"><span><i style="background:#c0396b"></i>จำนวนจากการจำลอง</span><span><i style="background:#a19d94"></i>เส้นทฤษฎี</span><span><i style="background:#3a6fd9"></i>ช้า</span><span><i style="background:#e8743b"></i>เร็ว</span></div>');
-  RO = U.readouts('ค่าทางฟิสิกส์ (แก๊สจริง)', [['T', 'อุณหภูมิ T'], ['vrms', 'v_rms = √(3RT/M)'], ['ek', 'Eₖ เฉลี่ย = 3/2 kT'], ['tv', 'T·V^(2/3) (คงที่เมื่อ Q = 0)']], [['T', 'T'], ['vrms', 'v<sub>rms</sub>'], ['ek', 'Eₖ']]);
+  RO = U.readouts('ค่าทางฟิสิกส์ (แก๊สจริง)', [['T', 'อุณหภูมิ T'], ['vrms', 'v_rms = √(3RT/M)'], ['ek', 'Eₖ เฉลี่ย = 3/2 kT'], ['tv', 'T·V<sup>2/3</sup> (เกือบคงที่เมื่อ Q = 0)']], [['T', 'T'], ['vrms', 'v<sub>rms</sub>'], ['ek', 'Eₖ']]);
   LIVE = U.readouts('ในการจำลอง', [['pm', 'P จากการชนผนัง'], ['pt', 'P = Nm⟨v²⟩/3V'], ['ratio', 'อัตราส่วน (ควร ≈ 1)'], ['v', 'ปริมาตร V']]);
   U.note('ลองโหมด “หุ้มฉนวน” แล้วกดลูกสูบลงเร็ว ๆ: แก๊สร้อนขึ้นเองเพราะได้รับงาน (Q = ΔU + W, Q = 0) · แก๊สในภาพเป็นอนุภาคจุด จึงเทียบกับ γ = 5/3 ของแก๊สอะตอมเดี่ยว');
   init(); mesh.count = st.N;
@@ -84,7 +106,7 @@ function simGas(host, U) {
 
   let acc = 1;
   host.onUpdate(dt => {
-    const dH = Math.max(-3 * dt, Math.min(3 * dt, st.Ht - st.H));
+    const pace = st.mode === 'adi' ? 0.5 : 3, dH = Math.max(-pace * dt, Math.min(pace * dt, st.Ht - st.H));
     st.Vp = dt > 0 ? dH / dt : 0; st.H += dH;
     const m = st.M / 28, A = 2 * L * L + 4 * L * st.H;
     let imp = 0;
@@ -105,6 +127,7 @@ function simGas(host, U) {
           }
         }
       }
+      collide(dt);
       measure();
       if (st.mode === 'iso' && Tm > 0) {                    // heat bath gently pulls T toward the setting
         const f = 1 + (Math.sqrt(st.T / Tm) - 1) * Math.min(1, dt * 2.5);
@@ -140,5 +163,16 @@ function simGas(host, U) {
       drawHist();
     }
   });
-  return { toggle() { st.play = !st.play; return st.play; } };
+  return {
+    // lecture "try" links: heat the gas with the piston still, or press an insulated one; the bar in view holds the two numbers to watch
+    preset(name) {
+      if (name !== 'heat' && name !== 'insulated') return false;
+      modeBox.querySelector('button[data-v="' + (name === 'heat' ? 'iso' : 'adi') + '"]').click();
+      hSlider.setValue(10);
+      if (name === 'heat') { tSlider.setValue(300); U.strip(LIVE, [['pm', 'P'], ['v', 'V']]); }
+      else U.strip(RO, [['T', 'T'], ['vrms', 'v<sub>rms</sub>']]);
+      return true;
+    },
+    toggle() { st.play = !st.play; return st.play; }
+  };
 }

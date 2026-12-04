@@ -489,7 +489,7 @@ async def test_desktop_key_values_head_the_panel():
         assert abs(r['strip'][0] - r['panel'][0]) < 1 and abs(r['strip'][2] - r['panel'][1]) < 1, r   # right above the panel, same column
         assert r['key'] == 'static' and 'R' in r['text'] and 'A' in r['text'], r
         await s.page.click('.sim-strip')
-        await s.page.wait_for_timeout(900)
+        await s.page.wait_for_function("() => document.querySelector('.ro-key').getBoundingClientRect().top - document.querySelector('#panel').getBoundingClientRect().top < 40", timeout=15000)      # a smooth scroll takes as long as the machine needs
         r = await s.page.evaluate("""() => { const k = document.querySelector('.ro-key').getBoundingClientRect(), pn = document.querySelector('#panel');
             return { off: k.top - pn.getBoundingClientRect().top, scrolled: pn.scrollTop, page: scrollY }; }""")
         assert 0 <= r['off'] < 40 and r['scrolled'] > 0 and r['page'] == 0, r
