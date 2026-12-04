@@ -6,7 +6,7 @@ from harness import open_page, run_tests
 MODS = ['mech', 'thermo', 'waves', 'estat', 'circuit', 'particle', 'em', 'atom', 'nuclear']
 GO = """async (h) => { location.hash = h; await new Promise(f => setTimeout(f, 900)); }"""
 LONG = {'estat', 'circuit'}                 # rest points in every section, each ending in "check your understanding"
-SHOWN_FIRST = ['mech', 'thermo']            # chapters written so that something you know or can see comes before every formula
+SHOWN_FIRST = ['mech', 'thermo', 'waves']            # chapters written so that something you know or can see comes before every formula
 SUBBED = LONG | set(SHOWN_FIRST)            # they have rest points too, one for each new idea
 
 
@@ -156,7 +156,8 @@ async def test_something_you_know_before_every_formula():
     boxed formula, formulas are not piled into one block, and the symbols it introduces come with how to read them."""
     s = await open_page('mech')
     try:
-        for mod, n, reads in (('mech', 8, ('อ่านว่า ทีตา', 'ซิกมา', 'อ่านว่า มิว', 'อ่านว่า เดลตา')), ('thermo', 10, ('อ่านว่า โร', 'อ่านว่า อีตา'))):
+        for mod, n, reads in (('mech', 8, ('อ่านว่า ทีตา', 'ซิกมา', 'อ่านว่า มิว', 'อ่านว่า เดลตา')), ('thermo', 10, ('อ่านว่า โร', 'อ่านว่า อีตา')),
+                              ('waves', 11, ('อ่านว่า แลมบ์ดา',))):
             r = await s.page.evaluate("""(mod) => { const parts = [];
             const tpl = document.getElementById('lec-' + mod).content;
             for (const h of tpl.querySelectorAll('h2, h3.sub')) { let plain = 0, eq = false;

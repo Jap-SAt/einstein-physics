@@ -19,9 +19,11 @@ function simRipple(host, U) {
   const srcMat = new THREE.MeshStandardMaterial({ color: 0x1f7fb8, roughness: 0.35 });
   const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 20, 14), srcMat), s2 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 20, 14), srcMat);
   world.add(s1, s2);
-  const l1 = makeLabel('S₁', '#1f7fb8', 1.3), l2 = makeLabel('S₂', '#1f7fb8', 1.3); world.add(l1, l2);
+  // the three names are what the readouts talk about: big enough for a phone, in ink rather than blue on blue water, never under a wave
+  const name = (t, c) => { const l = makeLabel(t, c, 2.3); l.material.depthTest = false; l.renderOrder = 5; world.add(l); return l; };
+  const ink = dark ? '#ffffff' : '#0d2438', l1 = name('S₁', ink), l2 = name('S₂', ink);
   const probeM = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.3, 16), new THREE.MeshStandardMaterial({ color: 0xd0602a })); probeM.rotation.x = Math.PI; world.add(probeM);
-  const pl = makeLabel('P', '#d0602a', 1.3); world.add(pl);
+  const pl = name('P', dark ? '#ffb48a' : '#8a2f06');
   const nodal = new THREE.Group(); world.add(nodal);
 
   function buildLines() {
@@ -52,8 +54,8 @@ function simRipple(host, U) {
   let RO = null, LIVE = null;
   function refresh() {
     s1.position.set(-st.d / 2, 0.6, 0); s2.position.set(st.d / 2, 0.6, 0); s2.visible = l2.visible = st.two;
-    l1.position.set(-st.d / 2, 2.2, 0); l2.position.set(st.d / 2, 2.2, 0);
-    probeM.position.set(st.probe.x, 2.2, st.probe.z); pl.position.set(st.probe.x, 3.6, st.probe.z);
+    l1.position.set(-st.d / 2, 2.7, 0); l2.position.set(st.d / 2, 2.7, 0);
+    probeM.position.set(st.probe.x, 2.2, st.probe.z); pl.position.set(st.probe.x, 4.6, st.probe.z);
     buildLines();
     if (!RO) return;
     const f = V / st.lam, lc = lineCounts();
@@ -67,10 +69,10 @@ function simRipple(host, U) {
 
   U.head('การแทรกสอดของคลื่นผิวน้ำจากสองแหล่ง', 'แหล่งกำเนิดอาพันธ์ · 1 หน่วยในภาพ = 1 cm · แตะหรือคลิกผิวน้ำเพื่อย้ายจุด P');
   U.group('แหล่งกำเนิด');
-  U.seg({ value: 'two', options: [['one', 'แหล่งเดียว'], ['two', 'สองแหล่ง']] }, v => { st.two = v === 'two'; refresh(); });
-  U.slider({ label: 'ความยาวคลื่น λ', min: 1.5, max: 8, step: 0.1, value: 4, fmt: x => x.toFixed(1) + ' cm' }, x => { st.lam = x; refresh(); });
-  U.slider({ label: 'ระยะห่างแหล่ง d', min: 2, max: 20, step: 0.1, value: 10, fmt: x => x.toFixed(1) + ' cm' }, x => { st.d = x; refresh(); });
-  U.slider({ label: 'เฟสของ S₂ เทียบ S₁ (φ)', min: 0, max: 360, step: 5, value: 0, fmt: x => x + '°' }, x => { st.phi = x * Math.PI / 180; refresh(); });
+  const srcBox = U.seg({ value: 'two', options: [['one', 'แหล่งเดียว'], ['two', 'สองแหล่ง']] }, v => { st.two = v === 'two'; refresh(); });
+  const lamSlider = U.slider({ label: 'ความยาวคลื่น λ', min: 1.5, max: 8, step: 0.1, value: 4, fmt: x => x.toFixed(1) + ' cm' }, x => { st.lam = x; refresh(); });
+  const dSlider = U.slider({ label: 'ระยะห่างแหล่ง d', min: 2, max: 20, step: 0.1, value: 10, fmt: x => x.toFixed(1) + ' cm' }, x => { st.d = x; refresh(); });
+  const phiSlider = U.slider({ label: 'เฟสของ S₂ เทียบ S₁ (φ)', min: 0, max: 360, step: 5, value: 0, fmt: x => x + '°' }, x => { st.phi = x * Math.PI / 180; refresh(); });
   U.slider({ label: 'แอมพลิจูด', min: 0.3, max: 1.6, step: 0.05, value: 1, fmt: x => x.toFixed(2) + ' cm' }, x => { st.A = x; });
   U.check('แสดงแนวบัพ (หักล้าง)', true, v => { st.lines = v; refresh(); });
   RO = U.readouts('ค่าของคลื่น', [['lam', 'ความยาวคลื่น λ'], ['f', 'ความถี่ f = v/λ'], ['v', 'อัตราเร็ว v'], ['d', 'd / λ'], ['nn', 'จำนวนแนวบัพ'], ['na', 'จำนวนแนวปฏิบัพ']], [['lam', 'λ'], ['d', 'd/λ'], ['nn', 'แนวบัพ']]);
@@ -138,6 +140,15 @@ function simRipple(host, U) {
     }
   });
   return {
+    // lecture "try" links: one source, change λ and watch f and v; or two sources, move P and watch how far apart the paths are
+    preset(name) {
+      if (name !== 'speed' && name !== 'probe') return false;
+      srcBox.querySelector('button[data-v="' + (name === 'speed' ? 'one' : 'two') + '"]').click();
+      lamSlider.setValue(name === 'speed' ? 3 : 4);
+      if (name === 'speed') U.strip(RO, [['lam', 'λ'], ['f', 'f'], ['v', 'v']]);
+      else { dSlider.setValue(10); phiSlider.setValue(0); U.strip(LIVE, [['drl', 'ผลต่าง'], ['amp', 'แอมพลิจูด']]); }
+      return true;
+    },
     toggle() { st.play = !st.play; return st.play; },
     dispose() { renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp); }
   };

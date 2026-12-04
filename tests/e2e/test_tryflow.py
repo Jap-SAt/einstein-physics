@@ -123,6 +123,36 @@ async def test_gas_does_what_the_lecture_says():
         await s.close()
 
 
+async def test_waves_do_what_the_lecture_says():
+    """Chapter 3's two tasks, done on a phone: a longer wave has a lower frequency and the same speed; P on the middle line is
+    strong and P on a dashed line is weak, and the bar in view shows both numbers."""
+    s = await open_page('home', viewport=(390, 844))
+    SET = """([label, x]) => { const el = [...document.querySelectorAll('#panel .ctl')].find(c => c.querySelector('label') && c.querySelector('label').textContent.includes(label)).querySelector('input'); el.value = x; el.dispatchEvent(new Event('input', { bubbles: true })); }"""
+    BAR = "() => Object.fromEntries([...document.querySelectorAll('.sim-strip [data-k]')].map(e => [e.dataset.k, parseFloat(e.textContent.replace('≈', ''))]))"
+    try:
+        speed, probe = await try_links(s, 'waves')
+        assert 'p=speed&' in speed and 'p=probe&' in probe, (speed, probe)
+        await s.page.evaluate(GO, speed)
+        assert await s.page.evaluate(BAR) == {'lam': 3, 'f': 2, 'v': 6}
+        await s.page.evaluate(SET, ['ความยาวคลื่น', 6])
+        await s.page.wait_for_function("() => document.querySelector('.sim-strip [data-k=lam]').textContent.startsWith('6')", timeout=15000)
+        assert await s.page.evaluate(BAR) == {'lam': 6, 'f': 1, 'v': 6}
+        await s.page.evaluate(GO, probe)
+        await s.page.wait_for_function("() => /[0-9]/.test(document.querySelector('.sim-strip [data-k=amp]').textContent)", timeout=15000)
+        assert set(await s.page.evaluate(BAR)) == {'drl', 'amp'}
+        box = await s.page.evaluate("() => { const r = document.querySelector('#stage canvas').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }")
+        seen = []
+        for k in range(14):                                                           # walk P sideways from the middle line
+            await s.page.mouse.click(box[0] + box[2] * (0.5 + 0.02 * k), box[1] + box[3] * 0.62); await s.page.wait_for_timeout(500)
+            r = await s.page.evaluate(BAR); seen.append((r['drl'], r['amp']))
+        assert seen[0][0] < 0.05 and seen[0][1] > 1.95, seen                          # equally far from both: as strong as it gets
+        near = min(seen, key=lambda x: abs(x[0] - 0.5))
+        assert abs(near[0] - 0.5) < 0.15 and near[1] < 1.0, seen                      # half a wavelength further: they cancel
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
 async def test_try_link_task_travels_into_the_sim():
     """The sim shows the try link's own words as the task (less "in the simulation": we are in it), with the way back to its section."""
     s = await open_page('home')
