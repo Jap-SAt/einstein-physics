@@ -159,7 +159,7 @@ function simGas(host, U) {
       LIVE.pt.textContent = Pth.toFixed(3);
       LIVE.ratio.textContent = Pth > 0 ? (Pm / Pth).toFixed(3) : '—';
       LIVE.v.textContent = V.toFixed(0) + ' หน่วย³';
-      if (st.mode === 'adi' && tSlider) tSlider.previousElementSibling.querySelector('.ctl-val').textContent = Tm.toFixed(0) + ' K (วัดได้)';
+      if (st.mode === 'adi' && tSlider) tSlider.show(Tm.toFixed(0) + ' K (วัดได้)');
       drawHist();
     }
   });

@@ -140,6 +140,12 @@ function simRipple(host, U) {
     }
   });
   return {
+    // from the keyboard: arrows move P, and what is said is what the water does there
+    keys: {
+      hint: 'ลูกศร: เลื่อนจุด P',
+      move(dx, dz) { const c = v => Math.max(-SIZE / 2, Math.min(SIZE / 2, Math.round(v * 2) / 2)); st.probe.set(c(st.probe.x + dx / 2), 0, c(st.probe.z + dz / 2)); refresh(); },
+      say: () => st.two ? `จุด P ผลต่างทางเดิน ${LIVE.drl.textContent} ${LIVE.type.textContent} แอมพลิจูด ${LIVE.amp.textContent}` : LIVE.type.textContent
+    },
     // lecture "try" links: one source, change λ and watch f and v; or two sources, move P and watch how far apart the paths are
     preset(name) {
       if (name !== 'speed' && name !== 'probe') return false;

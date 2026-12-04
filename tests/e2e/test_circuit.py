@@ -16,7 +16,7 @@ async def test_home_order():
         assert by['particle'][1] == '06' and by['particle'][3] == 'field', by['particle']
         # grouped by what they are about: charges and fields are not modern physics, only atoms and nuclei are
         assert [m[3] for m in mods] == ['matter'] * 3 + ['field'] * 4 + ['modern'] * 2, mods
-        grp = await s.page.evaluate("() => [...document.querySelectorAll('.grp')].map(g => [g.firstChild.textContent, [...g.nextElementSibling.querySelectorAll('a.pick .no')].map(n => n.textContent)])")
+        grp = await s.page.evaluate("() => [...document.querySelectorAll('.grp')].map(g => [g.firstChild.textContent.trim(), [...g.nextElementSibling.querySelectorAll('a.pick .no')].map(n => n.textContent)])")
         assert grp == [['การเคลื่อนที่ ความร้อน และคลื่น', ['01', '02', '03']], ['ไฟฟ้าและแม่เหล็ก', ['04', '05', '06', '07']], ['ฟิสิกส์ยุคใหม่', ['08', '09']]], grp
         assert by['nuclear'][1] == '09', by['nuclear']
         sub = await s.page.evaluate("() => document.querySelector('a.pick[href=\"#circuit\"] .s').textContent.trim().replace(/^~\d+ นาที · /, '')")
@@ -444,7 +444,7 @@ async def test_document_title_names_the_chapter():
         assert 'อนุภาค' not in home and 'Einstein' in home, home
         await s.page.evaluate("() => { location.hash = '#circuit-sim'; }")
         await s.page.wait_for_timeout(400)
-        assert await s.page.title() == 'บทที่ 05 ไฟฟ้ากระแสและวงจร · Einstein'
+        assert await s.page.title() == 'การจำลอง บทที่ 05 ไฟฟ้ากระแสและวงจร · Einstein'
         await s.page.evaluate("() => { location.hash = '#home'; }")
         await s.page.wait_for_timeout(300)
         assert await s.page.title() == home

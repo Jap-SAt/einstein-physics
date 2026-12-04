@@ -76,7 +76,8 @@ const CosmosUI = (() => {
 
     /* events */
     let dragging = false, gridOn = false, labelsOn = false;
-    const onInput = () => { dragging = true; H.onScrub(parseFloat(range.value)); };
+    let tell = true;                        // the slider says the era and the time when either end of it moves them, not on every frame
+    const onInput = () => { dragging = true; tell = true; H.onScrub(parseFloat(range.value)); };
     const onChange = () => { if (dragging) { dragging = false; H.onScrubEnd(); } };
     range.addEventListener('input', onInput);
     range.addEventListener('change', onChange);
@@ -116,6 +117,7 @@ const CosmosUI = (() => {
         setText(hScale, (s.modelDependent ? '≈ ' : '') + scaleText(s.scale));
         if (hNote.hidden === !!s.modelDependent) hNote.hidden = !s.modelDependent;
         if (!dragging && Math.abs(parseFloat(range.value) - s.u) > 5e-5) range.value = String(s.u);   // property, not an attribute
+        if (tell && eraShown) { tell = false; setAttr(range, 'aria-valuetext', eraShown.title + ' ' + time); }
         setText(bPlay, s.playing ? '❚❚' : '▶');
         setAttr(bPlay, 'aria-pressed', s.playing ? 'true' : 'false');
         speedBtns.forEach(b => setAttr(b, 'aria-pressed', +b.dataset.speed === s.speed ? 'true' : 'false'));
@@ -126,7 +128,7 @@ const CosmosUI = (() => {
       showEra(era) {
         if (!era || era === eraShown) return;
         const first = !eraShown, now = performance.now(), quick = now - lastEraAt < QUICK_MS;   // scrubbing: swap, don't animate
-        eraShown = era; lastEraAt = now;
+        eraShown = era; lastEraAt = now; tell = true;
         clearTimeout(expertTimer);
         setText(hEra, era.title);
         cap.classList.remove('expert-on');                            // old fact fades out with its own text

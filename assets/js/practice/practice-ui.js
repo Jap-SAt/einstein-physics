@@ -158,9 +158,9 @@ var PracticeUI = (function () {
       var sub = r.todo === r.total ? (LEVEL_HOW[r.level] || lv.length + ' ข้อ') :
         'ถูกเอง ' + r.ok + ' · ใช้ตัวช่วย ' + r.okHelp + ' · ยังผิด ' + r.wrong + (r.seen ? ' · ดูวิธีทำ ' + r.seen : '') + ' · ยังไม่ทำ ' + r.todo;
       return '<div class="px-row' + (isRec ? ' rec' : '') + '" data-level="' + r.level + '">' +
-        '<div class="px-lhead"><span class="px-lname">ระดับ ' + r.level + ' · ' + LEVEL_NAMES[r.level] + '</span>' +
+        '<div class="px-lhead"><h2 class="px-lname">ระดับ ' + r.level + ' · ' + LEVEL_NAMES[r.level] + '</h2>' +
         (r.passed ? '<span class="px-pass">ผ่านแล้ว</span>' : '') + (isRec ? '<span class="px-rec">แนะนำ</span>' : '') + '<div class="px-sub">' + sub + '</div></div>' +
-        '<div class="px-dots" aria-label="ถูก ' + (r.ok + r.okHelp) + ' ยังผิด ' + r.wrong + (r.seen ? ' ดูวิธีทำ ' + r.seen : '') + ' ยังไม่ทำ ' + r.todo + '">' + dots + '</div>' +
+        '<div class="px-dots" role="img" aria-label="ถูก ' + (r.ok + r.okHelp) + ' ยังผิด ' + r.wrong + (r.seen ? ' ดูวิธีทำ ' + r.seen : '') + ' ยังไม่ทำ ' + r.todo + '">' + dots + '</div>' +
         '<span class="px-count mono">' + (r.ok + r.okHelp) + '/' + r.total + '</span>' +
         '<button class="btn btn-sm px-go ' + (isRec ? 'btn-primary' : 'btn-ghost') + '" aria-label="' + go + ' ระดับ ' + r.level + '">' + go + '</button></div>';
     }).join('');
@@ -172,7 +172,7 @@ var PracticeUI = (function () {
       : '<a class="btn btn-sm btn-primary" href="#home">กลับหน้าแรก</a>';
     if (touched) foot += '<button class="px-reset">ล้างความคืบหน้าบทนี้</button>';
 
-    cur.tv.innerHTML = '<div class="quiz px px-map">' +
+    cur.tv.innerHTML = '<div class="quiz px px-map"><h1 class="sr-only">แบบฝึกหัด ' + m.title + '</h1>' +
       '<p class="px-intro">เลือกระดับไหนก็ได้ ไม่ล็อก · ผ่านระดับเมื่อทำถูก 70% ของข้อในระดับ</p>' +
       (note ? '<div class="px-note">' + note + '</div>' : '') +
       '<div class="px-levels">' + rows + '</div>' +
@@ -230,9 +230,9 @@ var PracticeUI = (function () {
     cur.inst = inst; cur.st = st;
     var lvTag = s.label.indexOf('ระดับ') === 0 ? '' : '<span class="px-tag">ระดับ ' + it.level + '</span>';
     var body = it.type === 'mcq' ? mcqHTML(inst) : numHTML(inst, it);
-    cur.tv.innerHTML = '<div class="quiz px px-run">' +
+    cur.tv.innerHTML = '<div class="quiz px px-run"><h1 class="sr-only">แบบฝึกหัด ' + cur.m.title + ' ' + s.label + ' ข้อ ' + (s.idx + 1) + ' จาก ' + s.list.length + '</h1>' +
       '<div class="px-top"><button class="px-back">← แผนที่ระดับ</button><span class="mono px-pos">ข้อ ' + (s.idx + 1) + '/' + s.list.length + '</span></div>' +
-      '<div class="kicker">' + s.label + '</div><div class="qdots">' + sessionDots() + '</div>' +
+      '<div class="kicker">' + s.label + '</div><div class="qdots" aria-hidden="true">' + sessionDots() + '</div>' +
       '<div class="qcard px-item" data-id="' + it.id + '">' + lvTag + body + '</div></div>';
     cur.el = cur.tv.firstChild;
     q('.px-back').onclick = function () { toMap(); };
@@ -269,8 +269,8 @@ var PracticeUI = (function () {
   function mcqHTML(inst) {
     var order = inst.options.map(function (_, k) { return k; });
     for (var k = order.length - 1; k > 0; k--) { var j = Math.floor(Math.random() * (k + 1)), t = order[k]; order[k] = order[j]; order[j] = t; }
-    return '<div class="qtext px-q">' + inst.q + '</div><div class="px-opts">' +
-      order.map(function (oi, k) { return '<button class="opt" data-oi="' + oi + '" data-k="' + LETTERS[k] + '"><span class="k">' + LETTERS[k] + '</span><span>' + inst.options[oi].t + '</span></button>'; }).join('') +
+    return '<div class="qtext px-q" id="pxq">' + inst.q + '</div><div class="px-opts" role="group" aria-labelledby="pxq">' +
+      order.map(function (oi, k) { return '<button class="opt" aria-pressed="false" data-oi="' + oi + '" data-k="' + LETTERS[k] + '"><span class="k">' + LETTERS[k] + '</span> <span>' + inst.options[oi].t + '</span></button>'; }).join('') +
       '</div><div class="px-fb" aria-live="polite"></div>' +
       '<div class="px-actions"><span class="px-gap px-once">ตอบได้ครั้งเดียวต่อรอบ</span><button class="btn btn-primary px-check" disabled>ตรวจคำตอบ</button>' +
       '<button class="btn btn-primary px-next" hidden>' + nextLabel() + '</button></div>';
@@ -281,7 +281,7 @@ var PracticeUI = (function () {
     q('.px-opts').onclick = function (e) {
       var b = e.target.closest('.opt'); if (!b || st.done) return;
       st.pick = +b.dataset.oi;
-      opts.forEach(function (x) { x.classList.toggle('sel', x === b); });
+      opts.forEach(function (x) { x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', x === b); });
       q('.px-check').disabled = false;
     };
     q('.px-check').onclick = function () {
@@ -293,6 +293,7 @@ var PracticeUI = (function () {
         x.disabled = true; x.classList.remove('sel');
         var oi = +x.dataset.oi;
         if (oi === inst.a) x.classList.add('right'); else if (oi === st.pick) x.classList.add('wrong');
+        if (oi === inst.a) x.insertAdjacentHTML('beforeend', '<span class="sr-only">(คำตอบที่ถูก)</span>');
       });
       var fb = q('.px-fb');
       // a wrong pick: the red panel says why that choice fails; the right reasoning gets its own neutral box
@@ -312,8 +313,8 @@ var PracticeUI = (function () {
   /* ── numeric (levels 2–3): unlimited tries, hints, full solution, new numbers on level 2 ── */
   function numHTML(inst, it) {
     var n = inst.hints.length, text = inst.inputMode === 'text', earned = PC.isRight(statusOf(load(cur.m.id), it.id));
-    return '<div class="qtext px-q">' + inst.q + '</div>' +
-      '<div class="px-ans"><input class="px-in mono" type="text" inputmode="' + (text ? 'text' : 'decimal') + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="คำตอบ' + (inst.unit ? ' (' + esc(inst.unit) + ')' : '') + '">' +
+    return '<div class="qtext px-q" id="pxq">' + inst.q + '</div>' +
+      '<div class="px-ans"><input class="px-in mono" aria-describedby="pxq" type="text" inputmode="' + (text ? 'text' : 'decimal') + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="คำตอบ' + (inst.unit ? ' (' + esc(inst.unit) + ')' : '') + '">' +
       (inst.unit ? '<span class="px-unit">' + esc(inst.unit) + '</span>' : '') +
       '<button class="btn btn-primary px-check">ตรวจคำตอบ</button></div>' +
       (text ? '<div class="px-help">พิมพ์แบบ 2.1e-2 ได้</div>' : '') +

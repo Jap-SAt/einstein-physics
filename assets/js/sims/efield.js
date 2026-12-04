@@ -573,6 +573,30 @@ function simEField(host, U) {
   canvas.addEventListener('pointerleave', onLeave);
   window.addEventListener('blur', onBlur);
 
+  /* ── keyboard (the sim page wires the keys to the scene): arrows move P, Enter does what a tap at P does; on a charge it picks the
+     charge up, arrows then move it, Enter puts it down */
+  let held = -1;
+  const holding = () => held >= 0 && held === st.sel && !!st.charges[held];
+  const keys = {
+    hint: 'ลูกศร: เลื่อนจุดวัด P · Enter: วางประจุตามที่เลือกไว้ หรือยกประจุใต้ P · Delete: ลบประจุที่เลือก',
+    move(dx, dz) {
+      if (holding()) {
+        const c = st.charges[held]; moveCharge(held, c.x + dx * SNAP, c.z + dz * SNAP, true); syncSelUI();
+        say(`ประจุที่ ${held + 1} อยู่ที่ (${pStr(c.x)}, ${pStr(c.z)}) cm · Enter: วางลง`, false, true);
+      } else setProbe({ x: (Math.round(st.probe.x / SNAP) + dx) * SNAP, z: (Math.round(st.probe.z / SNAP) + dz) * SNAP });
+    },
+    press(k) {
+      if (k === 'Delete' || k === 'Backspace') { if (st.sel < 0) return false; held = -1; removeSel(); say('ลบประจุแล้ว'); return true; }
+      if (k !== 'Enter' && k !== ' ') return false;
+      if (holding()) { held = -1; say('วางประจุแล้ว'); return true; }
+      const i = st.locked ? -1 : nearest(st.probe.x, st.probe.z, 1.2);
+      const n = st.charges.length;
+      if (i < 0) { clickFloor(st.probe); if (st.charges.length > n) say(`วางประจุที่ ${n + 1} ${qStr(st.charges[n].q)} แล้ว · Enter อีกครั้ง: ยกไปวางที่อื่น`); }
+      else { select(i); held = i; say(`ยกประจุที่ ${i + 1} แล้ว · ลูกศร: ย้าย · Enter: วางลง`, false, true); }
+      return true;
+    }
+  };
+
   /* ── start ── */
   applyTheme();
   if (saved) { changed(false); syncLock(); } else preset('dipole');
@@ -664,6 +688,7 @@ function simEField(host, U) {
   };
 
   return {
+    keys,
     // lecture "try" links: #estat-sim?p=dipole, or dipole-mid (the probe already at the midpoint)
     preset(name) {
       if (name !== 'dipole' && name !== 'dipole-mid') return false;

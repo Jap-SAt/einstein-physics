@@ -20,6 +20,7 @@
   window.MathJax = {
     tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
     svg: { fontCache: 'global' },
+    options: { enableMenu: false },   // a formula is something to read: not a tab stop, and no English menu on Space
     startup: { typeset: false }
   };
 </script>
@@ -35,6 +36,7 @@
 </head>
 <body>
 
+<a class="skip" id="skip" href="#view">ข้ามไปที่เนื้อหา</a>
 <header class="topbar">
   <div class="wrap flex items-center h-16 gap-5">
     <a href="#home" class="brand" aria-label="หน้าแรก">
@@ -46,7 +48,7 @@
       </svg>
       Einstein
     </a>
-    <nav id="mainnav" class="hidden xl:flex items-center gap-0.5 ml-3"></nav>
+    <nav id="mainnav" aria-label="ทุกบท" class="hidden xl:flex items-center gap-0.5 ml-3"></nav>
     <div class="ml-auto flex items-center gap-2">
       <button id="themeBtn" class="icon-btn" title="สลับโหมดสว่าง / มืด" aria-label="สลับโหมดสว่าง / มืด">
         <svg class="moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -61,7 +63,7 @@
   <div id="readbar"></div>
 </header>
 
-<main id="view"></main>
+<main id="view" tabindex="-1"></main>
 
 <button id="focusExit" class="btn btn-primary btn-sm" style="position:fixed;right:20px;bottom:20px;z-index:50">ออกจากโหมดโฟกัส</button>
 

@@ -66,6 +66,12 @@ function makeHost(stage) {
     setHome(p, t, follow = true) { home.p.copy(p); home.t.copy(t); if (follow) { camera.position.copy(p); controls.target.copy(t); controls.update(); } },
     atHome() { return camera.position.distanceTo(home.p) + controls.target.distanceTo(home.t) <= 0.02 * home.p.distanceTo(home.t); },
     resetView() { camera.position.copy(home.p); controls.target.copy(home.t); controls.update(); },
+    // the view without a mouse: turn it (radians round, radians up) or bring it closer (f < 1) and farther
+    turn(round, up) {
+      const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+      s.theta += round; s.phi = Math.max(0.05, Math.min(Math.PI - 0.05, s.phi - up)); camera.position.setFromSpherical(s).add(controls.target);
+    },
+    zoom(f) { const o = camera.position.clone().sub(controls.target); camera.position.copy(controls.target).add(o.setLength(Math.max(controls.minDistance, Math.min(controls.maxDistance, o.length() * f)))); },
     onUpdate(f) { fn = f; },
     dispose() {
       cancelAnimationFrame(raf); ro.disconnect(); controls.dispose();
@@ -79,8 +85,8 @@ function makeHost(stage) {
 function makeUI(panel) {
   let uid = 0; const nid = () => 'u' + (++uid) + Math.random().toString(36).slice(2, 6);
   return {
-    head(t, s) { panel.insertAdjacentHTML('beforeend', `<div class="p-title">${t}</div>${s ? `<div class="p-sub">${s}</div>` : ''}`); },
-    group(t) { panel.insertAdjacentHTML('beforeend', `<div class="p-group">${t}</div>`); },
+    head(t, s) { panel.insertAdjacentHTML('beforeend', `<h1 class="p-title">${t}</h1>${s ? `<div class="p-sub">${s}</div>` : ''}`); },
+    group(t) { panel.insertAdjacentHTML('beforeend', `<h2 class="p-group">${t}</h2>`); },
     html(h) { panel.insertAdjacentHTML('beforeend', h); return panel.lastElementChild; },
     // note(h, more): h is always shown; optional `more` (details a learner may skip) folds behind "อ่านต่อ"
     note(h, more) {
@@ -93,14 +99,16 @@ function makeUI(panel) {
       const id = nid();
       panel.insertAdjacentHTML('beforeend', `<div class="ctl"><div class="ctl-row"><label for="${id}">${o.label}</label><span class="mono ctl-val" id="${id}v"></span></div><input type="range" id="${id}" min="${o.min}" max="${o.max}" step="${o.step}" value="${o.value}"></div>`);
       const el = document.getElementById(id), v = document.getElementById(id + 'v');
-      const upd = () => { const x = parseFloat(el.value); v.textContent = o.fmt ? o.fmt(x) : x; cb(x); };
+      el.show = t => { v.textContent = t; el.setAttribute('aria-valuetext', t); };   // what is heard is what is shown: "530 nm", not −6.275
+      const upd = () => { const x = parseFloat(el.value); el.show(o.fmt ? o.fmt(x) : x); cb(x); };
       el.addEventListener('input', upd); upd();
       el.setValue = x => { el.value = x; upd(); };
       return el;
     },
     seg(o, cb) {
       const id = nid();
-      panel.insertAdjacentHTML('beforeend', `<div class="ctl">${o.label ? `<div class="ctl-row"><label>${o.label}</label></div>` : ''}<div class="seg" id="${id}">${o.options.map(([v, t]) => `<button data-v="${v}" class="${v === o.value ? 'on' : ''}">${t}</button>`).join('')}</div></div>`);
+      const g = [...panel.querySelectorAll('.p-group')].pop();       // without a label of its own, the heading above names it
+      panel.insertAdjacentHTML('beforeend', `<div class="ctl">${o.label ? `<div class="ctl-row"><label>${o.label}</label></div>` : ''}<div class="seg" id="${id}" role="group" aria-label="${o.label || (g ? g.textContent : '')}">${o.options.map(([v, t]) => `<button data-v="${v}" class="${v === o.value ? 'on' : ''}">${t}</button>`).join('')}</div></div>`);
       const box = document.getElementById(id);
       box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v); });
       cb(o.value); return box;
@@ -115,7 +123,7 @@ function makeUI(panel) {
     // so the box itself scrolls with the panel instead of covering it; a sim without a strip keeps a sticky box instead
     readouts(title, items, strip) {
       const key = !panel.querySelector('.ro-key');
-      panel.insertAdjacentHTML('beforeend', `<div class="ro-box${key ? ' ro-key' : ''}"><div class="ro-title">${title}</div>${items.map(([k, l]) => `<div class="ro"><span>${l}</span><span class="mono" data-k="${k}">—</span></div>`).join('')}</div>`);
+      panel.insertAdjacentHTML('beforeend', `<div class="ro-box${key ? ' ro-key' : ''}"><h2 class="ro-title">${title}</h2>${items.map(([k, l]) => `<div class="ro"><span>${l}</span><span class="mono" data-k="${k}">—</span></div>`).join('')}</div>`);
       const box = panel.lastElementChild, map = {};
       items.forEach(([k]) => map[k] = box.querySelector(`[data-k="${k}"]`));
       if (key && strip && this.strip(map, strip)) box.classList.add('has-strip');

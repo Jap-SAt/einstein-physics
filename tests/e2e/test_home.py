@@ -22,7 +22,7 @@ async def test_fresh_home():
             resume: !!document.querySelector('.home-resume'), bars: document.querySelectorAll('.pick-bar').length,
             opts: [...document.querySelectorAll('.tryq .opt')].map(o => o.textContent.trim()), q: document.querySelector('.tryq-q').textContent,
             lead: document.querySelector('.hero p').textContent })""")
-        assert r['heads'] == ['H1', 'H2'], r['heads']                           # no skipped heading level
+        assert r['heads'] == ['H1'] + ['H2'] * 4, r['heads']                           # no skipped heading level
         assert not r['kicker'] and r['steps'] == 0, r
         assert r['tip'] == '1' and 'กำเนิดจักรวาล' in r['tipText'], r            # the cosmos entry is named without hovering
         assert not r['resume'] and r['bars'] == 0, r                            # nothing read yet: no resume, no bars
