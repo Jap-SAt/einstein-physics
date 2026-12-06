@@ -179,6 +179,10 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .lec .xref a{color:var(--macc);text-decoration:underline;text-underline-offset:3px}
 .lec .lead{font-size:19.5px;color:var(--text2);line-height:1.75}
 .fig{margin:22px 0 26px}
+.px-fig{margin:16px 0 6px}
+.fig.px-fig>svg{max-width:400px;font-size:14px}
+.px-solution .px-fig{margin:6px 0 10px}
+@media (max-width:560px){.px-item .px-fig{margin-left:-14px;margin-right:-14px}}
 .fig>svg{display:block;width:100%;max-width:440px;height:auto;margin:0 auto;color:var(--text2);fill:currentColor;stroke:currentColor;font-size:12.5px;font-family:inherit;overflow:visible}
 .fig>svg text{stroke:none}
 .fig>svg [fill="none"]{fill:none}
