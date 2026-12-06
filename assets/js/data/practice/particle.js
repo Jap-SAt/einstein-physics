@@ -48,6 +48,192 @@
   /* particle-2-07: อัตราเร็ว (×10⁶ m/s) ของอิเล็กตรอนที่วนรัศมี r cm ในสนาม B mT */
   function eSpeed(r, B) { return QE * (B * 1e-3) * (r / 100) / ME / 1e6; }
 
+  /* ── รูปประกอบโจทย์ (PracticeFig): วาดจากตัวเลขชุดเดียวกับคำถาม สิ่งที่ให้มาเป็นสีหมึก สิ่งที่ถามเป็นสีเน้นพร้อม "?"
+     สนามแม่เหล็กพุ่งเข้าหน้ากระดาษเขียนเป็น × แผ่นบวกสีแดง แผ่นลบสีน้ำเงิน แบบรูปในบทเรียน ── */
+  var PF = PracticeFig;
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(x) { return String(x).replace(/[-0-9]/g, function (c) { return SUP[c]; }); }
+  /* ตัวเลขสุ่มคูณสิบยกกำลังในรูป เช่น 3.5×10⁶ */
+  function e10(a, p) { return a + '×10' + sup(p); }
+  /* ค่าจาก tex() ในรูป: 2.634 \times 10^{6} → 2.634×10⁶ */
+  function texU(x, sig) { return tex(x, sig).replace(/ \\times 10\^\{(-?\d+)\}/, function (_, e) { return '×10' + sup(e); }); }
+  function inHole(holes, x, y) {
+    for (var i = 0; i < holes.length; i++) { var h = holes[i]; if (x + 4 > h[0] && x - 4 < h[2] && y + 4 > h[1] && y - 4 < h[3]) return true; }
+    return false;
+  }
+  /* สนามพุ่งเข้าหน้ากระดาษ: × ทุก sx, sy หน่วยในกรอบ (x1, y1)–(x2, y2) เว้นที่ของป้ายในกรอบ holes [[x1, y1, x2, y2], …] */
+  function into(f, x1, y1, x2, y2, sx, sy, holes) {
+    var d = '';
+    for (var y = y1; y <= y2 + 0.1; y += sy) for (var x = x1; x <= x2 + 0.1; x += sx) {
+      if (!inHole(holes || [], x, y)) d += 'M' + (x - 3.5) + ' ' + (y - 3.5) + 'l7 7M' + (x + 3.5) + ' ' + (y - 3.5) + 'l-7 7';
+    }
+    return f.path(d, 'guide', 1.2);
+  }
+  /* เกลียวรอบแกนแนวนอน y = ya เริ่มที่ (xa, ya) ขณะวิ่งขึ้น รัศมี R ระยะพิตช์ p ไปจนถึง x = xb
+     ส่วนที่อยู่หน้าแกนเส้นหนา ส่วนที่อยู่หลังเส้นจาง แบบรูปเกลียวในบทเรียน มองเฉียง ex ไปทางซ้าย:
+     เกลียวแน่นมองเฉียงมากจนเห็นเป็นห่วง เกลียวยืดมองเฉียงน้อยให้เส้นเรียบ (ไม่ให้เกิดจุดแหลมตรงยอด); คืนค่า ex */
+  function helix(f, xa, ya, R, p, xb, cls) {
+    var c = p / (2 * Math.PI), ex = 0.8 * R > 1.3 * c ? 0.8 * R : Math.min(0.8 * R, 0.5 * c), pts = [], fr = true;
+    function flush(nf) { if (pts.length > 1) f.line(pts, fr ? cls : cls + ' back', fr ? 2 : 1.2); pts = pts.slice(-1); fr = nf; }
+    for (var t = 0; t < 80; t += 0.08) {
+      var x = xa + p * t / (2 * Math.PI) - ex * (1 - Math.cos(t)), y = ya - R * Math.sin(t), front = Math.cos(t) >= 0;
+      if (x > xb) break;
+      if (front !== fr) flush(front);
+      pts.push([x, y]);
+    }
+    flush(fr);
+    return ex;
+  }
+  /* ตัวเลือกความเร็ว: แผ่นบวกบน แผ่นลบล่าง (E ชี้ลง) สนามพุ่งเข้าหน้ากระดาษ ทางวิ่งที่ y = 102 */
+  function selector(f, holes) {
+    f.plate(120, 47, 180, 5, '+').plate(120, 152, 180, 5, '−');
+    f.arrow(134, 58, 134, 146, 'guide2', 1.4).arrow(286, 58, 286, 146, 'guide2', 1.4);
+    into(f, 160, 74, 262, 130, 34, 56, holes);
+    return f.text(120, 30, 'ตัวเลือกความเร็ว', 'start', 'lab');
+  }
+  /* แผ่นตรวจวัดที่ x = 150 มีช่องเข้าที่ y = 168 ด้านขวาเป็นสนามพุ่งเข้าหน้ากระดาษ */
+  function detector(f, B, name, holes) {
+    into(f, 172, 40, 328, 186, 26, 26, holes);
+    f.line([[150, 16], [150, 162]], '', 3).line([[150, 174], [150, 196]], '', 3);
+    if (name) f.text(144, 28, 'แผ่นตรวจวัด', 'end', 'lab');
+    return f.text(334, 22, B, 'end');
+  }
+
+  /* 2-01: ความเร็วทำมุม θ กับเส้นสนาม แรงตั้งฉากกับทั้งคู่ (พุ่งออกหรือเข้าหน้ากระดาษ) จึงถามแค่ขนาด */
+  function figForce(v) {
+    var P = CHARGES[v.c], f = PF.make(), x = 70, y = 128, a = v.th * DEG;
+    f.arrow(16, y, 330, y, 'guide2', 1.6).text(330, y + 22, 'B = ' + v.B.toFixed(2) + ' T', 'end');
+    f.angle(x, y, 30, 0, v.th, v.th + '°', x + 44 * Math.cos(a / 2), y - 44 * Math.sin(a / 2) + 5, 'start');
+    f.vec(x, y, 120 * Math.cos(a), -120 * Math.sin(a), 'v = ' + e10(v.v.toFixed(1), 6) + ' m/s', 'comp');
+    f.charge(x, y, 9, P.neg ? '−' : '+').text(x, y + 28, P.name, 'middle', 'lab').text(x, y + 48, 'แรงแม่เหล็ก F = ?', 'middle', 'accl');
+    return f.svg(0, -8, 345, 194);
+  }
+  /* 2-02, 2-06: อนุภาคผ่านช่องเข้าไปวนครึ่งวงกลม ไปชนแผ่นตรวจวัดห่างจากช่องเข้า D (ion: 2-06 ให้ D ถามมวล) */
+  function figSpec(v, ion) {
+    var f = PF.make();
+    detector(f, 'B = ' + v.B.toFixed(2) + ' T', true);
+    f.path('M150 168A60 60 0 0 0 150 48', 'comp', 2).arrow(210, 116, 210, 104, 'comp', 2).dot(150, 48);
+    f.dim(136, 48, 136, 168, ion ? 'D = ' + v.D.toPrecision(3) + ' cm' : 'D = ?', 130, 112, 'end', !ion);
+    f.charge(28, 168, 8, '+').text(28, 150, ion ? 'ไอออน' : 'โปรตอน');
+    if (ion) f.text(28, 132, 'm = ?', 'middle', 'accl');
+    f.arrow(38, 168, 126, 168, 'comp', 1.8).text(8, 192, 'v = ' + e10(v.v.toFixed(1), ion ? 5 : 6) + ' m/s', 'start');
+    return f.svg(0, 4, 345, 196);
+  }
+  /* 2-04: มุมระหว่างความเร็วตอนเริ่มกับสนาม (ซ้าย) และเกลียวที่เกิดขึ้น ถามระยะพิตช์
+     มุมเล็ก วงแคบและพิตช์ยาว มุมใหญ่ วงกว้างและพิตช์สั้น (ไม่ตามมาตราส่วน) */
+  function figPitch(v) {
+    var f = PF.make(), a = v.th * DEG, ox = 24, oy = 92, xa = 170, R = 14 + 14 * (v.th - 20) / 50,
+      p = Math.min(92, Math.max(52, 2 * Math.PI * R / Math.tan(a))), yd = oy + R + 14;
+    f.arrow(ox, oy, 120, oy, 'guide2', 1.4).text(124, oy + 5, 'B', 'start');
+    f.angle(ox, oy, 24, 0, v.th, v.th + '°', ox + 40 * Math.cos(a / 2), oy - 40 * Math.sin(a / 2) + 5, 'start');
+    f.vec(ox, oy, 76 * Math.cos(a), -76 * Math.sin(a), 'v', 'comp').charge(ox, oy, 7, '+');
+    f.line([[xa - 6, oy], [334, oy]], 'guide dash', 1);
+    helix(f, xa, oy, R, p, 334, 'comp');
+    f.line([[xa, oy], [xa, yd + 5]], 'guide dash', 1).line([[xa + p, oy], [xa + p, yd + 5]], 'guide dash', 1);
+    f.dim(xa, yd, xa + p, yd, 'p = ?', xa + p / 2, yd + 18, 'middle', true);
+    f.arrow(10, 176, 334, 176, 'guide2', 2).text(334, 168, 'B = ' + v.B.toFixed(2) + ' T', 'end');
+    f.text(334, 26, 'v = ' + e10(v.v.toFixed(1), 6) + ' m/s', 'end');
+    return f.svg(0, -8, 345, 194);
+  }
+  /* 2-05: ไอออนที่อัตราเร็วพอดีวิ่งตรงผ่านตัวเลือกความเร็ว; วิธีทำ: แรงไฟฟ้าลงเท่ากับแรงแม่เหล็กขึ้น */
+  function figSelect(v, sol) {
+    var f = PF.make();
+    selector(f, sol ? [[214, 58, 252, 146]] : []).text(334, 30, 'B = ' + v.B + ' mT', 'end');
+    if (!sol) {
+      f.arrow(40, 102, 334, 102, 'comp', 1.6).charge(28, 102, 8, '+').text(28, 128, 'Li⁺');
+      f.text(14, 84, 'v = ' + e10(v.v.toFixed(1), 5) + ' m/s', 'start').text(292, 84, 'E = ?', 'start', 'accl');
+      f.text(14, 186, 'ไอออนที่อัตราเร็วนี้วิ่งผ่านเป็นเส้นตรง', 'start', 'lab');
+    } else {
+      f.line([[14, 102], [334, 102]], 'guide dash', 1.2).charge(210, 102, 8, '+');
+      f.vec(210, 92, 0, -30, '', 'comp').text(218, 70, 'qvB', 'start');
+      f.vec(210, 112, 0, 30, '', 'acc').text(218, 140, 'qE', 'start', 'accl');
+      f.text(14, 186, 'สองแรงสวนทางและเท่ากัน: qE = qvB', 'start', 'lab');
+    }
+    return f.svg(0, 12, 345, 184);
+  }
+  /* 3-01: อิเล็กตรอนที่จุดกำเนิด วิ่งทิศ +x ในสนามพุ่งเข้าหน้ากระดาษ รูปโจทย์ไม่บอกว่าวนไปฝั่งไหน
+     วิธีทำ: แรงตอนเริ่มชี้ −y วงอยู่ใต้แกน x ครึ่งรอบต่อมาอยู่ที่ y = −2r */
+  function figOrigin(sol) {
+    var f = PF.make(), ox = 130, oy = 100;
+    into(f, 28.5, 27.5, 318.5, 172.5, 29, 29, sol ? [[100, 106, 128, 150], [312, 78, 340, 100]] : [[138, 72, 262, 90], [312, 78, 340, 100]]);
+    f.arrow(16, oy, 330, oy, 'guide2', 1.2).text(334, oy - 8, 'x', 'end');
+    f.arrow(ox, 196, ox, 8, 'guide2', 1.2).text(ox + 8, 16, 'y', 'start');
+    f.text(334, 16, 'B = 1.0 mT', 'end');
+    if (!sol) {
+      f.charge(ox, oy, 8, '−').vec(ox + 10, oy, 46, 0, '', 'comp', 2.2);
+      f.text(ox + 12, oy - 14, 'v = 4.0×10⁶ m/s', 'start');
+      f.text(16, 212, 'หลังครึ่งรอบ อิเล็กตรอนอยู่ที่ y = ?', 'start', 'accl');
+      return f.svg(0, -8, 345, 228);
+    }
+    f.path('M130 100A40 40 0 0 1 130 180', 'comp', 2).path('M130 180A40 40 0 0 1 130 100', 'guide dash', 1.2);
+    f.vec(ox, oy + 10, 0, 20, '', 'acc').text(ox - 6, oy + 26, 'F', 'end', 'accl');
+    f.dot(ox, 140).text(ox - 6, 144, '−r', 'end', 'lab');
+    f.charge(ox, oy, 8, '−').vec(ox + 10, oy, 40, 0, 'v', 'comp');
+    f.charge(ox, 180, 8, '−').vec(ox - 10, 180, -34, 0, 'v', 'comp');
+    f.text(ox + 10, 206, 'y = −2r', 'start', 'accl');
+    return f.svg(0, -8, 345, 224);
+  }
+  /* 3-02: โปรตอนที่ 2.0×10⁵ m/s วิ่งตรง (เส้นประ) ถามแรงลัพธ์ต่อโปรตอนที่เร็วกว่าขณะเข้าไป */
+  function figTwoSpeeds() {
+    var f = PF.make();
+    selector(f).text(334, 30, 'B = 0.10 T', 'end').text(292, 84, 'E', 'start');
+    f.line([[14, 102], [334, 102]], 'guide dash', 1.2).charge(28, 102, 8, '+').vec(38, 102, 34, 0, '', 'comp');
+    f.text(14, 84, 'v = 2.6×10⁵ m/s', 'start').text(14, 132, 'แรงลัพธ์ = ?', 'start', 'accl');
+    f.text(14, 186, 'เส้นประ: โปรตอนที่ 2.0×10⁵ m/s วิ่งผ่านตรง', 'start', 'lab');
+    return f.svg(0, 12, 345, 184);
+  }
+  /* 3-03: เกลียวรัศมี 1.5 cm พิตช์ 12 cm (ตามมาตราส่วน); วิธีทำ: ความเร็วสองส่วนตั้งฉากกันรวมเป็น v */
+  function figHelix(sol, vperp, vpar, vs) {
+    var f = PF.make();
+    if (sol) {
+      var k = 36e-6, ox = 70, oy = 150, a = vpar * k, b = vperp * k;
+      f.vec(ox, oy, a, 0, '', 'comp').vec(ox + a, oy, 0, -b, '', 'comp').vec(ox, oy, a, -b, '', 'acc', 2.4);
+      f.text(ox + a / 2, oy + 20, 'v_∥ = ' + texU(vpar, 4) + ' m/s');
+      f.text(ox + a + 8, oy - b / 2 + 5, 'v_⊥ = ' + texU(vperp, 4) + ' m/s', 'start');
+      f.text(ox + 0.75 * a - 8, oy - 0.75 * b - 4, 'v = ' + texU(vs, 4) + ' m/s', 'end', 'accl');
+      return f.svg(0, 40, 345, 140);
+    }
+    var xa = 36, ya = 88, R = 20, p = 160, t = Math.hypot(p / (2 * Math.PI), R);
+    f.line([[xa - 6, ya], [334, ya]], 'guide dash', 1);
+    var ex = helix(f, xa, ya, R, p, 334, 'comp'), xt = xa + 1.25 * p - ex;
+    f.add('<ellipse cx="' + xt.toFixed(1) + '" cy="' + ya + '" rx="' + ex.toFixed(1) + '" ry="' + R + '" class="guide dash" fill="none" stroke-width="1"/>');
+    f.vec(xa, ya, 36 * p / (2 * Math.PI) / t, -36 * R / t, 'v = ?', 'acc').charge(xa, ya, 7, '−');
+    f.dim(xt, ya, xt, ya - R).text(xt, ya - R - 10, 'r = 1.5 cm');
+    f.line([[xa, ya], [xa, ya + R + 19]], 'guide dash', 1).line([[xa + p, ya], [xa + p, ya + R + 19]], 'guide dash', 1);
+    f.dim(xa, ya + R + 14, xa + p, ya + R + 14, 'p = 12 cm', xa + p / 2, ya + R + 32);
+    f.arrow(10, 160, 334, 160, 'guide2', 2).text(334, 152, 'B = 1.0 mT', 'end');
+    return f.svg(0, 38, 345, 130);
+  }
+  /* 3-05: การทดลองแบบทอมสันสองช่วง: E กับ B ตั้งฉากกันลำวิ่งตรง แล้วปิด E ลำวนเป็นวงกลม */
+  function figThomson() {
+    var f = PF.make();
+    f.text(8, 36, 'มี E และ B: ลำวิ่งตรง', 'start', 'lab');
+    f.plate(14, 58, 142, 5, '+').plate(14, 141, 142, 5, '−').arrow(24, 66, 24, 138, 'guide2', 1.4);
+    into(f, 44, 80, 134, 124, 30, 44);
+    f.arrow(6, 102, 164, 102, 'comp', 1.8);
+    f.text(8, 168, 'E = 1.2×10⁴ V/m', 'start').text(8, 186, 'B = 2.0 mT', 'start');
+    f.line([[172, 24], [172, 192]], 'guide dash', 1);
+    f.text(184, 36, 'ปิด E: ลำวนเป็นวงกลม', 'start', 'lab');
+    into(f, 196, 50, 328, 140, 33, 30, [[222, 78, 310, 116]]);
+    f.circle(262, 104, 46, 'comp', 2).arrow(254, 58, 268, 58, 'comp', 2);
+    f.line([[262, 104], [308, 104]], 'guide2', 1.2).dot(262, 104).text(266, 97, 'r = 1.7 cm');
+    f.text(262, 186, 'e/m = ?', 'middle', 'accl');
+    return f.svg(0, 20, 345, 178);
+  }
+  /* 3-06: ไอออนนีออนสองไอโซโทปผ่านตัวเลือกความเร็ว แล้ววนครึ่งวงกลมในสนาม B′ (รัศมีต่างกัน 10% ตามมาตราส่วน) */
+  function figNeon() {
+    var f = PF.make();
+    detector(f, 'B′ = 0.50 T', false, [[158, 98, 206, 116], [220, 92, 266, 108]]);
+    f.plate(30, 144, 90, 5, '+').plate(30, 187, 90, 5, '−').arrow(40, 151, 40, 185, 'guide2', 1.4);
+    into(f, 50, 156, 106, 180, 28, 24);
+    f.arrow(8, 168, 126, 168, 'comp', 1.8).text(8, 120, 'E = 4.0×10⁴ V/m', 'start').text(8, 138, 'B = 0.20 T', 'start');
+    f.path('M150 168A60 60 0 0 0 150 48', 'comp', 2).path('M150 168A66 66 0 0 0 150 36', 'comp', 2).dot(150, 48).dot(150, 36);
+    f.text(224, 104, '²²Ne⁺', 'start').text(202, 112, '²⁰Ne⁺', 'end');
+    f.line([[128, 36], [148, 36]], 'guide', 1).line([[128, 48], [148, 48]], 'guide', 1);
+    f.arrow(136, 22, 136, 35, 'acc', 1.1).arrow(136, 62, 136, 49, 'acc', 1.1).text(126, 47, 'ΔD = ?', 'end', 'accl');
+    return f.svg(0, 4, 345, 196);
+  }
+
   PRACTICE.particle = [
 
   /* ─────────────── ระดับ 1 · เข้าใจแนวคิด ─────────────── */
@@ -124,6 +310,7 @@
   /* ─────────────── ระดับ 2 · คำนวณ (ตัวเลขสุ่ม) ─────────────── */
   { id: 'particle-2-01', level: 2, type: 'num', topic: 's1', unit: 'N', range: [5e-15, 2.1e-12],
     gen: function (rng) { return { c: pick(rng, 0, 1, 1), v: pick(rng, 1.0, 9.0, 0.5), B: pick(rng, 0.10, 1.50, 0.05), th: angle(rng) }; },
+    fig: function (v) { return figForce(v); },
     q: function (v) {
       var P = CHARGES[v.c];
       return P.name + 'วิ่งด้วยอัตราเร็ว ' + sx(v.v.toFixed(1), 6) + ' m/s ผ่านบริเวณที่มีสนามแม่เหล็กสม่ำเสมอ ' + n(v.B.toFixed(2)) + ' T โดยความเร็วทำมุม ' + n(v.th + '°') +
@@ -149,6 +336,7 @@
 
   { id: 'particle-2-02', level: 2, type: 'num', topic: 's2', unit: 'cm', range: [0.5, 53],
     gen: function (rng) { return { v: pick(rng, 0.5, 5.0, 0.5), B: pick(rng, 0.20, 2.00, 0.10) }; },
+    fig: function (v) { return figSpec(v, false); },
     q: function (v) {
       return 'โปรตอนวิ่งด้วยอัตราเร็ว ' + sx(v.v.toFixed(1), 6) + ' m/s ผ่านช่องเข้าไปในบริเวณที่มีสนามแม่เหล็กสม่ำเสมอ ' + n(v.B.toFixed(2)) +
         ' T ในทิศตั้งฉากกับสนาม มันวิ่งเป็นครึ่งวงกลมแล้วกลับมาชนแผ่นตรวจวัดที่อยู่แนวเดียวกับช่องเข้า จุดที่ชนห่างจากช่องเข้ากี่เซนติเมตร (' + CONST_P + ')';
@@ -199,6 +387,7 @@
 
   { id: 'particle-2-04', level: 2, type: 'num', topic: 's3', unit: 'cm', range: [2, 155],
     gen: function (rng) { return { v: pick(rng, 1.0, 5.0, 0.5), B: pick(rng, 0.20, 1.00, 0.05), th: angle(rng) }; },
+    fig: function (v) { return figPitch(v); },
     q: function (v) {
       return 'โปรตอนวิ่งด้วยอัตราเร็ว ' + sx(v.v.toFixed(1), 6) + ' m/s เข้าไปในสนามแม่เหล็กสม่ำเสมอ ' + n(v.B.toFixed(2)) + ' T โดยความเร็วทำมุม ' + n(v.th + '°') +
         ' กับทิศของสนาม จึงเคลื่อนที่เป็นเกลียว ระยะพิตช์ (ระยะที่เลื่อนไปตามสนามในหนึ่งรอบ) ยาวกี่เซนติเมตร (' + CONST_P + ')';
@@ -224,6 +413,8 @@
 
   { id: 'particle-2-05', level: 2, type: 'num', topic: 's4', unit: 'kV/m', range: [1.9, 181],
     gen: function (rng) { return { v: pick(rng, 1.0, 9.0, 0.5), B: pick(rng, 20, 200, 10) }; },
+    fig: function (v) { return figSelect(v); },
+    solFig: function (v) { return figSelect(v, true); },
     q: function (v) {
       return 'ต้องการคัดไอออนลิเทียม (Li⁺) ที่มีอัตราเร็ว ' + sx(v.v.toFixed(1), 5) + ' m/s ด้วยตัวเลือกความเร็วซึ่งมีสนามแม่เหล็ก ' + n(v.B) +
         String.raw` mT ตั้งฉากกับสนามไฟฟ้า (สนามไฟฟ้า \(E\) ออกแรง \(qE\) ต่อประจุ \(q\) มีหน่วย V/m) ต้องตั้งสนามไฟฟ้ากี่กิโลโวลต์ต่อเมตร (kV/m) ไอออนที่อัตราเร็วนี้จึงจะวิ่งผ่านเป็นเส้นตรง`;
@@ -258,6 +449,7 @@
       }
       return { D: Number(D.toPrecision(3)), v: v, B: B };
     },
+    fig: function (v) { return figSpec(v, true); },
     q: function (v) {
       return String.raw`ในแมสสเปกโทรมิเตอร์ ไอออนชนิดหนึ่งมีประจุ \(+e\) ผ่านตัวเลือกความเร็วออกมาด้วยอัตราเร็ว ` + sx(v.v.toFixed(1), 5) + ' m/s แล้ววิ่งตั้งฉากเข้าไปในสนามแม่เหล็ก ' + n(v.B.toFixed(2)) +
         ' T เป็นครึ่งวงกลม ไปชนแผ่นตรวจวัดที่ห่างจากช่องเข้า ' + n(v.D.toPrecision(3)) + ' cm ไอออนนี้มีมวลกี่หน่วยมวลอะตอม (u) (' + CONST_U + ')';
@@ -317,6 +509,7 @@
   (function () {
     var v = 4.0e6, B = 1.0e-3, r = ME * v / (QE * B), ans = -2 * r * 100;
     return { id: 'particle-3-01', level: 3, type: 'num', signed: true, topics: ['s1', 's2'], unit: 'cm',
+      fig: figOrigin(), solFig: figOrigin(true),
       q: String.raw`วางแกน x ชี้ไปทางขวา แกน y ชี้ขึ้นบนกระดาษ (แกน z จึงพุ่งออกจากกระดาษ) ทั่วทั้งบริเวณมีสนามแม่เหล็กสม่ำเสมอ \(B = 1.0\ \text{mT}\) ทิศ \(-z\) (พุ่งเข้าไปในกระดาษ) อิเล็กตรอนอยู่ที่จุดกำเนิดและกำลังวิ่งในทิศ \(+x\) ด้วยอัตราเร็ว \(4.0\times10^{6}\ \text{m/s}\) เมื่ออิเล็กตรอนวิ่งไปได้ครึ่งรอบ มันอยู่ที่พิกัด y เท่าใด ตอบเป็นเซนติเมตรพร้อมเครื่องหมาย (บวก = เหนือแกน x, ลบ = ใต้แกน x) (` + CONST_E + ')',
       answer: ans,
       mistakes: [
@@ -340,6 +533,7 @@
   (function () {
     var B = 0.10, v0 = 2.0e5, E = v0 * B, v = 2.6e5, Fm = QE * v * B, Fe = QE * E, ans = Fm - Fe;
     return { id: 'particle-3-02', level: 3, type: 'num', topics: ['s1', 's4'], unit: 'N',
+      fig: figTwoSpeeds(),
       q: String.raw`ตัวเลือกความเร็วชุดหนึ่งมีสนามแม่เหล็ก \(B = 0.10\ \text{T}\) และปรับสนามไฟฟ้าไว้พอดีให้โปรตอนที่มีอัตราเร็ว \(2.0\times10^{5}\ \text{m/s}\) วิ่งผ่านเป็นเส้นตรง ถ้าโปรตอนอีกตัวหนึ่งวิ่งเข้าไปในทิศเดียวกันด้วยอัตราเร็ว \(2.6\times10^{5}\ \text{m/s}\) ขณะเข้าไปมันถูกแรงลัพธ์ขนาดกี่นิวตัน (\(e = 1.6\times10^{-19}\ \text{C}\), สนามไฟฟ้า \(E\) ออกแรง \(qE\) ต่อประจุ \(q\))`,
       answer: ans,
       mistakes: [
@@ -364,6 +558,7 @@
     var B = 1.0e-3, r = 0.015, p = 0.12, vperp = QE * B * r / ME, T = 2 * Math.PI * ME / (QE * B), vpar = p / T,
       vs = Math.sqrt(vperp * vperp + vpar * vpar), ans = vs / 1e6;
     return { id: 'particle-3-03', level: 3, type: 'num', topics: ['s2', 's3'], unit: '×10⁶ m/s',
+      fig: figHelix(), solFig: figHelix(true, vperp, vpar, vs),
       q: String.raw`ในหลอดทดลองที่มีสนามแม่เหล็กสม่ำเสมอ \(B = 1.0\ \text{mT}\) อิเล็กตรอนตัวหนึ่งเคลื่อนที่เป็นเกลียวรอบเส้นสนาม วัดได้ว่าเกลียวมีรัศมี 1.5 cm และระยะพิตช์ 12 cm อิเล็กตรอนมีอัตราเร็วเท่าใด ตอบในหน่วย \(10^{6}\ \text{m/s}\) (` + CONST_E + ')',
       answer: ans,
       mistakes: [
@@ -412,6 +607,7 @@
   (function () {
     var E = 1.2e4, B = 2.0e-3, r = 0.017, v = E / B, ans = v / (r * B);
     return { id: 'particle-3-05', level: 3, type: 'num', topics: ['s2', 's4'], unit: 'C/kg',
+      fig: figThomson(),
       q: String.raw`การทดลองแบบทอมสัน: ลำอิเล็กตรอนวิ่งผ่านบริเวณที่มีสนามไฟฟ้า \(E = 1.2\times10^{4}\ \text{V/m}\) และสนามแม่เหล็ก \(B = 2.0\ \text{mT}\) ตั้งฉากกัน ลำวิ่งเป็นเส้นตรงไม่เบน จากนั้นปิดสนามไฟฟ้า เหลือสนามแม่เหล็กเท่าเดิม ลำอิเล็กตรอนวิ่งเป็นวงกลมรัศมี 1.7 cm จากผลนี้ อัตราส่วนประจุต่อมวล \(e/m\) ของอิเล็กตรอนเป็นกี่คูลอมบ์ต่อกิโลกรัม (สนามไฟฟ้า \(E\) ออกแรง \(qE\) ต่อประจุ \(q\))`,
       answer: ans,
       mistakes: [
@@ -437,6 +633,7 @@
     var E = 4.0e4, B1 = 0.20, B2 = 0.50, v = E / B1, m20 = 20 * U, m22 = 22 * U,
       D20 = 2 * m20 * v / (QE * B2), D22 = 2 * m22 * v / (QE * B2), ans = (D22 - D20) * 1000;
     return { id: 'particle-3-06', level: 3, type: 'num', topics: ['s2', 's4'], unit: 'mm',
+      fig: figNeon(),
       q: String.raw`แมสสเปกโทรมิเตอร์แยกไอโซโทปของนีออน: ไอออน ²⁰Ne⁺ (มวล 20 u) และ ²²Ne⁺ (มวล 22 u) มีประจุ \(+e\) ทั้งคู่ วิ่งผ่านตัวเลือกความเร็วที่มี \(E = 4.0\times10^{4}\ \text{V/m}\) และ \(B = 0.20\ \text{T}\) แล้ววิ่งตั้งฉากเข้าสู่สนามแม่เหล็ก \(B' = 0.50\ \text{T}\) เป็นครึ่งวงกลม ไปชนแผ่นตรวจวัดที่อยู่แนวเดียวกับช่องเข้า จุดที่ไอออนสองชนิดชนแผ่นห่างกันกี่มิลลิเมตร (` + CONST_U + ')',
       answer: ans,
       mistakes: [
