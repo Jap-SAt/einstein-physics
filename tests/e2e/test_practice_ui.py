@@ -737,7 +737,8 @@ async def test_figures_in_questions():
                         await s.page.click('.px-newbtn'); await s.page.wait_for_timeout(150)
                         if await s.page.inner_html('.px-q + .px-fig') != before:
                             break
-                    nums = await s.page.evaluate("""() => { const N = /\\d+(?:\\.\\d+)?/g, q = document.querySelector('.px-q').textContent.match(N) || [];
+                    # the question as written: typeset, 1.01×10⁵ reads as the digits 1.01 and 105, which no picture shows
+                    nums = await s.page.evaluate("""() => { const N = /\\d+(?:\\.\\d+)?/g, q = __px.current().q.replace(/<[^>]+>/g, ' ').match(N) || [];
                         const f = [...document.querySelectorAll('.px-q + .px-fig text')].map(t => [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join(''));
                         return { q, f: f.flatMap(t => t.match(N) || []) }; }""")
                     missing = [n for n in nums['f'] if n not in nums['q']]
