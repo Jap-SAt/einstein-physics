@@ -65,6 +65,12 @@ async def test_sample_question_answers_and_leads_on():
             r = await s.page.evaluate("""() => ({ th: [...document.querySelectorAll('#panel .ctl')].find(c => c.textContent.includes('มุมยิง θ')).querySelector('.ctl-val').textContent,
                 mission: !!document.querySelector('#panel .mission') })""")
             assert r == {'th': '30°', 'mission': True}, r
+            # "back to reading": the lecture opens at the same answer, its link to the sim in the middle of the screen
+            await s.page.click('#panel .mission-back')
+            await s.page.wait_for_timeout(2000)
+            r = await s.page.evaluate("""() => { const a = document.querySelector('#s3 + .predict a.predict-try'), b = a.getBoundingClientRect();
+                return [Math.abs(b.top + b.height / 2 - innerHeight / 2) < 30, document.activeElement === a]; }""")
+            assert r == [True, True], r
             # the same question in the lecture already shows the answer just seen, and so does home on the way back
             await s.page.evaluate(GO, '#mech')
             assert await s.page.evaluate("() => document.querySelector('#s3 + .predict .pa').checkVisibility()")

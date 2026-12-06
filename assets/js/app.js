@@ -20,6 +20,12 @@ window.addEventListener('themechange', () => {
 });
 
 const HOME_TITLE = document.title;
+const taskOf = qp => (/^\d{1,2}$/.test(qp.get('t') || '') ? +qp.get('t') : null);   // `t`: which try link of the chapter, in order
+// which of its two doors a sim visit left a lecture by: the try link itself, or the "see it" link in its section's answer
+const tryVia = {
+  get() { try { return sessionStorage.getItem('einstein_tryvia') || ''; } catch (e) { return ''; } },
+  set(href) { try { sessionStorage.setItem('einstein_tryvia', href); } catch (e) {} }
+};
 function route(keepScroll) {
   if (PracticeUI.ownMove()) return;
   stopSim();
@@ -28,7 +34,7 @@ function route(keepScroll) {
   const [h, q] = location.hash.slice(1).split('?');
   const [id, tab] = h.split('-');
   const qp = new URLSearchParams(q || ''), secOf = k => (/^(s\d+[a-z]?|sum)$/.test(qp.get(k) || '') ? qp.get(k) : null), itemOf = k => (/^[a-z]+-\d-\d\d$/.test(qp.get(k) || '') ? qp.get(k) : null);
-  const opts = { sec: secOf('s'), item: itemOf('i'), back: itemOf('q'), from: secOf('from'), preset: qp.get('p'), task: /^\d{1,2}$/.test(qp.get('t') || '') ? +qp.get('t') : null };
+  const opts = { sec: secOf('s'), item: itemOf('i'), back: itemOf('q'), from: secOf('from'), preset: qp.get('p'), task: taskOf(qp) };
   const m = MODS.find(x => x.id === id);
   document.querySelectorAll('#mainnav a').forEach(a => {
     const on = !!(m && a.dataset.id === m.id);
@@ -47,10 +53,10 @@ function route(keepScroll) {
 window.addEventListener('hashchange', () => { route(); if (!view.contains(document.activeElement) || document.activeElement === view) arrive(); });   // an exercise has already put the cursor in its answer
 
 /* where a keyboard or a screen reader goes on from: the part of the page a link led to, not the link that is gone.
-   A simulation's is its panel, a lesson's the section asked for, otherwise the page's heading */
-function placeFocus(el, scroll) { if (!el) return; el.tabIndex = -1; el.focus({ preventScroll: !scroll }); }
+   A simulation's is its panel, a lesson's the section asked for (or the try link a sim visit left from), otherwise the page's heading */
+function placeFocus(el, scroll) { if (!el) return; if (el.tabIndex < 0) el.tabIndex = -1; el.focus({ preventScroll: !scroll }); }   // a link keeps its place in the tab order
 const mainPart = () => $('#panel') || view.querySelector('h1') || view;
-function arrive() { const q = new URLSearchParams(location.hash.split('?')[1] || ''), sec = $('#lec') && q.get('s'); placeFocus((sec && document.getElementById(sec)) || mainPart()); }
+function arrive() { const q = new URLSearchParams(location.hash.split('?')[1] || ''); placeFocus(landing(q.get('s'), taskOf(q)) || mainPart()); }
 $('#skip').onclick = e => { e.preventDefault(); placeFocus(mainPart(), true); };
 
 /* ════════════════ home ════════════════ */
@@ -179,6 +185,7 @@ function renderHome() {
       out.innerHTML = `<div class="fb ${k === sq.right ? 'ok' : 'warn'}">${guessVerdict(sq, k)}${sq.why}</div>
         <a class="try" href="${sq.sim}">เห็นกับตาในการจำลอง: ยิง 30° แล้วเทียบกับ 60°</a>
         <a class="tryq-read" href="${sq.read}">อ่านหัวข้อนี้ในบทที่ ${sm.no}&nbsp;→</a>`;
+      out.querySelector('.try').onclick = () => tryVia.set(sq.sim);   // the same answer is open in the lecture: back from the sim, it is the place
       typeset(out);
     };
     box.querySelector('.guess-opts').onclick = e => {
@@ -221,7 +228,7 @@ function renderModule(m, tab, opts) {
   sheet.onclick = e => { if (e.target === sheet || e.target.closest('a')) openSheet(false); };
   leaving(pickBtn.parentElement, () => openSheet(false));
   const tv = $('#tabview');
-  if (tab === 'learn') renderLecture(tv, m, opts.sec, opts.back);
+  if (tab === 'learn') renderLecture(tv, m, opts.sec, opts.back, opts.task);
   else if (tab === 'sim') renderSim(tv, m, opts);
   else PracticeUI.render(tv, m, opts.item);
 }
@@ -316,8 +323,8 @@ function practiceLine(m) {
 }
 
 /* ── lecture ── */
-let lecObs = null, rescrollT = null, cancelRescroll = null, onJump = null;   // onJump: a link is about to move the open lecture
-function renderLecture(tv, m, sec, back) {
+let lecObs = null, cancelRescroll = null, onJump = null;   // onJump: a link is about to move the open lecture
+function renderLecture(tv, m, sec, back, task) {
   const tpl = document.getElementById('lec-' + m.id);
   tv.innerHTML = `<div class="lec-grid"><aside class="toc" aria-label="หัวข้อในบทนี้"><div class="kicker">ในบทนี้</div><div id="tocl"></div></aside>
     <article class="lec" id="lec"><h1>${m.title}</h1></article></div>`;
@@ -338,9 +345,20 @@ function renderLecture(tv, m, sec, back) {
   art.querySelectorAll('a.try').forEach((a, i) => {
     a.innerHTML = `<span>${a.innerHTML}</span>`;   // the card is a flex row: its words, subscripts and formulas stay one piece
     const h = hs.filter(x => x.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
-    if (h) a.setAttribute('href', a.getAttribute('href') + (a.getAttribute('href').includes('?') ? '&' : '?') + 'from=' + h.id + '&t=' + i);
+    if (h) { a.setAttribute('href', a.getAttribute('href') + (a.getAttribute('href').includes('?') ? '&' : '?') + 'from=' + h.id + '&t=' + i); a.dataset.sec = h.id; }
   });
   enhancePredict(art, m.id);
+  // leaving for the sim by a try link (or its twin in the answer): this page's history entry becomes that link's place,
+  // so the browser's Back lands on it as the sim's "back to reading" does
+  art.addEventListener('click', e => {
+    const a = e.target.closest('a.try, a.predict-try');
+    if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const to = new URLSearchParams(a.getAttribute('href').split('?')[1] || ''); if (taskOf(to) === null || !to.get('from')) return;
+    const here = new URLSearchParams(location.hash.split('?')[1] || '');
+    here.set('s', to.get('from')); here.set('t', to.get('t'));
+    history.replaceState(null, '', '#' + m.id + '?' + here);
+    tryVia.set(a.classList.contains('predict-try') ? a.getAttribute('href') : '');
+  });
   // the long chapters have rest points: sub-headings inside a section, listed under it
   const parentOf = el => hs.filter(x => x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
   const subs = [...art.querySelectorAll('h3.sub')].map(h => ({ h, sec: parentOf(h) }));
@@ -424,14 +442,17 @@ function renderLecture(tv, m, sec, back) {
   lecObs = { disconnect() { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); clearTimeout(jumpT); onJump = null; } };
   sync();
   if (typeof PracticeUI !== 'undefined') PracticeUI.enhanceWorked(art);
-  typeset(art);
+  const drawn = typeset(art);
   if (back) tv.insertAdjacentHTML('beforeend', `<a class="btn btn-primary px-return" href="#${m.id}-quiz?i=${back}"><span aria-hidden="true">←</span> กลับไปทำโจทย์ต่อ</a>`);
   if (sec) {
-    goSection(sec);
-    // again once MathJax has settled the layout, unless the user has moved on or started scrolling
-    const cancel = () => { clearTimeout(rescrollT); rescrollT = null; ['wheel', 'touchstart', 'keydown'].forEach(ev => window.removeEventListener(ev, cancel)); };
-    rescrollT = setTimeout(() => { cancel(); if (location.hash.endsWith('?s=' + sec) && document.getElementById('lec')) goSection(sec); }, 700);
-    ['wheel', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, cancel, { once: true, passive: true }));
+    goSection(sec, task);
+    // again once MathJax has drawn the formulas (they change the height of everything above), unless the user has moved on
+    // or started scrolling
+    const here = location.hash, EV = ['wheel', 'touchstart', 'mousedown', 'keydown'];
+    let live = true;
+    const cancel = () => { live = false; EV.forEach(ev => window.removeEventListener(ev, cancel)); };
+    drawn.then(() => { if (live && location.hash === here && $('#lec') === art) goSection(sec, task); cancel(); });
+    EV.forEach(ev => window.addEventListener(ev, cancel, { once: true, passive: true }));
     cancelRescroll = cancel;
   }
 }
@@ -440,11 +461,25 @@ document.addEventListener('click', e => {
   const menu = $('#secmenu');
   if (menu && !menu.hidden && !e.target.closest('.secbar')) { menu.hidden = true; $('#secbtn').setAttribute('aria-expanded', 'false'); }
 });
-function goSection(sec) { const h = document.querySelector('#lec #' + sec); if (h) { if (onJump) onJump(80); h.scrollIntoView(); } }   // h2 has scroll-margin-top (sticky header)
+/* where a section link lands in the open lecture: its heading, or (`t`, back from a sim) the try link that visit left by, or
+   that link's twin in the section's answer when the visit left by that one. Hidden (an answer not opened again): the heading */
+function landing(sec, t) {
+  const art = $('#lec'); if (!art || !sec) return null;
+  const a = t === null ? null : art.querySelectorAll('a.try')[t];
+  if (a && a.dataset.sec === sec) {
+    const twin = tryVia.get() === a.getAttribute('href') && [...art.querySelectorAll('a.predict-try')].find(x => x.getAttribute('href') === a.getAttribute('href'));
+    const to = [twin, a].find(x => x && x.getClientRects().length);
+    if (to) return to;
+  }
+  const h = document.getElementById(sec);
+  return h && art.contains(h) ? h : null;
+}
+// a heading goes under the sticky bars (h2 has scroll-margin-top); a try link to the middle of the screen, where the eye is
+function goSection(sec, t) { const el = landing(sec, t); if (el) { if (onJump) onJump(80); el.scrollIntoView(el.tagName === 'A' ? { block: 'center' } : undefined); } }
 // a link to the section of the lecture that is already open does not fire hashchange: just scroll
 document.addEventListener('click', e => {
   const a = e.target.closest && e.target.closest('a[href*="?s="]');
-  if (a && a.getAttribute('href') === location.hash && $('#lec')) { e.preventDefault(); goSection(location.hash.split('?s=')[1]); arrive(); }
+  if (a && a.getAttribute('href') === location.hash && $('#lec')) { e.preventDefault(); const q = new URLSearchParams(location.hash.split('?')[1]); goSection(q.get('s'), taskOf(q)); arrive(); }
 });
 window.addEventListener('scroll', () => {
   const bar = $('#readbar'); if (!$('#lec')) { bar.style.width = '0'; return; }
@@ -528,7 +563,7 @@ function renderSim(tv, m, opts = {}) {
     ? tryA.innerHTML.replace(/(\s|&nbsp;)*→\s*$/, '').replace(/(\s?)ในการจำลอง(\s?)/, (_, a, b) => a || b) : '';   // we are in the simulation already
   if (task && bi >= 0) panel.insertAdjacentHTML('afterbegin', `<section class="mission" aria-label="ภารกิจจากบทเรียน">
       <div class="mission-from">ภารกิจจาก${secName}</div><p class="mission-t">${task}</p>
-      <a class="mission-back" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> เห็นแล้ว กลับไปอ่านต่อ</a></section>`);
+      <a class="mission-back" href="#${m.id}?s=${back}&t=${opts.task}"><span aria-hidden="true">←</span> เห็นแล้ว กลับไปอ่านต่อ</a></section>`);
   else {
     const [q, a] = STARTERS[m.id];
     panel.insertAdjacentHTML('afterbegin', (bi >= 0 ? `<a class="backchip" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> กลับไปที่${secName}</a>` : '') +

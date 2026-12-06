@@ -173,22 +173,13 @@ async def test_try_link_task_travels_into_the_sim():
                                   from: m.querySelector('.mission-from').textContent, back: m.querySelector('.mission-back').getAttribute('href') }; }""")
                 assert r and r['first'] and not r['chip'], (href, r)
                 assert 'ในการจำลอง' not in r['text'] and not await s.page.evaluate("() => !!document.querySelector('#panel .starter')"), (href, r)
-                assert r['back'] == '#%s?s=%s' % (mod, q['from']), (href, r)
+                assert r['back'] == '#%s?s=%s&t=%s' % (mod, q['from'], q['t']), (href, r)
                 assert ('หัวข้อ %d' % int(q['from'][1:])) in r['from'], (href, r)
                 if has_math:
                     await s.page.wait_for_timeout(600)
                     assert await s.page.evaluate("() => !!document.querySelector('#panel .mission mjx-container')"), href
                 else:
                     assert r['text'] == text, (href, r['text'], text)
-        # the way back lands on the section
-        links = await try_links(s, 'circuit')
-        href = [h for h in links if 'twoloop-rev' in h][0]
-        sec = dict(kv.split('=') for kv in href.split('?')[1].split('&'))['from']
-        await s.page.evaluate(GO, href)
-        await s.page.click('#panel .mission-back')
-        await s.page.wait_for_timeout(1500)
-        top = await s.page.evaluate("(id) => document.getElementById(id).getBoundingClientRect().top", sec)
-        assert 0 <= top < 200, top
         # an index that does not point at a try link of this sim: no task from the lecture, but the chip back and the sim's own starter
         await s.page.evaluate(GO, '#circuit-sim?from=s2&t=99')
         r = await s.page.evaluate("() => [!!document.querySelector('#panel .mission:not(.starter)'), !!document.querySelector('#panel .starter'), document.querySelector('#panel .backchip').getAttribute('href')]")
@@ -199,6 +190,68 @@ async def test_try_link_task_travels_into_the_sim():
         assert not s.errors, s.errors
     finally:
         await s.close()
+
+
+LANDED = r"""([sel, i]) => { const a = document.querySelectorAll(sel)[i], r = a.getBoundingClientRect();
+    return { off: Math.round(Math.abs(r.top + r.height / 2 - innerHeight / 2)), focus: document.activeElement === a,
+             tabindex: a.getAttribute('tabindex'), drawn: !!document.querySelector('#lec mjx-container'), hash: location.hash }; }"""
+
+
+async def follow(s, sel, i):
+    """the reader scrolls to a link of the lecture and follows it to the sim"""
+    await s.page.evaluate("([sel, i]) => document.querySelectorAll(sel)[i].scrollIntoView({ block: 'center' })", [sel, i])
+    await s.page.wait_for_timeout(300)
+    await s.page.locator(sel).nth(i).click()
+    await s.page.wait_for_timeout(900)
+    assert '-sim?' in await s.page.evaluate("() => location.hash")
+
+
+async def test_back_from_the_sim_lands_on_the_try_link():
+    """Back from a sim, by its "back to reading" link or by the browser's Back, the try link that was followed is in the middle
+    of the screen with the focus once the formulas are drawn: not the top of its section, screens above it. Left by its twin in
+    the section's answer, the twin is; with that answer closed again, the try link itself."""
+    for vp in [(1280, 800), (390, 844)]:
+        s = await open_page('home', viewport=vp)
+        try:
+            for mod, pick in [('mech', "a => a.dataset.sec === 's2'"), ('circuit', "a => a.getAttribute('href').includes('twoloop-rev')")]:
+                await s.page.evaluate(GO, '#' + mod)
+                i = await s.page.evaluate("(f) => [...document.querySelectorAll('#lec a.try')].findIndex(eval(f))", pick)
+                sec = await s.page.evaluate("(i) => document.querySelectorAll('#lec a.try')[i].dataset.sec", i)
+                want = '#%s?s=%s&t=%d' % (mod, sec, i)
+                await follow(s, '#lec a.try', i)
+                await s.page.click('#panel .mission-back')
+                await s.page.wait_for_timeout(2000)
+                r = await s.page.evaluate(LANDED, ['#lec a.try', i])
+                assert r['off'] < 30 and r['focus'] and r['tabindex'] is None and r['drawn'] and r['hash'] == want, (vp, mod, r)
+                if mod == 'mech':                                                     # the critique's case: 2,000 px and more below its heading
+                    assert await s.page.evaluate("(id) => document.getElementById(id).getBoundingClientRect().top < -innerHeight / 2", sec)
+                # the browser's Back: the lecture's entry was left as the link's place
+                await follow(s, '#lec a.try', i)
+                await s.page.evaluate("() => history.back()")
+                await s.page.wait_for_timeout(2000)
+                r = await s.page.evaluate(LANDED, ['#lec a.try', i])
+                assert r['off'] < 30 and r['focus'] and r['hash'] == want, (vp, mod, 'Back', r)
+            # the twin in an answer: mech's projectile question
+            await s.page.evaluate(GO, '#mech')
+            box = "document.querySelector('#lec .predict[data-see]')"
+            await s.page.evaluate("() => { const b = %s; b.scrollIntoView({ block: 'center' }); b.querySelector('.guess-skip').click(); }" % box)
+            await follow(s, '#lec a.predict-try', 0)
+            t = await s.page.evaluate("() => +new URLSearchParams(location.hash.split('?')[1]).get('t')")
+            await s.page.click('#panel .mission-back')
+            await s.page.wait_for_timeout(2000)
+            r = await s.page.evaluate(LANDED, ['#lec a.predict-try', 0])
+            assert r['off'] < 30 and r['focus'], (vp, 'twin', r)
+            assert await s.page.evaluate("(t) => document.querySelectorAll('#lec a.try')[t].getBoundingClientRect().top > innerHeight", t)
+            # the answer closed again (a new session): the try link itself
+            await s.page.evaluate("() => sessionStorage.removeItem('einstein_guess')")
+            await s.page.evaluate(GO, '#home')
+            await s.page.evaluate(GO, '#mech?s=s3&t=%d' % t)
+            await s.page.wait_for_timeout(1500)
+            r = await s.page.evaluate(LANDED, ['#lec a.try', t])
+            assert r['off'] < 30, (vp, 'twin hidden', r)
+            assert not s.errors, s.errors
+        finally:
+            await s.close()
 
 
 async def test_practice_points_back_to_the_lesson():

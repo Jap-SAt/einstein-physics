@@ -10,9 +10,9 @@ const store = {
 // MathJax does one job at a time: every caller queues here. After typesetting, formulas too wide for their text are broken up
 let mathJobs = Promise.resolve();
 function mathJob(job) { mathJobs = mathJobs.then(job).catch(() => {}); return mathJobs; }
-function typeset(el) {
-  if (window.MathJax && MathJax.typesetPromise) mathJob(() => MathJax.typesetPromise([el]).then(() => fitMath(el)));
-  else setTimeout(() => typeset(el), 150);
+function typeset(el) {   // settles once the formulas in `el` are drawn and fitted (MathJax may still be loading)
+  if (window.MathJax && MathJax.typesetPromise) return mathJob(() => MathJax.typesetPromise([el]).then(() => fitMath(el)));
+  return new Promise(go => setTimeout(go, 150)).then(() => typeset(el));
 }
 // text that was hidden (a step, an answer, a fold) has no width until it shows; a turned phone has another one
 function refit(el) { if (el) mathJob(() => fitMath(el)); }
