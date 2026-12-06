@@ -11,6 +11,7 @@
    stack puts val under lab.
    Mechanics: ground, block, vec (a force or velocity, named past its head), dim (a measured length),
    angle (an arc between two directions, in degrees anticlockwise from →, as on paper), path, circle.
+   Electrostatics: charge (a ball coloured by its sign, as in the lecture; no sign = neutral or unknown) and plate.
    Colours follow the lecture: what the question gives is drawn in ink (class comp), what it asks for in the
    chapter's accent (acc) and named with "?"; guides are thin and grey. */
 var PracticeFig = (function () {
@@ -110,6 +111,18 @@ var PracticeFig = (function () {
       '" fill="none" stroke-width="' + (cls ? 1.6 : 1.2) + '"' + (cls ? ' class="' + cls + '"' : '') + '/>');
     if (label) this.text(lx, ly, label, anchor || 'start', cls === 'acc' ? 'accl' : '');
     return this;
+  };
+  /* a charge or charged ball: red with + , blue with −, an outline when neutral or not yet known (sign '') */
+  P.charge = function (x, y, r, sign) {
+    this.add('<circle cx="' + n1(x) + '" cy="' + n1(y) + '" r="' + n1(r) + '" class="' + (sign === '+' ? 'qpos' : sign === '−' ? 'qneg' : 'pt') + '"/>');
+    if (sign) this.add('<text x="' + n1(x) + '" y="' + n1(y + (r < 10 ? 4 : 5)) + '" text-anchor="middle" class="qsign"' +
+      (r < 10 ? ' style="font-size:12px"' : '') + '>' + sign + '</text>');
+    return this;
+  };
+  /* a metal plate seen edge-on: red when +, blue when −, plain when neutral */
+  P.plate = function (x, y, w, h, sign) {
+    return this.add('<rect x="' + n1(x) + '" y="' + n1(y) + '" width="' + n1(w) + '" height="' + n1(h) + '" class="' +
+      (sign === '+' ? 'plpos' : sign === '−' ? 'plneg' : 'box') + '"/>');
   };
   /* a ray of light or a wave's direction from a to b, its head halfway along */
   P.ray = function (ax, ay, bx, by, cls, w) {
