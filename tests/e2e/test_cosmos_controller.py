@@ -176,14 +176,40 @@ async def test_open_flash_has_no_centre():
 
 
 async def test_mobile_end_buttons_clear_of_captions():
-    s = await open_page(viewport=(390, 844))
+    """The end card (the two chapters the film leads to, play again, leave) covers nothing still on screen, from a laptop to a
+    small phone on its side; the clock it replaces is gone, and a caption that gives way on a cramped phone is hidden, not overlapped."""
+    for vp in [(1280, 800), (1024, 768), (768, 1024), (390, 844), (375, 667), (320, 568), (844, 390), (667, 375)]:
+        s = await open_page(viewport=vp)
+        try:
+            await s.page.evaluate("Cosmos.open(); for (let i = 0; i < 8; i++) document.querySelector('.cc [data-act=next]').click(); Cosmos.debug.frame(0.016)")
+            await s.page.wait_for_timeout(2600)
+            r = await s.page.evaluate("""() => { const R = q => document.querySelector(q).getBoundingClientRect(), e = R('.cc-end');
+              const seen = q => document.querySelector(q).checkVisibility({ visibilityProperty: true, opacityProperty: true });
+              const hit = q => { const b = R(q); return b.height > 0 && seen(q) && !(e.bottom <= b.top || e.top >= b.bottom || e.right <= b.left || e.left >= b.right); };
+              return { ended: Cosmos.debug.state().u === 1, endShown: e.height > 0, inside: e.left >= 0 && e.right <= innerWidth && e.top >= 0,
+                       links: [...document.querySelectorAll('.cc-end a')].map(a => [a.getAttribute('href'), a.getBoundingClientRect().height >= 44]),
+                       hits: ['.cc-expert', '.cc-cap-text', '.cc-cap-title', '.cc-bigtime', '.cc-hud', '.cc-dock'].filter(hit) }; }""")
+            assert r['ended'] and r['endShown'] and r['inside'] and not r['hits'], (vp, r)
+            assert r['links'] == [['#atom', True], ['#nuclear', True]], (vp, r)
+        finally:
+            await s.close()
+
+
+async def test_end_leads_to_the_atom_and_nucleus_chapters():
+    """A chapter link at the end closes the film (page theme back, page usable again) and opens that chapter."""
+    s = await open_page(viewport=(1280, 800))
     try:
+        theme = await s.page.evaluate("document.documentElement.classList.contains('dark')")
         await s.page.evaluate("Cosmos.open(); for (let i = 0; i < 8; i++) document.querySelector('.cc [data-act=next]').click(); Cosmos.debug.frame(0.016)")
-        await s.page.wait_for_timeout(2600)
-        r = await s.page.evaluate("""() => { const R = q => document.querySelector(q).getBoundingClientRect(), e = R('.cc-end');
-          const hit = q => { const b = R(q); return b.height > 0 && !(e.bottom <= b.top || e.top >= b.bottom || e.right <= b.left || e.left >= b.right); };
-          return { ended: Cosmos.debug.state().u === 1, endShown: e.height > 0, hits: ['.cc-expert', '.cc-cap-text', '.cc-cap-title', '.cc-bigtime', '.cc-hud', '.cc-dock'].filter(hit) }; }""")
-        assert r['ended'] and r['endShown'] and not r['hits'], r
+        await s.page.wait_for_timeout(1200)
+        t = await s.page.evaluate("[...document.querySelectorAll('.cc-end a')].map(a => a.textContent.replace(/\\s+/g, ' ').trim())")
+        assert 'บทที่ 08 ฟิสิกส์อะตอม' in t[0] and 'อะตอมแรก' in t[0] and 'บทที่ 09 ฟิสิกส์นิวเคลียร์' in t[1] and 'ฮีเลียม' in t[1], t
+        await s.page.click('.cc-end a[href="#nuclear"]')
+        await s.page.wait_for_timeout(1500)
+        r = await s.page.evaluate("""({ open: Cosmos.isOpen(), hash: location.hash, h1: (document.querySelector('#lec h1') || {}).textContent,
+            dark: document.documentElement.classList.contains('dark'), inert: [...document.body.children].some(e => e.inert), ov: document.body.style.overflow })""")
+        assert r == {'open': False, 'hash': '#nuclear', 'h1': 'ฟิสิกส์นิวเคลียร์', 'dark': theme, 'inert': False, 'ov': ''}, r
+        assert not page_errors(s), s.errors
     finally:
         await s.close()
 

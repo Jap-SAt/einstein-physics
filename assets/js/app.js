@@ -106,7 +106,7 @@ function homeActions(rp, px) {
   if (rp.end) return (nx ? big(nx, '#' + nx.id, `ไปต่อ ${name(nx)}`, rp.all ? `อ่าน${name(m)} จบแล้ว` : `อ่านถึงท้าย${name(m)} แล้ว`) : big(m, quiz, `ทำแบบฝึกหัดบทที่ ${m.no}`, 'อ่านครบทุกหัวข้อของบทสุดท้ายแล้ว'))
     + `<div class="home-acts">${nx ? quiet(quiz, `ฝึกโจทย์บทที่ ${m.no}`) : ''}${simOf(m)}</div>`;
   return big(m, `#${m.id}?s=${rp.target}`, `อ่านต่อ หัวข้อ ${rp.i + 1} ${secTitle(rp.h)}`, name(m) + (rp.sub ? ' · ' + rp.sub : ''))
-    + `<div class="home-acts">${m === MODS[0] ? '' : quiet('#mech', 'เริ่มบทที่ 1')}${simOf(m)}</div>`;
+    + `<div class="home-acts">${simOf(m)}</div>`;   // starting over at chapter 1 is in the list below, not beside the way back in
 }
 /* ── guesses: the question that opens every lecture section, and the home page's sample of one ──
    Markup: .predict[data-right=n] > p.pq (question) + ul.po (2–3 choices) + p.pa (the reason).
@@ -155,7 +155,7 @@ function renderHome() {
   const lists = GROUPS.map(g => `<h2 class="grp">${g.title} <span lang="en">${g.en}</span></h2>
       <div class="flex flex-col gap-2.5">${MODS.filter(m => m.group === g.id).map(pick).join('')}</div>`).join('');
   const rp = resumePoint(), px = practicePoint(), known = rp || px;
-  const sq = sampleQuestion(), sm = MODS.find(x => x.id === SAMPLE.ch);
+  const sq = known ? null : sampleQuestion(), sm = MODS.find(x => x.id === SAMPLE.ch);   // the taster is for a first visit only
   const sample = sq ? `<section class="tryq" aria-labelledby="tryqH" style="--macc:${sm.acc};--msoft:${sm.soft}">
       <h2 class="tryq-h" id="tryqH">ลองทายก่อนอ่าน</h2>
       <p class="tryq-lead">คำถามเปิดหัวข้อ จากบทที่ ${sm.no} ${sm.title}</p>
@@ -174,7 +174,7 @@ function renderHome() {
       ${known ? '' : `<p class="home-lead">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเปิดด้วยคำถามให้ทายก่อนอ่าน และทุกบทมีแบบจำลองสามมิติให้ปรับค่าแล้วดูผลด้วยตาตัวเอง บทเรียนใช้ภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์บทละ 20 ข้อ จากแนวคิดถึงโจทย์ประยุกต์ พร้อมเฉลยที่อธิบายเหตุผล</p>`}
       ${homeActions(rp, px)}
     </div>
-    ${known ? chapters + sample : sample + chapters}
+    ${sample + chapters}
   </div>
   <footer class="border-t border-[var(--line)]"><div class="wrap py-8 text-[13px] text-[var(--muted)] flex flex-wrap gap-x-6 gap-y-2">
     <span>ค่าคงที่อ้างอิง CODATA 2022 (NIST)</span></div></footer>`;
@@ -315,11 +315,15 @@ function enhancePredict(art, ch) {
   });
 }
 
-// the practice card under a lecture: progress once started, otherwise what the set holds (never "0 right")
-function practiceLine(m) {
-  const items = PRACTICE[m.id] || []; if (!items.length) return 'กำลังจัดทำ';
-  const done = PracticeUI.solved(m.id).done, levels = new Set(items.map(it => it.level)).size;
-  return done ? `แบบฝึกหัด ${items.length} ข้อ · ทำถูกแล้ว ${done}` : `แบบฝึกหัด ${items.length} ข้อ ใน ${levels} ระดับ`;
+// the end of a chapter leads to its exercises: what the set holds, or how far the learner has got (never "0 right"),
+// and the kind of problem the chapter has just made solvable
+function practiceCard(m) {
+  const n = (PRACTICE[m.id] || []).length, p = PracticeUI.standing(m.id);
+  const t = !n ? 'แบบฝึกหัดบทนี้กำลังจัดทำ' : p.passedAll ? 'ทบทวนแบบฝึกหัด · ผ่านครบทุกระดับแล้ว'
+    : p.done ? `ทำแบบฝึกหัดต่อ · ถูกแล้ว ${p.done} จาก ${n} ข้อ` : `ทำแบบฝึกหัด ${n} ข้อ`;
+  return `<a class="btn btn-primary nc-main" href="#${m.id}-quiz"><span class="ic" style="background:${m.soft};color:${m.acc}">${ICONS[m.id]}</span>
+      <span class="hr-b"><span class="hr-t">${t}</span>${n && m.can ? `<span class="hr-s">ตอนนี้แก้ได้แล้ว: ${m.can}</span>` : ''}</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>`;
 }
 
 /* ── lecture ── */
@@ -332,8 +336,8 @@ function renderLecture(tv, m, sec, back, task) {
   art.appendChild(tpl.content.cloneNode(true));
   const nx = MODS[MODS.findIndex(x => x.id === m.id) + 1];
   art.insertAdjacentHTML('beforeend', `<div class="nextcards">
+     ${practiceCard(m)}
      <a href="#${m.id}-sim"><b>ลองในการจำลอง 3D →</b><span>ปรับค่าเองแล้วสังเกตผล</span></a>
-     <a href="#${m.id}-quiz"><b>ทำแบบฝึกหัด →</b><span>${practiceLine(m)}</span></a>
      ${nx ? `<a class="nc-next" href="#${nx.id}" style="--ca:${nx.acc};--cs:${nx.soft}"><b>บทถัดไป: บทที่ ${nx.no} <span class="ib">${nx.title}&nbsp;→</span></b><span>${nx.sub}</span></a>`
           : `<a class="nc-next" href="#home"><b>เรียนครบทุกบทแล้ว · กลับหน้าแรก&nbsp;→</b><span>ทบทวนบทที่อยากกลับไปอ่าน หรือดูกำเนิดจักรวาลอีกครั้ง</span></a>`}</div>`);
   foldChecks(art);

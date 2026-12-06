@@ -468,13 +468,46 @@ async def test_old_route_and_mobile():
         await s.close()
 
 
+async def test_chapter_end_leads_to_the_exercises():
+    """Every chapter ends on its exercises as the one primary action, across the column, naming the problems the chapter has
+    made solvable; the sim and the next chapter sit quietly under it. Started: how far. Every level passed: review."""
+    END = r"""() => { const n = document.querySelector('.nextcards'), a = [...n.children], m = a[0], W = n.getBoundingClientRect().width;
+        return { first: [m.getAttribute('href'), m.matches('.btn-primary.nc-main'), Math.round(m.getBoundingClientRect().width - W)],
+                 rest: a.slice(1).map(x => [x.getAttribute('href'), x.matches('.btn-primary'), x.getBoundingClientRect().top >= m.getBoundingClientRect().bottom]),
+                 primaries: document.querySelectorAll('#view .btn-primary').length, t: m.querySelector('.hr-t').textContent,
+                 s: (m.querySelector('.hr-s') || {}).textContent, sw: document.documentElement.scrollWidth }; }"""
+    for vp in [(1280, 800), (390, 844)]:
+        s = await open_page('home', viewport=vp)
+        try:
+            for mod in ['mech', 'thermo', 'waves', 'estat', 'circuit', 'particle', 'em', 'atom', 'nuclear']:
+                await s.page.evaluate("async (h) => { location.hash = h; await new Promise(f => setTimeout(f, 700)); }", '#' + mod)
+                r = await s.page.evaluate(END)
+                can = await s.page.evaluate("(id) => MODS.find(m => m.id === id).can", mod)
+                assert r['first'] == ['#%s-quiz' % mod, True, 0] and r['primaries'] == 1, (vp, mod, r)
+                assert [h for h, _, _ in r['rest']][0] == '#%s-sim' % mod and not any(p for _, p, _ in r['rest']) and all(b for _, _, b in r['rest']), (vp, mod, r)
+                assert r['t'] == 'ทำแบบฝึกหัด 20 ข้อ' and r['s'] == 'ตอนนี้แก้ได้แล้ว: ' + can and len(can) > 40, (vp, mod, r)
+                assert r['sw'] <= vp[0], (vp, mod, r)
+            assert not s.errors, s.errors
+        finally:
+            await s.close()
+    every = """localStorage.setItem('einstein_practice_mech', JSON.stringify({ v: 1, items: Object.fromEntries(PRACTICE.mech.map(it => [it.id, { s: 'ok', n: 1, t: 1 }])) }));"""
+    s = await open_page('mech')
+    try:
+        await s.page.evaluate(every)
+        await s.page.evaluate("async () => { location.hash = '#home'; await new Promise(f => setTimeout(f, 300)); location.hash = '#mech'; await new Promise(f => setTimeout(f, 700)); }")
+        assert await s.page.inner_text('.nc-main .hr-t') == 'ทบทวนแบบฝึกหัด · ผ่านครบทุกระดับแล้ว'
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
 async def test_lecture_card_and_home_badge():
     script = """localStorage.setItem('einstein_practice_mech', JSON.stringify({ v: 1, items: {
         'mech-1-01': { s: 'ok', n: 1, t: 1 }, 'mech-1-02': { s: 'ok-help', n: 2, t: 1 }, 'mech-1-03': { s: 'wrong', n: 1, t: 1 } } }))"""
     s = await open_page('mech', init_script=script)
     try:
         card = await s.page.inner_text('.nextcards a[href="#mech-quiz"]')
-        assert 'แบบฝึกหัด 20 ข้อ · ทำถูกแล้ว 2' in card, card
+        assert 'ทำแบบฝึกหัดต่อ · ถูกแล้ว 2 จาก 20 ข้อ' in card, card
         await s.page.evaluate("() => { location.hash = '#home'; }")
         await s.page.wait_for_timeout(300)
         badge = await s.page.inner_text('a.pick[href="#mech"] .badge')
