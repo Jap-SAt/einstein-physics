@@ -86,8 +86,8 @@ async def test_resume_and_reading_bars():
         await s.page.evaluate(SHOW, ['s3', 'sum'])
         # then back to circuit, which becomes the chapter last read
         await s.page.evaluate(GO, '#circuit?s=s3b')
-        await s.page.evaluate("() => window.scrollBy(0, 30)")
-        await s.page.wait_for_function("() => localStorage.einstein_last_ch === '\"circuit\"'", timeout=15000)
+        # reading on from there: a nudge of 30 px, up and down, until the page has settled from the jump and counts it
+        await s.page.wait_for_function("() => { window.__nudge = !window.__nudge; window.scrollBy(0, __nudge ? 30 : -30); return localStorage.einstein_last_ch === '\"circuit\"'; }", polling=400, timeout=15000)
         await s.page.evaluate(GO, '#home')
         r = await s.page.evaluate("""() => { const a = document.querySelector('.home-resume'), bar = id => { const b = document.querySelector(`a.pick[href="#${id}"] .pick-bar`);
                 return b && [b.getAttribute('aria-label'), parseFloat(b.querySelector('i').style.width)]; };
