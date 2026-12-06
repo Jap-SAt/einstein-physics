@@ -54,6 +54,146 @@
   ];
   function modelSize(v) { return OBJS[v.o].d / 100 * (v.b * 1e-10) / (v.a * 1e-15); }
 
+  /* ── รูปประกอบโจทย์ (PracticeFig): วาดจากตัวเลขชุดเดียวกับคำถาม สิ่งที่ให้มาเป็นสีหมึก สิ่งที่ถามเป็นสีเน้นพร้อม "?"
+     อิเล็กตรอนและนิวเคลียสใช้สีประจุแบบรูปในบทเรียน โฟตอนเป็นเส้นคลื่นมีหัวลูกศร ── */
+  var PF = PracticeFig;
+  /* ระดับพลังงานของไฮโดรเจน: Y[n] คือความสูงของระดับ n ในรูป ไม่ตามมาตราส่วน แต่ยิ่งสูงยิ่งชิดกันแบบของจริง
+     (สเกลจริงทำให้ระดับ 3 ถึง 6 ชิดจนเขียนป้ายไม่ได้); Y[7] คือ E = 0 ที่อิเล็กตรอนหลุดออก */
+  var LV = [0, 0, 0.48, 0.66, 0.77, 0.85, 0.91, 1];
+  var Y = LV.map(function (h) { return 206 - 152 * h; });
+  /* บันไดระดับ n = from ถึง 6 จาก x1 ถึง x2 ที่ความสูง ys: ระดับที่อยู่ใน lab ({n: [ป้าย, พลังงาน, class]}) เส้นหนาพร้อมป้ายทางซ้าย
+     ระดับอื่นเส้นจาง */
+  function ladder(f, x1, x2, ys, lab, from) {
+    for (var k = from || 1; k <= 6; k++) {
+      var L = lab[k];
+      f.line([[x1, ys[k]], [x2, ys[k]]], L ? '' : 'guide', L ? 2 : 1.2);
+      if (L) f.text(x1 - 8, ys[k] + 5, L[0], 'end', L[2]);
+      if (L && L[1]) f.text(x1 - 56, ys[k] + 5, L[1], 'end', L[2]);
+    }
+  }
+  function eV(e) { return '−' + tex(-e) + ' eV'; }
+  /* โฟตอน: เส้นคลื่นจาก (x1, y1) ไป (x2, y2) หัวลูกศรที่ปลาย */
+  function photon(f, x1, y1, x2, y2, cls) {
+    var dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, d = '';
+    for (var s = 0; s <= L - 10; s += 2) {
+      var a = 3.5 * Math.sin(s / 3.2) * Math.min(1, (L - 10 - s) / 8);
+      d += (d ? 'L' : 'M') + (x1 + ux * s - uy * a).toFixed(1) + ' ' + (y1 + uy * s + ux * a).toFixed(1);
+    }
+    f.path(d, cls, 1.5);
+    f.arrow(x1 + ux * (L - 10), y1 + uy * (L - 10), x2, y2, cls, 1.5);
+  }
+  /* 2-01: อิเล็กตรอนที่ระดับ ni ดูดกลืนโฟตอน; วิธีทำวาดการขึ้นไประดับใหม่ */
+  function figAbsorb(v, sol) {
+    var f = PF.make(), x = 176, y = Y[v.ni], lab = {};
+    lab[v.ni] = ['n = ' + v.ni, sol && eV(En(v.ni))];
+    if (sol) lab[v.nf] = ['n = ' + v.nf, eV(En(v.nf)), 'accl'];
+    ladder(f, 128, 240, Y, lab);
+    if (sol) f.arrow(x, y - 7, x, Y[v.nf], 'acc', 2);
+    photon(f, 330, y - 30, x + 9, y - 5, 'comp');
+    f.text(330, y - 40, dE(v.ni, v.nf).toFixed(2) + ' eV', 'end');
+    f.charge(x, y, 6, '−');
+    if (!sol) f.text(128, 32, 'พลังงานในระดับใหม่ = ?', 'start', 'accl');
+    return f.svg(0, sol ? 44 : 12, 345, sol ? 174 : 206);
+  }
+  /* 2-03: กระโดดลงจาก ni สู่ nf ปล่อยโฟตอน; วิธีทำบอกพลังงานของสองระดับและของโฟตอน */
+  function figEmit(v, sol) {
+    var f = PF.make(), x = 176, yi = Y[v.ni], yf = Y[v.nf], ym = (yi + yf) / 2, ye = ym - 18, lab = {};
+    var d = En(v.ni) - En(v.nf);
+    lab[v.ni] = ['n = ' + v.ni, sol && eV(En(v.ni))];
+    lab[v.nf] = ['n = ' + v.nf, sol && eV(En(v.nf))];
+    ladder(f, 128, 240, Y, lab);
+    f.arrow(x, yi, x, yf, 'comp', 2);
+    photon(f, x + 6, ym, 296, ye, 'acc');
+    if (sol) f.text(340, ye - 26, 'ΔE = ' + tex(d) + ' eV', 'end').text(340, ye - 8, 'λ ≈ ' + tex(HC / d) + ' nm', 'end', 'accl');
+    else f.text(302, ye + 5, 'λ = ?', 'start', 'accl');
+    var top = Math.min(52, sol ? ye - 44 : 52);
+    return f.svg(0, top, 345, 218 - top);
+  }
+  /* 3-01: อะตอมในสถานะพื้นดูดกลืนโฟตอน 12.75 eV; วิธีทำ: ขึ้นไป n = 4 แล้วช่องว่างที่แคบที่สุดคือ 4 → 3 */
+  function figCascade(sol) {
+    var f = PF.make();
+    if (!sol) {
+      ladder(f, 128, 240, Y, { 1: ['สถานะพื้น'] });
+      photon(f, 330, Y[1] - 30, 185, Y[1] - 5, 'comp');
+      f.text(330, Y[1] - 40, '12.75 eV', 'end').charge(176, Y[1], 6, '−');
+      f.text(128, 32, 'โฟตอนที่ยาวที่สุด: λ = ?', 'start', 'accl');
+      return f.svg(0, 12, 345, 206);
+    }
+    ladder(f, 128, 240, Y, { 1: ['n = 1'], 2: ['n = 2'], 3: ['n = 3'], 4: ['n = 4'] });
+    f.arrow(162, Y[1] - 7, 162, Y[4], 'comp', 2).charge(162, Y[1], 6, '−').text(170, 175, '12.75 eV', 'start');
+    f.arrow(138, Y[4], 138, Y[1], 'guide2', 1.2).text(130, 175, 'สั้นที่สุด', 'end', 'lab');
+    f.arrow(212, Y[4], 212, Y[3], 'acc', 2);
+    photon(f, 218, (Y[3] + Y[4]) / 2, 296, (Y[3] + Y[4]) / 2 - 18, 'acc');
+    f.text(340, (Y[3] + Y[4]) / 2 - 44, 'ช่องว่างแคบที่สุด', 'end', 'lab').text(340, (Y[3] + Y[4]) / 2 - 26, 'ยาวที่สุด', 'end', 'accl');
+    return f.svg(0, 26, 345, 192);
+  }
+  /* 3-02: อิเล็กตรอนที่ n = 2 ดูดกลืนโฟตอน 300 nm แล้วหลุดออกจากอะตอม */
+  function figIonize() {
+    var f = PF.make(), x = 176, y = Y[2];
+    ladder(f, 128, 240, Y, { 2: ['n = 2'] });
+    f.line([[128, Y[7]], [240, Y[7]]], 'guide dash', 1.2).text(248, Y[7] + 5, 'หลุดออก', 'start', 'lab');
+    f.arrow(x, y - 8, x, 40, 'guide2', 1.2);
+    photon(f, 330, y - 30, x + 9, y - 5, 'comp');
+    f.text(330, y - 40, '300 nm', 'end').charge(x, y, 6, '−');
+    f.charge(x, 30, 6, '−').vec(x + 8, 30, 38, 0, '', 'acc', 2).text(x + 54, 35, 'v = ?', 'start', 'accl');
+    return f.svg(0, 14, 345, 204);
+  }
+  /* แสงตกบนผิวโลหะ อิเล็กตรอนหลุดออกมา (2-04, 3-03): light = ป้ายของแสง, metal = ป้ายของโลหะ, e = ป้ายของอิเล็กตรอน, ask = สิ่งที่ถาม */
+  function figPhoto(light, metal, e, ask) {
+    var f = PF.make();
+    f.add('<rect x="48" y="150" width="250" height="18" class="band"/>').line([[48, 150], [298, 150]], '', 1.8);
+    [0, 1, 2].forEach(function (i) { photon(f, 40 + 34 * i, 52, 104 + 34 * i, 144, 'comp'); });
+    f.text(30, 38, light, 'start');
+    f.charge(226, 118, 6, '−').vec(233, 111, 30, -30, '', 'comp', 2);
+    f.text(272, 88, e, 'start', 'lab').text(272, 108, ask, 'start', 'accl');
+    f.text(173, 190, metal);
+    return f.svg(0, 18, 345, 180);
+  }
+  /* 2-07: ยิงอิเล็กตรอนใส่ผลึกนิกเกิลแบบเดวิสสันและเจอร์เมอร์ */
+  function figDG(v) {
+    var f = PF.make();
+    f.block(16, 64, 58, 24).text(45, 52, 'ปืนอิเล็กตรอน', 'middle', 'lab');
+    for (var i = 0; i < 6; i++) for (var j = 0; j < 3; j++) f.circle(146 + 20 * i, 144 + 16 * j, 3.2, 'pt');
+    f.arrow(74, 76, 192, 136, 'comp', 2).arrow(200, 136, 292, 78, 'comp', 2);
+    f.charge(112, 95.3, 5, '−').charge(152, 115.7, 5, '−');
+    f.block(290, 56, 34, 20).text(307, 44, 'ตัวตรวจจับ', 'middle', 'lab');
+    f.text(92, 72, 'อิเล็กตรอน ' + v.K + ' eV', 'start');
+    f.text(104, 124, 'λ = ?', 'end', 'accl');
+    f.text(196, 206, 'ผลึกนิกเกิล', 'middle', 'lab');
+    return f.svg(0, 20, 345, 194);
+  }
+  /* 3-04: วงโบร์ n = 3; วิธีทำวาดคลื่นของอิเล็กตรอน 3 ลูกต่อกันพอดีรอบวง แบบรูปในบทเรียน */
+  function figOrbit(sol) {
+    var f = PF.make(), cx = 150, cy = 112, R = 62;
+    f.circle(cx, cy, R, 'guide dash', 1.2).charge(cx, cy, 6, '+');
+    if (sol) {
+      var d = '';
+      for (var t = 0; t <= 360; t += 3) {
+        var r = R + 10 * Math.sin(3 * t * Math.PI / 180), a = t * Math.PI / 180;
+        d += (d ? 'L' : 'M') + (cx + r * Math.cos(a)).toFixed(1) + ' ' + (cy - r * Math.sin(a)).toFixed(1);
+      }
+      f.path(d + 'Z', 'acc', 2);
+      f.text(232, 108, 'n = 3', 'start', 'accl').text(232, 128, '2πr_3 = 3λ', 'start');
+      return f.svg(0, 32, 345, 162);
+    }
+    f.charge(cx + R, cy, 6, '−').vec(cx + R, cy - 8, 0, -34, 'v_3', 'comp', 2);
+    f.text(cx + R + 14, cy + 5, 'λ = ?', 'start', 'accl').text(cx, cy + R + 24, 'วงที่ n = 3', 'middle', 'lab');
+    return f.svg(0, 32, 345, 176);
+  }
+  /* 3-06: เส้นสเปกตรัม 3 → 2 และ 4 → 2 ส่องโลหะ: เส้นแรกไม่ทำให้อิเล็กตรอนหลุด เส้นหลังวัด V_s ได้ */
+  function figLines() {
+    var f = PF.make(), ys = [0, 0, 176, 121.6, 88.4, 64.2, 46];
+    ladder(f, 50, 130, ys, { 2: ['n = 2'], 3: ['n = 3'], 4: ['n = 4'] }, 2);
+    f.arrow(74, ys[4], 74, ys[2], 'comp', 2).arrow(106, ys[3], 106, ys[2], 'comp', 2);
+    photon(f, 80, 104, 228, 104, 'comp');
+    photon(f, 112, 152, 228, 152, 'comp');
+    f.text(170, 94, '4 → 2').text(170, 176, '3 → 2');
+    f.plate(230, 70, 12, 108).text(236, 58, 'โลหะ', 'middle', 'lab').text(236, 36, 'ขีดเริ่ม λ_0 = ?', 'middle', 'accl');
+    f.charge(258, 98, 6, '−').vec(265, 94, 28, -14, '', 'comp', 2);
+    f.text(252, 124, 'V_s = 0.40 V', 'start').text(252, 158, 'ไม่หลุด', 'start', 'lab');
+    return f.svg(0, 16, 345, 184);
+  }
+
   PRACTICE.atom = [
 
   /* ─────────────── ระดับ 1 · เข้าใจแนวคิด ─────────────── */
@@ -130,6 +270,8 @@
   /* ─────────────── ระดับ 2 · คำนวณ (ตัวเลขสุ่ม) ─────────────── */
   { id: 'atom-2-01', level: 2, type: 'num', signed: true, topic: 's2', unit: 'eV', range: [-3.5, -0.35],
     gen: function (rng) { var p = UP[pick(rng, 0, UP.length - 1, 1)]; return { ni: p[0], nf: p[1] }; },
+    fig: function (v) { return figAbsorb(v); },
+    solFig: function (v) { return figAbsorb(v, true); },
     q: function (v) {
       return String.raw`อิเล็กตรอนในอะตอมไฮโดรเจนอยู่ที่ระดับ \(n\) = ` + n(v.ni) + ' แล้วดูดกลืนโฟตอนพลังงาน ' + n(dE(v.ni, v.nf).toFixed(2)) +
         ' eV จึงขึ้นไปอยู่ระดับที่สูงขึ้น พลังงานของอิเล็กตรอนในระดับใหม่เป็นกี่ eV (' + K_EN + ' ตอบพร้อมเครื่องหมาย)';
@@ -181,6 +323,8 @@
 
   { id: 'atom-2-03', level: 2, type: 'num', topic: 's3', unit: 'nm', range: [90, 1900],
     gen: function (rng) { var p = DOWN[pick(rng, 0, DOWN.length - 1, 1)]; return { ni: p[0], nf: p[1] }; },
+    fig: function (v) { return figEmit(v); },
+    solFig: function (v) { return figEmit(v, true); },
     q: function (v) {
       return String.raw`อิเล็กตรอนในอะตอมไฮโดรเจนกระโดดลงจากระดับ \(n\) = ` + n(v.ni) + String.raw` สู่ระดับ \(n\) = ` + n(v.nf) +
         ' โฟตอนที่ปล่อยออกมามีความยาวคลื่นกี่นาโนเมตร (' + K_EN + ', ' + K_HC + ')';
@@ -211,6 +355,7 @@
       var m = pick(rng, 0, METALS.length - 1, 1);
       return { m: m, lam: pick(rng, 200, METALS[m].lmax, 10) };
     },
+    fig: function (v) { var M = METALS[v.m]; return figPhoto('แสง ' + v.lam + ' nm', M.name + ' W = ' + M.W.toFixed(2) + ' eV', 'อิเล็กตรอน', 'V_s = ?'); },
     q: function (v) {
       var M = METALS[v.m];
       return 'ฉายแสงความยาวคลื่น ' + n(v.lam) + ' nm ลงบนผิว' + M.name + ' ซึ่งมีฟังก์ชันงาน ' + n(M.W.toFixed(2)) +
@@ -289,6 +434,7 @@
 
   { id: 'atom-2-07', level: 2, type: 'num', topic: 's5', unit: 'nm', range: [0.05, 0.28],
     gen: function (rng) { return { K: pick(rng, 20, 500, 2) }; },
+    fig: function (v) { return figDG(v); },
     q: function (v) {
       return 'ในการทดลองแบบเดวิสสันและเจอร์เมอร์ ยิงอิเล็กตรอนที่มีพลังงานจลน์ ' + n(v.K) +
         ' eV ใส่ผลึกนิกเกิล อิเล็กตรอนนี้มีความยาวคลื่นเดอ บรอยล์กี่นาโนเมตร (' + K_HME + ')';
@@ -317,6 +463,7 @@
   (function () {
     var hfIn = 12.75, Ef = En(1) + hfIn, d43 = En(4) - En(3), ans = HC / d43;
     return { id: 'atom-3-01', level: 3, type: 'num', topics: ['s2', 's3'], unit: 'nm',
+      fig: figCascade(), solFig: figCascade(true),
       q: String.raw`อะตอมไฮโดรเจนในสถานะพื้นดูดกลืนโฟตอนพลังงาน 12.75 eV หลังจากนั้นอิเล็กตรอนกระโดดลงกลับสู่สถานะพื้น (อาจลงทีละขั้นหรือข้ามขั้นก็ได้) โฟตอนที่<b>ยาวที่สุด</b>ที่อะตอมนี้อาจปล่อยออกมามีความยาวคลื่นกี่นาโนเมตร (` + K_EN + ', ' + K_HC + ')',
       answer: ans,
       mistakes: [
@@ -334,13 +481,14 @@
         String.raw`ระดับใหม่: \(E = -13.6 + 12.75 = -0.85\ \text{eV}\) \(= -\dfrac{13.6}{16}\) จึงขึ้นไปอยู่ \(n = 4\)`,
         String.raw`ช่องว่างที่แคบที่สุดคือ \(4 \to 3\): \(\Delta E = -0.85 - (-1.511)\) \(= ${tex(d43, 4)}\ \text{eV}\)`,
         String.raw`\(\lambda = \dfrac{1240}{${tex(d43, 4)}}\ \text{nm}\) เป็นอินฟราเรด (อนุกรมพาสเชน)`,
-        'อะตอมนี้อาจปล่อยโฟตอนได้ตั้งแต่ 97.3 nm (4→1) จนถึงค่านี้ ขึ้นกับเส้นทางที่กระโดดลง'
+        'เส้นทางกระโดดลงจาก n = 4 ให้โฟตอนได้ 6 แบบ (4→3, 4→2, 4→1, 3→2, 3→1 และ 2→1) ยาวตั้งแต่ 97.3 nm (4→1) จนถึงค่านี้'
       ], ans, 'nm', 4) };
   })(),
 
   (function () {
     var hf = HC / 300, Kev = hf - RY / 4, K = Kev * QE, v = Math.sqrt(2 * K / ME), ans = v / 1e5;
     return { id: 'atom-3-02', level: 3, type: 'num', topics: ['s2', 's4'], unit: '×10⁵ m/s',
+      fig: figIonize(),
       q: String.raw`อิเล็กตรอนในอะตอมไฮโดรเจนอยู่ที่ระดับ \(n = 2\) แล้วดูดกลืนโฟตอนความยาวคลื่น 300 nm จนหลุดออกจากอะตอม อิเล็กตรอนที่หลุดออกมามีอัตราเร็วเท่าใด ตอบในหน่วย \(10^{5}\ \text{m/s}\) (เช่น ได้ \(3.2\times10^{5}\ \text{m/s}\) ให้พิมพ์ 3.2) (` + K_EN + ', ' + K_HC + String.raw`, \(e = 1.6\times10^{-19}\ \text{C}\), \(m_e = 9.11\times10^{-31}\ \text{kg}\))`,
       answer: ans,
       mistakes: [
@@ -365,6 +513,7 @@
   (function () {
     var W = 4.30, hf = HC / 200, Kev = hf - W, K = Kev * QE, p = Math.sqrt(2 * ME * K), ans = H / p * 1e9;
     return { id: 'atom-3-03', level: 3, type: 'num', topics: ['s4', 's5'], unit: 'nm',
+      fig: figPhoto('แสงอัลตราไวโอเลต 200 nm', 'สังกะสี W = 4.30 eV', 'เร็วที่สุด', 'λ = ?'),
       q: String.raw`ฉายแสงอัลตราไวโอเลตความยาวคลื่น 200 nm ลงบนแผ่นสังกะสีซึ่งมีฟังก์ชันงาน 4.30 eV อิเล็กตรอนที่หลุดออกมาเร็วที่สุดมีความยาวคลื่นเดอ บรอยล์กี่นาโนเมตร (` + K_HC + ', ' + K_HME + ')',
       answer: ans,
       mistakes: [
@@ -389,6 +538,7 @@
   (function () {
     var v3 = V1 / 3, ans = H / (ME * v3) * 1e9, r3 = A0 * 9, circ = 2 * Math.PI * r3;
     return { id: 'atom-3-04', level: 3, type: 'num', topics: ['s2', 's5'], unit: 'nm',
+      fig: figOrbit(), solFig: figOrbit(true),
       q: String.raw`ตามแบบจำลองของโบร์ อิเล็กตรอนในอะตอมไฮโดรเจนที่ระดับ \(n = 3\) มีความยาวคลื่นเดอ บรอยล์กี่นาโนเมตร (\(v_n \approx \dfrac{2.19\times10^{6}}{n}\ \text{m/s}\), \(h = 6.63\times10^{-34}\ \text{J·s}\), \(m_e = 9.11\times10^{-31}\ \text{kg}\))`,
       answer: ans,
       mistakes: [
@@ -436,6 +586,7 @@
   (function () {
     var e32 = En(3) - En(2), e42 = En(4) - En(2), Vs = 0.40, W = e42 - Vs, ans = HC / W;
     return { id: 'atom-3-06', level: 3, type: 'num', topics: ['s3', 's4'], unit: 'nm',
+      fig: figLines(),
       q: String.raw`ใช้แสงจากเส้นสเปกตรัมของไฮโดรเจนสองเส้นส่องโลหะแผ่นเดียวกันทีละเส้น: เส้นที่เกิดจากการลงจาก \(n = 3\) สู่ \(n = 2\) ทำให้อิเล็กตรอนหลุดไม่ได้เลย ส่วนเส้นที่เกิดจากการลงจาก \(n = 4\) สู่ \(n = 2\) ทำให้อิเล็กตรอนหลุด และวัดความต่างศักย์หยุดยั้งได้ 0.40 V ความยาวคลื่นขีดเริ่ม (ยาวที่สุดที่ยังทำให้อิเล็กตรอนหลุดได้) ของโลหะนี้เป็นกี่นาโนเมตร (` + K_EN + ', ' + K_HC + ')',
       answer: ans,
       mistakes: [
