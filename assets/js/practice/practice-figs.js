@@ -8,7 +8,11 @@
    to b with parts placed along it (at = fraction of the length) and draws the wire only between them.
    Part kinds: R resistor · r internal resistance (smaller) · cell (long plate = +) · cap · sw open switch ·
    V voltmeter · lamp. Labels: lab (R_1 → R₁) and val ("6 Ω"); side −1 = above/left, 1 = below/right;
-   stack puts val under lab. */
+   stack puts val under lab.
+   Mechanics: ground, block, vec (a force or velocity, named past its head), dim (a measured length),
+   angle (an arc between two directions, in degrees anticlockwise from →, as on paper), path, circle.
+   Colours follow the lecture: what the question gives is drawn in ink (class comp), what it asks for in the
+   chapter's accent (acc) and named with "?"; guides are thin and grey. */
 var PracticeFig = (function () {
   'use strict';
 
@@ -61,6 +65,53 @@ var PracticeFig = (function () {
     }
     return this;
   };
+  P.path = function (d, cls, w) {
+    return this.add('<path d="' + d + '" fill="none" stroke-width="' + (w || 1.6) + '"' + (cls ? ' class="' + cls + '"' : '') + '/>');
+  };
+  /* a circle: outlined, or filled when its class fills it (box, pt, band) */
+  P.circle = function (x, y, r, cls, w) {
+    var solid = /\b(box|pt|band)\b/.test(cls || '');
+    return this.add('<circle cx="' + n1(x) + '" cy="' + n1(y) + '" r="' + n1(r) + '"' + (solid ? '' : ' fill="none" stroke-width="' + (w || 1.6) + '"') +
+      (cls ? ' class="' + cls + '"' : '') + '/>');
+  };
+  /* the ground from x1 to x2 at height y: a line with short hatch strokes under it */
+  P.ground = function (x1, x2, y) {
+    this.line([[x1, y], [x2, y]], '', 1.6);
+    var d = '';
+    for (var x = x1 + 8; x <= x2; x += 10) d += 'M' + n1(x) + ' ' + n1(y + 1) + 'l-6 7';
+    return this.add('<path d="' + d + '" fill="none" stroke-width="1" class="guide"/>');
+  };
+  /* a block (box, crate) with its label in the middle */
+  P.block = function (x, y, w, h, label) {
+    this.add('<rect x="' + n1(x) + '" y="' + n1(y) + '" width="' + n1(w) + '" height="' + n1(h) + '" rx="3" class="box"/>');
+    if (label) this.text(x + w / 2, y + h / 2 + 5, label);
+    return this;
+  };
+  /* a force or velocity from (x, y) by (dx, dy), named just past its head (cls comp: given, acc: asked) */
+  P.vec = function (x, y, dx, dy, label, cls, w) {
+    this.arrow(x, y, x + dx, y + dy, cls, w || 2);
+    if (label) {
+      var L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+      this.text(x + dx + ux * 9, y + dy + uy * 13 + 4.5, label, ux > 0.3 ? 'start' : ux < -0.3 ? 'end' : 'middle', cls === 'acc' ? 'accl' : '');
+    }
+    return this;
+  };
+  /* a measured length between two points: a thin line with a head at each end; its label at (lx, ly) */
+  P.dim = function (x1, y1, x2, y2, label, lx, ly, anchor, asked) {
+    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2, cls = asked ? 'acc' : 'guide2';
+    this.arrow(mx, my, x1, y1, cls, 1.1).arrow(mx, my, x2, y2, cls, 1.1);
+    if (label) this.text(lx, ly, label, anchor || 'middle', asked ? 'accl' : '');
+    return this;
+  };
+  /* the angle at (x, y) between directions a0 and a1 (degrees anticlockwise from →), arc radius r; label at (lx, ly) */
+  P.angle = function (x, y, r, a0, a1, label, lx, ly, anchor) {
+    var p = function (a) { return [x + r * Math.cos(a * Math.PI / 180), y - r * Math.sin(a * Math.PI / 180)]; }, s = p(a0), e = p(a1);
+    this.add('<path d="M' + n1(s[0]) + ' ' + n1(s[1]) + 'A' + r + ' ' + r + ' 0 0 ' + (a1 > a0 ? 0 : 1) + ' ' + n1(e[0]) + ' ' + n1(e[1]) +
+      '" fill="none" stroke-width="1.2"/>');
+    if (label) this.text(lx, ly, label, anchor || 'start');
+    return this;
+  };
+
   /* the dashed outline of one source: what is inside it is the battery, its edges are the terminals */
   P.box = function (x, y, w, h) {
     return this.add('<rect x="' + n1(x) + '" y="' + n1(y) + '" width="' + n1(w) + '" height="' + n1(h) + '" rx="4" class="guide dash" fill="none"/>');
