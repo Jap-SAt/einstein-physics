@@ -363,9 +363,10 @@ for (const id of chapters) {
   });
 }
 
-// Figures (practice-figs.js): an item may carry fig, and solFig for the solution's drawing of assumed directions.
-// A figure is drawn from the item's own numbers, so every number it shows is one the question states: it can
-// repeat the question, never contradict it or add to it. R<sub>1</sub>'s 1 is a name, not a value.
+// Figures (practice-figs.js): an item may carry fig, and solFig for the solution's own drawing.
+// A figure is drawn from the item's own numbers, so every number the question's figure shows is one the question
+// states: it can repeat the question, never contradict it or add to it. The solution's figure may also show what
+// the solution works out. R<sub>1</sub>'s 1 is a name, not a value.
 const NUM = /\d+(?:\.\d+)?/g;
 const figNumbers = svg => [...svg.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)]
   .map(m => m[1].replace(/<tspan[^>]*>[^<]*<\/tspan>/g, '').replace(/<[^>]+>/g, ''))
@@ -378,7 +379,8 @@ for (const id of chapters) {
       assert.ok(it.level > 1, `${it.id}: figures are for worked items (L2/L3)`);
       const rng = PC.makeRng(99);
       for (let i = 0; i < (it.level === 2 ? 200 : 1); i++) {
-        const x = PC.instantiate(it, rng), stated = new Set(x.q.replace(/<[^>]+>/g, ' ').match(NUM) || []);
+        const x = PC.instantiate(it, rng), nums = s => s.replace(/<[^>]+>/g, ' ').match(NUM) || [];
+        const stated = new Set(nums(x.q)), worked = new Set([...stated, ...nums(x.solution)]);
         for (const [k, svg] of [['fig', x.fig], ['solFig', x.solFig]]) {
           if (svg == null) continue;
           const tag = `${it.id} ${k} vars=${JSON.stringify(x.vars)}`;
@@ -386,7 +388,7 @@ for (const id of chapters) {
           assert.match(svg, /^<figure class="fig px-fig"><svg viewBox="-?[\d.]+ -?[\d.]+ [\d.]+ [\d.]+" aria-hidden="true" focusable="false">/, tag);
           assert.ok(svg.endsWith('</svg></figure>'), tag);
           assert.doesNotMatch(svg, /undefined|NaN|null|Infinity/, tag);
-          for (const n of figNumbers(svg)) assert.ok(stated.has(n), `${tag}: shows ${n}, which the question does not state`);
+          for (const n of figNumbers(svg)) assert.ok((k === 'fig' ? stated : worked).has(n), `${tag}: shows ${n}, which the ${k === 'fig' ? 'question' : 'solution'} does not state`);
         }
       }
     }

@@ -104,12 +104,17 @@ var PracticeFig = (function () {
     return this;
   };
   /* the angle at (x, y) between directions a0 and a1 (degrees anticlockwise from →), arc radius r; label at (lx, ly) */
-  P.angle = function (x, y, r, a0, a1, label, lx, ly, anchor) {
+  P.angle = function (x, y, r, a0, a1, label, lx, ly, anchor, cls) {
     var p = function (a) { return [x + r * Math.cos(a * Math.PI / 180), y - r * Math.sin(a * Math.PI / 180)]; }, s = p(a0), e = p(a1);
     this.add('<path d="M' + n1(s[0]) + ' ' + n1(s[1]) + 'A' + r + ' ' + r + ' 0 0 ' + (a1 > a0 ? 0 : 1) + ' ' + n1(e[0]) + ' ' + n1(e[1]) +
-      '" fill="none" stroke-width="1.2"/>');
-    if (label) this.text(lx, ly, label, anchor || 'start');
+      '" fill="none" stroke-width="' + (cls ? 1.6 : 1.2) + '"' + (cls ? ' class="' + cls + '"' : '') + '/>');
+    if (label) this.text(lx, ly, label, anchor || 'start', cls === 'acc' ? 'accl' : '');
     return this;
+  };
+  /* a ray of light or a wave's direction from a to b, its head halfway along */
+  P.ray = function (ax, ay, bx, by, cls, w) {
+    this.line([[ax, ay], [bx, by]], cls, w || 2);
+    return this.arrow(ax, ay, (ax + bx) / 2, (ay + by) / 2, cls, w || 2);
   };
 
   /* the dashed outline of one source: what is inside it is the battery, its edges are the terminals */
