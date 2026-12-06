@@ -104,6 +104,114 @@
     return v.h === 0 ? { hid: heavy, known: light, x: c[6] } : { hid: light, known: heavy, x: c[6] };
   }
 
+  /* ── รูปประกอบโจทย์ (PracticeFig): วาดจากตัวเลขชุดเดียวกับคำถาม สิ่งที่ให้มาเป็นสีหมึก สิ่งที่ถามเป็นสีเน้นพร้อม "?"
+     โปรตอน นิวตรอน ยูเรเนียม และชิ้นส่วนฟิชชันใช้สีเดียวกับรูปในบทเรียน ── */
+  var PF = PracticeFig;
+  /* ลูกทึบ (นิวคลีออน นิวเคลียส ชิ้นส่วน) สีจาก class แบบรูปในบทเรียน */
+  function ball(f, x, y, r, cls) { return f.add('<circle cx="' + x + '" cy="' + y + '" r="' + r + '" class="' + cls + '"/>'); }
+  /* ลูกศรจากขอบวงกลม (x1, y1, r1) ไปขอบวงกลม (x2, y2, r2) */
+  function to(f, x1, y1, r1, x2, y2, r2, w) {
+    var dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+    f.arrow(x1 + dx * r1 / L, y1 + dy * r1 / L, x2 - dx * r2 / L, y2 - dy * r2 / L, 'comp', w || 1.6);
+  }
+  /* กราฟลดครึ่งทุก p พิกเซล เริ่มที่ความสูง H เหนือฐาน y0 แกนตั้งที่ x0 ยาว w */
+  function halving(f, x0, y0, H, p, w) {
+    var d = '';
+    for (var x = 0; x <= w; x += 3) d += (d ? 'L' : 'M') + (x0 + x) + ' ' + (y0 - H * Math.pow(0.5, x / p)).toFixed(1);
+    f.arrow(x0, y0, x0, 30, 'guide2', 1.2).arrow(x0, y0, 334, y0, 'guide2', 1.2).path(d, 'comp', 2);
+  }
+  /* 2-03: มวลที่เหลือลดครึ่งทุกครึ่งชีวิต แบบกราฟในบทเรียน */
+  function figHalf(v) {
+    var I = HL[v.i], t = Number((v.k * I.T).toFixed(2)), f = PF.make(), x0 = 64, y0 = 160, H = 112, p = 240 / (v.k + 0.7);
+    var xk = x0 + v.k * p, ym = y0 - H / Math.pow(2, v.k);
+    halving(f, x0, y0, H, p, 240);
+    for (var j = 1; j <= v.k; j++) f.line([[x0 + j * p, y0], [x0 + j * p, y0 + 5]], '', 1.2);
+    f.text(x0 + 8, 38, 'มวลที่เหลือ (mg)', 'start').text(x0 - 6, y0 - H + 5, String(v.m0), 'end');
+    f.text(334, 38, 'ครึ่งชีวิต ' + I.T + ' ' + I.u, 'end', 'lab');
+    f.text(x0 + p, y0 + 21, 'T_½').text(xk, y0 + 21, t + ' ' + I.u);
+    f.line([[xk, y0], [xk, ym]], 'guide dash', 1).circle(xk, ym, 3.5, 'acc');
+    f.text(xk + 8, ym - 8, 'เหลือ = ?', 'start', 'accl');
+    return f.svg(0, 18, 345, 176);
+  }
+  /* 3-06: กัมมันตภาพของ Tc-99m ลดครึ่งทุก 6.0 ชั่วโมง; วิธีทำ: ใน 24 ชั่วโมงนิวเคลียสสลายไป 15/16 ของที่มี */
+  function figTc(sol) {
+    var f = PF.make(), x0 = 64, y0 = 160, H = 112, p = 52, xe = x0 + 4 * p;
+    if (!sol) {
+      var d = 'M' + x0 + ' ' + y0;
+      for (var x = 0; x <= 4 * p; x += 3) d += 'L' + (x0 + x) + ' ' + (y0 - H * Math.pow(0.5, x / p)).toFixed(1);
+      f.add('<path d="' + d + 'L' + xe + ' ' + (y0 - H / 16) + 'L' + xe + ' ' + y0 + 'Z" class="beam"/>');
+    }
+    halving(f, x0, y0, H, p, 236);
+    for (var j = 1; j <= 4; j++) f.line([[x0 + j * p, y0], [x0 + j * p, y0 + 5]], '', 1.2);
+    if (!sol) {
+      f.text(x0 + 8, 38, 'กัมมันตภาพ (MBq)', 'start').text(x0 - 6, y0 - H + 5, '800', 'end');
+      f.text(334, 38, 'ครึ่งชีวิต 6.0 ชั่วโมง', 'end', 'lab');
+      f.text(x0, y0 + 21, '08:00').text(xe, y0 + 21, '08:00').text(xe, y0 + 39, 'วันรุ่งขึ้น', 'middle', 'lab');
+      f.text(296, 84, 'โฟตอนทั้งหมด = ?', 'end', 'accl').line([[222, 92], [172, 144]], 'acc', 1.2);
+      return f.svg(0, 18, 345, 188);
+    }
+    f.text(x0 + 8, 38, 'นิวเคลียสที่เหลือ', 'start').text(x0 - 6, y0 - H + 5, 'N_0', 'end');
+    f.text(x0 + p, y0 + 21, '6.0').text(xe, y0 + 21, '24 ชั่วโมง');
+    f.line([[x0, y0 - H], [xe, y0 - H]], 'guide dash', 1).line([[xe, y0], [xe, y0 - H / 16]], 'guide dash', 1);
+    f.dim(xe, y0 - H, xe, y0 - H / 16, '', 0, 0, '', true);
+    f.text(264, 80, 'สลายไป 15/16 ของ N_0', 'end', 'accl').text(264, 98, '= จำนวนโฟตอน', 'end', 'accl');
+    f.text(282, y0 - H / 16 - 10, 'เหลือ 1/16', 'start', 'lab');
+    return f.svg(0, 18, 345, 170);
+  }
+  /* ฟิชชัน: นิวตรอนชน U-235 แตกเป็นชิ้นหนักกับชิ้นเบาและนิวตรอน x ตัว แบบรูปปฏิกิริยาลูกโซ่ในบทเรียน
+     heavy, light = [ชื่อ, บรรทัดที่สอง, class]; u = บรรทัดที่สองใต้ U-235 */
+  function fission(f, heavy, light, x, u) {
+    var cx = 92, cy = 104, H = [206, 52], L = [206, 156];
+    ball(f, 22, cy, 6, 'neu'); f.text(22, cy - 12, 'n').arrow(30, cy, 66, cy, 'comp', 1.6);
+    ball(f, cx, cy, 22, 'u'); f.text(cx, cy + 4, 'U', 'middle', 'qsign2').text(cx, cy + 42, 'U-235');
+    if (u) f.text(cx, cy + 60, u);
+    to(f, cx, cy, 24, H[0], H[1], 22);
+    to(f, cx, cy, 24, L[0], L[1], 18);
+    ball(f, H[0], H[1], 19, 'frag'); ball(f, L[0], L[1], 15, 'frag');
+    (x === 3 ? [90, 104, 118] : [97, 111]).forEach(function (y) { to(f, cx, cy, 24, 310, y, 9, 1.2); ball(f, 310, y, 6, 'neu'); });
+    f.text(322, cy + 4, 'n', 'start');
+    f.text(232, H[1] + 5, heavy[0], 'start', heavy[2]);
+    if (heavy[1]) f.text(232, H[1] + 23, heavy[1], 'start', heavy[2]);
+    f.text(228, L[1] + 5, light[0], 'start', light[2]);
+    if (light[1]) f.text(228, L[1] + 23, light[1], 'start', light[2]);
+  }
+  /* 2-06: ฟิชชันที่ไม่รู้ชิ้นหนึ่ง (X) */
+  function figSplit(v) {
+    var c = FIS[v.c], f = PF.make(), X = ['X', 'A = ?', 'accl'];
+    fission(f, v.h === 0 ? X : [c[0] + '-' + c[2]], v.h === 1 ? X : [c[3] + '-' + c[5]], c[6]);
+    return f.svg(0, 30, 345, 156);
+  }
+  /* 3-02: ฟิชชันพร้อมพลังงานยึดเหนี่ยวต่อนิวคลีออนของแต่ละนิวเคลียส */
+  function figSplitEnergy() {
+    var f = PF.make();
+    fission(f, ['Ba-141', '8.33 MeV'], ['Kr-92', '8.51 MeV'], 3, '7.59 MeV');
+    f.text(16, 40, 'พลังงานที่ปล่อย = ?', 'start', 'accl');
+    f.text(172, 206, 'ตัวเลขใต้ชื่อ: พลังงานยึดเหนี่ยวต่อนิวคลีออน', 'middle', 'lab');
+    return f.svg(0, 20, 345, 194);
+  }
+  /* นิวเคลียสเป็นกลุ่มลูก: ps = ตำแหน่งโปรตอน, ns = ตำแหน่งนิวตรอน (รัศมี 8 แบบรูปในบทเรียน) */
+  function nucleons(f, ps, ns) {
+    ns.forEach(function (q) { ball(f, q[0], q[1], 8, 'neu'); });
+    ps.forEach(function (q) { ball(f, q[0], q[1], 8, 'qpos'); });
+  }
+  /* 3-03: ฟิวชัน H-2 + H-3 → He-4 + n เทียบกับฟิชชันของ U-235 */
+  function figFusion() {
+    var f = PF.make();
+    nucleons(f, [[34, 64]], [[50, 64]]);
+    nucleons(f, [[34, 130]], [[50, 130], [42, 144]]);
+    nucleons(f, [[206, 56], [222, 72]], [[222, 56], [206, 72]]);
+    nucleons(f, [], [[214, 136]]);
+    f.text(42, 106, '+').text(214, 108, '+');
+    f.text(66, 60, 'H-2', 'start').text(66, 78, '2.013553 u', 'start');
+    f.text(66, 132, 'H-3', 'start').text(66, 150, '3.015501 u', 'start');
+    f.text(238, 60, 'He-4', 'start').text(238, 78, '4.001506 u', 'start');
+    f.text(238, 132, 'n', 'start').text(238, 150, '1.008665 u', 'start');
+    f.arrow(150, 100, 186, 100, 'comp', 2.4);
+    f.text(172, 186, 'ฟิชชัน U-235: 200 MeV ต่อ 236 นิวคลีออน', 'middle', 'lab');
+    f.text(172, 206, 'ต่อนิวคลีออน ฟิวชันได้กี่เท่า = ?', 'middle', 'accl');
+    return f.svg(0, 36, 345, 178);
+  }
+
   PRACTICE.nuclear = [
 
   /* ─────────────── ระดับ 1 · เข้าใจแนวคิด ─────────────── */
@@ -235,6 +343,7 @@
 
   { id: 'nuclear-2-03', level: 2, type: 'num', topic: 's3', unit: 'mg', range: [0.3, 200],
     gen: function (rng) { return { i: pick(rng, 0, HL.length - 1, 1), m0: pick(rng, 10, 800, 10), k: pick(rng, 2, 5, 1) }; },
+    fig: function (v) { return figHalf(v); },
     q: function (v) {
       var I = HL[v.i], t = Number((v.k * I.T).toFixed(2));
       return I.name + ' มีครึ่งชีวิต ' + n(I.T) + ' ' + I.u + ' ตัวอย่างหนึ่งมี' + I.name + ' ' + n(v.m0) + ' mg เมื่อเวลาผ่านไป ' + n(t) + ' ' + I.u + ' จะเหลือ' + I.name + 'กี่มิลลิกรัม';
@@ -312,6 +421,7 @@
 
   { id: 'nuclear-2-06', level: 2, type: 'num', topic: 's5', unit: 'นิวคลีออน', tol: 0.003, range: [85, 148],
     gen: function (rng) { return { c: pick(rng, 0, FIS.length - 1, 1), h: pick(rng, 0, 1, 1) }; },
+    fig: function (v) { return figSplit(v); },
     q: function (v) {
       var p = fisParts(v), kn = nu(p.known.A, p.known.Z, p.known.s), X = '{}^{A}_{Z}\\mathrm{X}';
       var right = v.h === 0 ? X + ' + ' + kn : kn + ' + ' + X;
@@ -391,6 +501,7 @@
   (function () {
     var bU = 7.59, bBa = 8.33, bKr = 8.51, before = 235 * bU, after = 141 * bBa + 92 * bKr, ans = after - before;
     return { id: 'nuclear-3-02', level: 3, type: 'num', signed: true, topics: ['s4', 's5'], unit: 'MeV',
+      fig: figSplitEnergy(),
       q: String.raw`ในฟิชชัน \({}^{1}_{0}n + {}^{235}_{92}\mathrm{U} \to {}^{141}_{56}\mathrm{Ba} + {}^{92}_{36}\mathrm{Kr} + 3\,{}^{1}_{0}n\) พลังงานยึดเหนี่ยวต่อนิวคลีออนของ U-235, Ba-141 และ Kr-92 เป็น 7.59, 8.33 และ 8.51 MeV ตามลำดับ ฟิชชันครั้งนี้ปล่อยพลังงานกี่ MeV`,
       answer: ans,
       mistakes: [
@@ -415,6 +526,7 @@
   (function () {
     var dm = 2.013553 + 3.015501 - 4.001506 - MN, Q = dm * U, fus = Q / 5, fis = 200 / 236, ans = fus / fis;
     return { id: 'nuclear-3-03', level: 3, type: 'num', topics: ['s4', 's5'], unit: 'เท่า',
+      fig: figFusion(),
       q: String.raw`เทียบฟิวชัน \({}^{2}_{1}\mathrm{H} + {}^{3}_{1}\mathrm{H} \to {}^{4}_{2}\mathrm{He} + {}^{1}_{0}n\) กับฟิชชันของยูเรเนียม-235 ซึ่งปล่อยพลังงาน 200 MeV ต่อครั้งจากเชื้อเพลิง \({}^{1}_{0}n + {}^{235}_{92}\mathrm{U}\) (236 นิวคลีออน) ถ้าใช้เชื้อเพลิงจำนวนนิวคลีออนเท่ากัน (มวลใกล้เคียงกัน) ฟิวชันปล่อยพลังงานเป็นกี่เท่าของฟิชชัน (มวลนิวเคลียส: H-2 2.013553 u, H-3 3.015501 u, He-4 4.001506 u, \(m_n = 1.008665\ \text{u}\), ` + K_U + ')',
       answer: ans,
       mistakes: [
@@ -490,6 +602,7 @@
   (function () {
     var A0 = 800e6, Ts = 6.0 * 3600, lam = 0.693 / Ts, N0 = A0 / lam, k = 4, left = N0 / 16, ans = (N0 - left) / 1e13;
     return { id: 'nuclear-3-06', level: 3, type: 'num', topics: ['s2', 's3'], unit: '×10¹³ โฟตอน',
+      fig: figTc(), solFig: figTc(true),
       q: String.raw`เทคนีเชียม-99m \({}^{99\text{m}}_{43}\mathrm{Tc}\) ที่ใช้ถ่ายภาพทางการแพทย์ เป็นนิวเคลียสที่อยู่ในสถานะพลังงานสูง มันสลายโดยปล่อยรังสีแกมมาหนึ่งโฟตอนต่อการสลายหนึ่งครั้ง (ครึ่งชีวิต 6.0 ชั่วโมง) ฉีดให้ผู้ป่วยตอน 08:00 โดยมีกัมมันตภาพ 800 MBq จนถึง 08:00 ของวันรุ่งขึ้น จะมีโฟตอนแกมมาถูกปล่อยออกมาทั้งหมดกี่โฟตอน ตอบในหน่วย \(10^{13}\) โฟตอน (\(\lambda = \dfrac{0.693}{T_{1/2}}\), \(A = \lambda N\), \(1\ \text{MBq} = 10^{6}\ \text{Bq}\), ไม่คิดการขับออกจากร่างกาย)`,
       answer: ans,
       mistakes: [
