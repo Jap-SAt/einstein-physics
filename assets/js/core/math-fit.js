@@ -79,11 +79,12 @@
           if (k) s.appendChild(/^(\{\}|\()/.test(p) ? document.createElement('wbr') : document.createTextNode(' '));
           s.appendChild(document.createTextNode('\\(' + p + '\\)'));
         });
+        if (root.holdTex) root.holdTex(s);                         // the pieces wait as bars, not as TeX (helpers.js)
         doc.clearMathItemsWithin([box]);
         box.replaceWith(s);
         spans.push(s);
       });
-      return spans.length ? MJ.typesetPromise(spans) : Promise.resolve();
+      return spans.length ? MJ.typesetPromise(spans).then(function () { if (root.releaseTex) spans.forEach(root.releaseTex); }) : Promise.resolve();
     }
     function shrink() {
       wide().forEach(function (it) {

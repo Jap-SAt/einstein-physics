@@ -70,9 +70,13 @@ var PracticeUI = (function () {
   function tset(el, tok) {
     if (tok == null) tok = token;
     if (tok !== token || !el.isConnected) return;
+    holdTex(el);                                   // never the TeX: a bar the size of the formula until it is drawn
+    if (window.noMathJax) { releaseTex(el); return; }
     if (!(window.MathJax && MathJax.typesetPromise)) { setTimeout(function () { tset(el, tok); }, 150); return; }
     mathJob(function () {
-      if (tok === token && el.isConnected) return MathJax.typesetPromise([el]).then(function () { return fitMath(el); });
+      if (tok === token && el.isConnected) {
+        return MathJax.typesetPromise([el]).catch(function () {}).then(function () { releaseTex(el); return fitMath(el); });
+      }
     });
   }
   /* forget MathJax items of a screen we are about to throw away */

@@ -1,6 +1,27 @@
 /* ════════════════ hero atom ════════════════
    Small 3D carbon-12 atom beside the home headline.
    Hover: electrons speed up. Click: electrons fall inward, nucleus flares, then onActivate() (→ Cosmos.open). */
+/* the same atom as a still (SVG, same camera, sizes, colours and light): the button shows it until three.js has come and drawn
+   its first frame, and keeps it where there is no WebGL */
+function heroPoster() {
+  const dark = isDark(), f = x => +x.toFixed(3), RX = 2.75, RY = 0.98, V = 3.06;   // camera 10 away with a 34° view: ±3.06 at the atom
+  const ball = (id, hi, mid, lo) => `<radialGradient id="${id}" cx=".5" cy=".5" r=".55" fx=".64" fy=".3"><stop offset="0" stop-color="${hi}"/><stop offset=".55" stop-color="${mid}"/><stop offset="1" stop-color="${lo}"/></radialGradient>`;
+  const nuc = [];
+  for (let i = 0; i < 12; i++) {                 // as in createHeroAtom: 6 protons and 6 neutrons on a small sphere, far ones drawn first
+    const y = 1 - (i / 11) * 2, r = Math.sqrt(1 - y * y), th = i * 2.39996;
+    nuc.push({ x: Math.cos(th) * r * 0.44, y: -y * 0.44, z: Math.sin(th) * r * 0.44, g: i % 2 ? 'apP' : 'apN' });
+  }
+  nuc.sort((a, b) => a.z - b.z);
+  const rings = [0, 60, 120].map(d => `<ellipse rx="${RX}" ry="${RY}" transform="rotate(${-d})"/>`).join('');
+  const es = [0, 60, 120].map((d, k) => {
+    const a = d * Math.PI / 180, ph = k * 2.1, x = RX * Math.cos(ph), y = RY * Math.sin(ph);
+    return `<circle r=".17" cx="${f(x * Math.cos(a) - y * Math.sin(a))}" cy="${f(-(x * Math.sin(a) + y * Math.cos(a)))}" fill="url(#apE)"/>`;
+  }).join('');
+  return `<svg class="atom-poster" viewBox="${-V} ${-V} ${2 * V} ${2 * V}" aria-hidden="true"><defs>
+    ${ball('apP', '#ff9a7c', '#e0533f', '#9a3022')}${ball('apN', dark ? '#f4efe6' : '#d6d1c8', dark ? '#d8d2c6' : '#a19c93', dark ? '#8f897e' : '#6d6961')}${ball('apE', '#8fa6ff', '#3a5bd9', '#22388f')}</defs>
+    <g fill="none" stroke="${dark ? '#8d887d' : '#8f8a80'}" stroke-opacity="${dark ? 0.6 : 0.5}" stroke-width=".05">${rings}</g>
+    ${nuc.map(n => `<circle r=".3" cx="${f(n.x)}" cy="${f(n.y)}" fill="url(#${n.g})"/>`).join('')}${es}</svg>`;
+}
 function createHeroAtom(btn, onActivate) {
   const dark = isDark();
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });

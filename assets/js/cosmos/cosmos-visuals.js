@@ -118,7 +118,7 @@ const CosmosVisuals = (() => {
   const GRADE = {
     uniforms: {
       tDiffuse: { value: null }, uTime: { value: 0 }, uGrain: { value: GRAIN }, uVignette: { value: VIGNETTE },
-      uAberration: { value: ABERRATION }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uExposure: { value: 1 }
+      uAberration: { value: ABERRATION }, uTint: { value: null }, uExposure: { value: 1 }
     },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
@@ -210,6 +210,7 @@ const CosmosVisuals = (() => {
     composer.addPass(new THREE.RenderPass(scene, camera));
     const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 1.5, 0.6, 0.12);
     composer.addPass(bloom);
+    GRADE.uniforms.uTint.value = new THREE.Vector3(1, 1, 1);   // here, not where GRADE is written: three.js comes later than this file
     const grade = new THREE.ShaderPass(GRADE);
     composer.addPass(grade);
 

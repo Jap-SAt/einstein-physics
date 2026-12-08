@@ -24,15 +24,8 @@
     startup: { typeset: false }
   };
 </script>
-<script src="assets/vendor/mathjax/tex-svg.js" async></script>
-<script src="assets/vendor/three/three.min.js"></script>
-<script src="assets/vendor/three/OrbitControls.js"></script>
-<script src="assets/vendor/three/shaders/CopyShader.js"></script>
-<script src="assets/vendor/three/shaders/LuminosityHighPassShader.js"></script>
-<script src="assets/vendor/three/postprocessing/EffectComposer.js"></script>
-<script src="assets/vendor/three/postprocessing/RenderPass.js"></script>
-<script src="assets/vendor/three/postprocessing/ShaderPass.js"></script>
-<script src="assets/vendor/three/postprocessing/UnrealBloomPass.js"></script>
+<script src="assets/vendor/mathjax/tex-svg.js" async onerror="window.noMathJax = true; if (window.releaseTex) releaseTex(document.body)"></script>
+<!-- three.js and its helpers load only where something is drawn in 3D: need3D() in assets/js/core/helpers.js -->
 </head>
 <body>
 

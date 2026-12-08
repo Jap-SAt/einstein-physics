@@ -27,8 +27,14 @@ const Cosmos = (() => {
   function primeAudio() { if (typeof CosmosAudio !== 'undefined') CosmosAudio.prime(); }
 
   /* ── session lifecycle ── */
-  function open(options = {}) {
-    if (S) return;
+  let coming = false;
+  function open(options = {}, waited = false) {
+    if (S || coming) return;
+    if (!waited && typeof need3D === 'function' && !ready3D()) {   // three.js comes only to pages that draw in 3D (helpers.js): wait for it once
+      coming = true;
+      need3D(true).catch(() => {}).then(() => { coming = false; open(options, true); });   // not there after all: the film says why
+      return;
+    }
     const s = {
       onClose: typeof options.onClose === 'function' ? options.onClose : () => { if (typeof route === 'function') route(true); },
       prevFocus: document.activeElement,
@@ -69,7 +75,7 @@ const Cosmos = (() => {
       });
     } catch (err) {
       console.warn('Cosmos: WebGL is not available', err);
-      showFailure(s);
+      showFailure(s, !window.THREE);
       return;
     }
     try { s.engine = CosmosAudio.create(); s.engine.start(); } catch (err) { s.engine = null; }
@@ -154,10 +160,11 @@ const Cosmos = (() => {
     s.onClose = () => { if (location.hash === hash) route(true); else location.hash = hash; };
     close();
   }
-  function showFailure(s) {
+  function showFailure(s, offline) {
     s.ui.root.classList.add('cc-failed', 'on');
     const box = el('div', 'cc-error');
-    box.appendChild(el('p', '', 'อุปกรณ์หรือเบราว์เซอร์นี้เปิด WebGL ไม่ได้ จึงแสดงแอนิเมชันกำเนิดจักรวาลไม่ได้ ลองเปิดการเร่งกราฟิก (hardware acceleration) หรือใช้เบราว์เซอร์อื่น'));
+    box.appendChild(el('p', '', offline ? 'โหลดภาพยนตร์กำเนิดจักรวาลไม่สำเร็จ ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง'
+      : 'อุปกรณ์หรือเบราว์เซอร์นี้เปิด WebGL ไม่ได้ จึงแสดงแอนิเมชันกำเนิดจักรวาลไม่ได้ ลองเปิดการเร่งกราฟิก (hardware acceleration) หรือใช้เบราว์เซอร์อื่น'));
     const b = el('button', 'cc-btn', 'ปิด'); b.type = 'button'; b.addEventListener('click', close);
     box.appendChild(b);
     s.ui.root.appendChild(box);

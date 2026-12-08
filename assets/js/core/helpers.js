@@ -11,8 +11,71 @@ const store = {
 let mathJobs = Promise.resolve();
 function mathJob(job) { mathJobs = mathJobs.then(job).catch(() => {}); return mathJobs; }
 function typeset(el) {   // settles once the formulas in `el` are drawn and fitted (MathJax may still be loading)
-  if (window.MathJax && MathJax.typesetPromise) return mathJob(() => MathJax.typesetPromise([el]).then(() => fitMath(el)));
-  return new Promise(go => setTimeout(go, 150)).then(() => typeset(el));
+  holdTex(el);
+  if (window.noMathJax) { releaseTex(el); return Promise.resolve(); }
+  if (window.MathJax && MathJax.typesetPromise) return mathJob(() => MathJax.typesetPromise([el]).catch(() => {}).then(() => { releaseTex(el); return fitMath(el); }));
+  return new Promise(go => setTimeout(go, 150)).then(() => (el.isConnected ? typeset(el) : undefined));
+}
+/* a formula is never shown as its TeX: until MathJax has drawn it (≈680 kB gzipped, seconds on a slow phone, and a lecture's
+   formulas take a while even once it is here), each \(…\) and \[…\] waits in a span the rough size of the formula to come,
+   drawn as a quiet bar (style.css .tx). MathJax draws inside the span; releaseTex then takes the span away again. If MathJax
+   cannot load at all (index.html sets noMathJax), the TeX is let out: better code than nothing */
+const TEX_IN = /\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g, TEX_SKIP = 'script,noscript,style,textarea,pre,code,svg,mjx-container,.tx';
+function texSize(tex, display) {   // in em: one per glyph the TeX will draw (a fraction is as wide as its longer half)
+  let s = tex;
+  for (let k = 0; k < 4 && /\\[dt]?frac\s*\{/.test(s); k++) s = s.replace(/\\[dt]?frac\s*\{([^{}]*)\}\{([^{}]*)\}/g, (_, a, b) => (a.length > b.length ? a : b));
+  s = s.replace(/\\(?:text|mathrm|mathbf|operatorname)\s*\{([^{}]*)\}/g, '$1')
+    .replace(/\\(?:left|right|[bB]igg?|displaystyle|textstyle|vec|hat|bar|overline|limits)(?![a-zA-Z])/g, '')
+    .replace(/\\q?quad(?![a-zA-Z])/g, '  ').replace(/\\[,;:! ]/g, ' ').replace(/\\[a-zA-Z]+/g, 'x')   // \alpha, \times: one glyph
+    .replace(/[=+<>−×≈→]/g, ' = ').replace(/[{}^_&\\]/g, '').replace(/\s+/g, ' ');                      // relations come with space
+  const glyphs = s.trim().length;
+  return {   // checked against the drawn chapter 1: inline widths within -30%/+45% (median 4%); one line of display ≈ 1.9 em
+    w: Math.min(display ? 24 : 14, Math.max(0.8, glyphs * 0.52)),
+    h: display ? Math.max(1.9, ((tex.match(/\\\\/g) || []).length + 1) * 1.6, /\\[dt]?frac|\\sum|\\int/.test(tex) ? 2.6 : 0) : 0
+  };
+}
+function holdTex(el) {
+  if (!el || window.noMathJax) return;
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), found = [];
+  for (let n; (n = walk.nextNode());) if (n.data.includes('\\') && !n.parentElement.closest(TEX_SKIP)) found.push(n);
+  found.forEach(n => {
+    const f = document.createDocumentFragment(); let at = 0;
+    n.data.replace(TEX_IN, (m, inl, disp, pos) => {
+      if (pos > at) f.append(n.data.slice(at, pos));
+      const d = disp !== undefined, z = texSize(d ? disp : inl, d), s = document.createElement('span');
+      s.className = d ? 'tx tx-d' : 'tx'; s.setAttribute('aria-hidden', 'true');
+      s.style.setProperty('--w', z.w.toFixed(1) + 'em'); if (d) s.style.setProperty('--h', z.h.toFixed(1) + 'em');
+      s.textContent = m; f.append(s); at = pos + m.length; return m;
+    });
+    if (!at) return;
+    if (at < n.data.length) f.append(n.data.slice(at));
+    n.replaceWith(f);
+  });
+}
+function releaseTex(el) { if (el) el.querySelectorAll('.tx').forEach(s => s.replaceWith(...s.childNodes)); }
+/* three.js and its eight helpers (≈170 kB gzipped) come only to the pages that draw in 3D: the home atom, the simulations
+   and the cosmos film. All are fetched at once; the helpers run, in this order, only once three.js has. A failed load can be
+   tried again (`retry`) */
+const THREE_DIR = 'assets/vendor/three/', THREE_HELPERS = ['OrbitControls.js', 'shaders/CopyShader.js', 'shaders/LuminosityHighPassShader.js',
+  'postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/ShaderPass.js', 'postprocessing/UnrealBloomPass.js'];
+let threeLoad = null, threeFailed = false;
+const ready3D = () => !!(window.THREE && THREE.OrbitControls && THREE.UnrealBloomPass);
+function need3D(retry) {
+  if (ready3D()) return Promise.resolve();
+  if (threeLoad && !(retry && threeFailed)) return threeLoad;
+  threeFailed = false;
+  const run = f => new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = THREE_DIR + f; s.async = false;
+    s.onload = ok; s.onerror = () => no(new Error('3D code did not load: ' + f));
+    document.head.appendChild(s);
+  });
+  THREE_HELPERS.forEach(f => {
+    if (document.querySelector(`link[href="${THREE_DIR + f}"]`)) return;
+    const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = THREE_DIR + f; document.head.appendChild(l);
+  });
+  threeLoad = run('three.min.js').then(() => Promise.all(THREE_HELPERS.map(run))).catch(e => { threeFailed = true; throw e; });
+  return threeLoad;
 }
 // text that was hidden (a step, an answer, a fold) has no width until it shows; a turned phone has another one
 function refit(el) { if (el) mathJob(() => fitMath(el)); }

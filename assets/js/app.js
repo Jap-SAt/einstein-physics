@@ -169,7 +169,7 @@ function renderHome() {
     <div class="home-intro">
       <div class="hero-head">
         <h1>เห็นฟิสิกส์<br>ก่อน<span class="soft">จำสูตร</span></h1>
-        <button class="atom-btn" id="heroAtom" aria-label="คลิกเพื่อย้อนชมกำเนิดจักรวาล" title="คลิกเพื่อย้อนชมกำเนิดจักรวาล"><span class="atom-tip">${matchMedia('(hover:none)').matches ? 'แตะอะตอมเพื่อย้อนสู่กำเนิดจักรวาล' : 'คลิกอะตอมเพื่อย้อนสู่กำเนิดจักรวาล'}</span></button>
+        <button class="atom-btn" id="heroAtom" aria-label="คลิกเพื่อย้อนชมกำเนิดจักรวาล" title="คลิกเพื่อย้อนชมกำเนิดจักรวาล">${heroPoster()}<span class="atom-tip">${matchMedia('(hover:none)').matches ? 'แตะอะตอมเพื่อย้อนสู่กำเนิดจักรวาล' : 'คลิกอะตอมเพื่อย้อนสู่กำเนิดจักรวาล'}</span></button>
       </div>
       ${known ? '' : `<p class="home-lead">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเปิดด้วยคำถามให้ทายก่อนอ่าน และทุกบทมีแบบจำลองสามมิติให้ปรับค่าแล้วดูผลด้วยตาตัวเอง บทเรียนใช้ภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์บทละ 20 ข้อ จากแนวคิดถึงโจทย์ประยุกต์ พร้อมเฉลยที่อธิบายเหตุผล</p>`}
       ${homeActions(rp, px)}
@@ -199,11 +199,22 @@ function renderHome() {
   }
   const btn = $('#heroAtom');
   btn.addEventListener('click', () => Cosmos.primeAudio());   // create the AudioContext inside the click (Safari)
-  if (window.THREE) {
+  // the atom comes to life once three.js is here (it is fetched now, after the page): until then the button shows its still,
+  // and a click says the film is coming (Cosmos.open waits for the 3D code; the small atom then never starts)
+  btn.onclick = () => {
+    btn.onclick = null; btn.setAttribute('aria-busy', 'true'); btn.querySelector('.atom-tip').textContent = 'กำลังโหลดภาพยนตร์…';
+    Cosmos.open();
+  };
+  const live = () => {
+    if (!btn.isConnected || btn.hasAttribute('aria-busy')) return;
+    btn.onclick = () => Cosmos.open();             // if WebGL fails, the still stays and a click still opens the film
     // stop the small atom's render loop before the full-screen journey starts (one WebGL loop at a time)
-    try { currentSim = createHeroAtom(btn, () => { stopSim(); Cosmos.open(); }); }
-    catch (e) { btn.onclick = () => Cosmos.open(); }
-  }
+    try { currentSim = createHeroAtom(btn, () => { stopSim(); Cosmos.open(); }); btn.onclick = null; }
+    catch (e) { return; }
+    const still = btn.querySelector('.atom-poster');
+    requestAnimationFrame(() => still.remove());   // after the atom's first frame (its loop asked first)
+  };
+  need3D().then(live, () => {});
 }
 
 /* ════════════════ module page ════════════════ */
@@ -460,6 +471,10 @@ function renderLecture(tv, m, sec, back, task) {
     cancelRescroll = cancel;
   }
 }
+// a pointer or the focus on the way to a simulation starts fetching the 3D code it will need (helpers.js need3D)
+['pointerover', 'focusin', 'touchstart'].forEach(ev => document.addEventListener(ev, e => {
+  if (!ready3D() && e.target.closest && e.target.closest('a[href*="-sim"]')) need3D().catch(() => {});
+}, { passive: true }));
 // a click anywhere outside the open section menu closes it
 document.addEventListener('click', e => {
   const menu = $('#secmenu');
@@ -538,25 +553,6 @@ function renderSim(tv, m, opts = {}) {
   const fit = () => { if (innerWidth > 900) wrap.style.height = Math.max(540, innerHeight - wrap.getBoundingClientRect().top - scrollY) + 'px'; else wrap.style.height = ''; };
   const showError = msg => stage.insertAdjacentHTML('beforeend', `<div class="nogl">${msg}</div>`);
   fit();
-  let host;
-  try {
-    if (!window.THREE || !THREE.OrbitControls) throw new Error('three');
-    host = makeHost(stage);
-  } catch (e) {
-    showError('เบราว์เซอร์นี้แสดงกราฟิก 3 มิติ (WebGL) ไม่ได้<br>ลองเปิดด้วย Chrome, Edge หรือ Safari รุ่นล่าสุด');
-    return;
-  }
-  window.addEventListener('resize', fit);        // only once the page really owns a 3D view
-  currentSim = { dispose() { window.removeEventListener('resize', fit); host.dispose(); } };
-  const U = makeUI(panel);
-  let sim;
-  try { sim = SIMS[m.id]()(host, U); }
-  catch (e) {                                    // a broken sim must not leave its render loop running
-    console.error(e); stopSim();
-    showError('การจำลองนี้โหลดไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง');
-    return;
-  }
-  if (opts.preset && sim.preset) sim.preset(opts.preset);
   // arriving from a lecture "try" link: its words become the task at the top of the panel, with the way back;
   // otherwise a chip back to the section this visit came from, or the one last read
   const back = opts.from || store.get('sec_' + m.id, '');
@@ -574,52 +570,84 @@ function renderSim(tv, m, opts = {}) {
       `<section class="mission starter" aria-label="ลองทำก่อน"><div class="mission-from">ลองทำก่อน</div><p class="mission-t">${q}</p>
         <details class="mission-ans"><summary>ดูเฉลย</summary><p>${a}</p></details></section>`);
   }
-  // how to move the view, and the size of the things in it: rarely needed, so folded at the foot of the panel
-  const hint = stage.querySelector('.sim-hint');
-  const vf = U.html('<details class="viewfold"><summary>มุมมองและขนาด</summary></details>');
-  const small = matchMedia('(max-width:900px),(pointer:coarse)').matches, K = sim.keys;
-  const byKey = K ? K.hint + ' · Shift + ลูกศร: หมุน · + และ −: ซูม' : 'ลูกศร: หมุน · + และ −: ซูม';
-  vf.append(U.note(`<b>หมุนและซูมภาพ</b> ${hint.textContent}${small ? '' : `<br><b>แป้นพิมพ์</b> กด Tab จนมีกรอบรอบภาพ แล้วใช้ ${byKey}`}`),
-    U.slider({ label: 'ขนาดวัตถุ', min: 0.25, max: 4, step: 0.05, value: 1, fmt: x => '×' + x.toFixed(2) }, x => host.world.scale.setScalar(x)).closest('.ctl'));
-  // on a phone the hint gives the scene back after a few seconds or the first touch; its words stay in the fold above
-  const hideHint = () => hint.classList.add('gone'), hintT = small ? setTimeout(hideHint, 7000) : 0;
-  if (small) stage.addEventListener('pointerdown', e => { if (e.target.tagName === 'CANVAS') hideHint(); });
-  const setPlayUI = p => { $('#tPlayI').innerHTML = p ? SVG_PAUSE : SVG_PLAY; $('#tPlayL').textContent = p ? 'หยุด' : 'เล่น'; };
-  $('#tPlay').onclick = () => setPlayUI(sim.toggle());
-  $('#tReset').onclick = () => { host.resetView(); $('#tPlay').focus({ preventScroll: true }); };   // the button leaves once the view is back
-  sim.onPlayChange = setPlayUI;
+  // the scene needs three.js, which comes only to pages that draw in 3D (helpers.js need3D): the task above is there to read meanwhile
+  if (!ready3D()) {
+    stage.classList.add('waiting');
+    stage.insertAdjacentHTML('beforeend', '<div class="nogl sim-wait" role="status">กำลังโหลดภาพสามมิติ…</div>');
+    typeset(panel);
+    const done = ok => { if (!stage.isConnected) return false; stage.querySelector('.sim-wait').remove(); if (ok) stage.classList.remove('waiting'); return true; };
+    need3D(true).then(() => { if (done(true)) start(); },
+      () => { if (done(false)) showError('โหลดภาพสามมิติไม่สำเร็จ<br>ตรวจการเชื่อมต่อแล้วเปิดหน้านี้อีกครั้ง'); });
+    return;
+  }
+  start();
+  function start() {
+    let host;
+    try {
+      if (!window.THREE || !THREE.OrbitControls) throw new Error('three');
+      host = makeHost(stage);
+    } catch (e) {
+      showError('เบราว์เซอร์นี้แสดงกราฟิก 3 มิติ (WebGL) ไม่ได้<br>ลองเปิดด้วย Chrome, Edge หรือ Safari รุ่นล่าสุด');
+      return;
+    }
+    window.addEventListener('resize', fit);        // only once the page really owns a 3D view
+    currentSim = { dispose() { window.removeEventListener('resize', fit); host.dispose(); } };
+    const U = makeUI(panel);
+    let sim;
+    try { sim = SIMS[m.id]()(host, U); }
+    catch (e) {                                    // a broken sim must not leave its render loop running
+      console.error(e); stopSim();
+      showError('การจำลองนี้โหลดไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง');
+      return;
+    }
+    if (opts.preset && sim.preset) sim.preset(opts.preset);
+    // how to move the view, and the size of the things in it: rarely needed, so folded at the foot of the panel
+    const hint = stage.querySelector('.sim-hint');
+    const vf = U.html('<details class="viewfold"><summary>มุมมองและขนาด</summary></details>');
+    const small = matchMedia('(max-width:900px),(pointer:coarse)').matches, K = sim.keys;
+    const byKey = K ? K.hint + ' · Shift + ลูกศร: หมุน · + และ −: ซูม' : 'ลูกศร: หมุน · + และ −: ซูม';
+    vf.append(U.note(`<b>หมุนและซูมภาพ</b> ${hint.textContent}${small ? '' : `<br><b>แป้นพิมพ์</b> กด Tab จนมีกรอบรอบภาพ แล้วใช้ ${byKey}`}`),
+      U.slider({ label: 'ขนาดวัตถุ', min: 0.25, max: 4, step: 0.05, value: 1, fmt: x => '×' + x.toFixed(2) }, x => host.world.scale.setScalar(x)).closest('.ctl'));
+    // on a phone the hint gives the scene back after a few seconds or the first touch; its words stay in the fold above
+    const hideHint = () => hint.classList.add('gone'), hintT = small ? setTimeout(hideHint, 7000) : 0;
+    if (small) stage.addEventListener('pointerdown', e => { if (e.target.tagName === 'CANVAS') hideHint(); });
+    const setPlayUI = p => { $('#tPlayI').innerHTML = p ? SVG_PAUSE : SVG_PLAY; $('#tPlayL').textContent = p ? 'หยุด' : 'เล่น'; };
+    $('#tPlay').onclick = () => setPlayUI(sim.toggle());
+    $('#tReset').onclick = () => { host.resetView(); $('#tPlay').focus({ preventScroll: true }); };   // the button leaves once the view is back
+    sim.onPlayChange = setPlayUI;
 
-  // ── the scene from the keyboard: arrows turn the view, or move the point this sim lets you place (Shift + arrows then turn it)
-  const canvas = host.renderer.domElement, ARROW = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  canvas.tabIndex = 0; canvas.setAttribute('role', K ? 'application' : 'img');
-  canvas.setAttribute('aria-label', `ภาพสามมิติ ${(panel.querySelector('.p-title') || {}).textContent || m.title} · ${byKey}`);
-  canvas.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const a = ARROW[e.key];
-    if (a && K && !e.shiftKey) {      // the ground direction nearest to the arrow as seen from here
-      const c = host.camera.position, t = host.controls.target, q = Math.round(Math.atan2(c.x - t.x, c.z - t.z) / (Math.PI / 2)) * Math.PI / 2, co = Math.round(Math.cos(q)), si = Math.round(Math.sin(q));
-      K.move(a[0] * co + a[1] * si, a[1] * co - a[0] * si); speak();
-    } else if (a) host.turn(a[0] * 0.12, -a[1] * 0.08);
-    else if (e.key === '+' || e.key === '=') host.zoom(1 / 1.12);
-    else if (e.key === '-' || e.key === '_') host.zoom(1.12);
-    else if (K && K.press && K.press(e.key)) speak();
-    else return;
-    e.preventDefault();
-  });
-  let hintWas = null;                 // reached with Tab: the hint on the scene speaks of keys while the focus is there
-  canvas.addEventListener('focus', () => { if (canvas.matches(':focus-visible')) { hintWas = hint.textContent; hint.textContent = byKey; hint.classList.remove('gone'); } });
-  canvas.addEventListener('blur', () => { if (hintWas !== null) { hint.textContent = hintWas; hintWas = null; if (small) hideHint(); } });
+    // ── the scene from the keyboard: arrows turn the view, or move the point this sim lets you place (Shift + arrows then turn it)
+    const canvas = host.renderer.domElement, ARROW = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    canvas.tabIndex = 0; canvas.setAttribute('role', K ? 'application' : 'img');
+    canvas.setAttribute('aria-label', `ภาพสามมิติ ${(panel.querySelector('.p-title') || {}).textContent || m.title} · ${byKey}`);
+    canvas.addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const a = ARROW[e.key];
+      if (a && K && !e.shiftKey) {      // the ground direction nearest to the arrow as seen from here
+        const c = host.camera.position, t = host.controls.target, q = Math.round(Math.atan2(c.x - t.x, c.z - t.z) / (Math.PI / 2)) * Math.PI / 2, co = Math.round(Math.cos(q)), si = Math.round(Math.sin(q));
+        K.move(a[0] * co + a[1] * si, a[1] * co - a[0] * si); speak();
+      } else if (a) host.turn(a[0] * 0.12, -a[1] * 0.08);
+      else if (e.key === '+' || e.key === '=') host.zoom(1 / 1.12);
+      else if (e.key === '-' || e.key === '_') host.zoom(1.12);
+      else if (K && K.press && K.press(e.key)) speak();
+      else return;
+      e.preventDefault();
+    });
+    let hintWas = null;                 // reached with Tab: the hint on the scene speaks of keys while the focus is there
+    canvas.addEventListener('focus', () => { if (canvas.matches(':focus-visible')) { hintWas = hint.textContent; hint.textContent = byKey; hint.classList.remove('gone'); } });
+    canvas.addEventListener('blur', () => { if (hintWas !== null) { hint.textContent = hintWas; hintWas = null; if (small) hideHint(); } });
 
-  // what a change did, for someone who cannot see the numbers change: the key numbers, said once things settle
-  let sayT = 0;
-  const speak = () => { clearTimeout(sayT); sayT = setTimeout(() => { const s = $('#simsay'); if (s) s.textContent = K && K.say ? K.say() : [...document.querySelectorAll('.sim-strip .ss')].map(x => [...x.children].map(c => c.textContent).join(' ')).join(' · '); }, 700); };
-  panel.addEventListener('change', speak);
-  panel.addEventListener('click', e => { if (e.target.closest('button')) speak(); });
+    // what a change did, for someone who cannot see the numbers change: the key numbers, said once things settle
+    let sayT = 0;
+    const speak = () => { clearTimeout(sayT); sayT = setTimeout(() => { const s = $('#simsay'); if (s) s.textContent = K && K.say ? K.say() : [...document.querySelectorAll('.sim-strip .ss')].map(x => [...x.children].map(c => c.textContent).join(' ')).join(' · '); }, 700); };
+    panel.addEventListener('change', speak);
+    panel.addEventListener('click', e => { if (e.target.closest('button')) speak(); });
 
-  // which of a row of choices is on, said as well as shown; some are switched by the sim itself, so follow the class
-  const press = () => panel.querySelectorAll('.seg button,.lv').forEach(b => { const on = String(b.classList.contains('on')); if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on); });
-  new MutationObserver(press).observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
-  press();
-  currentSim = { dispose() { clearTimeout(hintT); clearTimeout(sayT); window.removeEventListener('resize', fit); if (sim.dispose) sim.dispose(); host.dispose(); } };
-  typeset(panel);
+    // which of a row of choices is on, said as well as shown; some are switched by the sim itself, so follow the class
+    const press = () => panel.querySelectorAll('.seg button,.lv').forEach(b => { const on = String(b.classList.contains('on')); if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on); });
+    new MutationObserver(press).observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    press();
+    currentSim = { dispose() { clearTimeout(hintT); clearTimeout(sayT); window.removeEventListener('resize', fit); if (sim.dispose) sim.dispose(); host.dispose(); } };
+    typeset(panel);
+  }
 }
