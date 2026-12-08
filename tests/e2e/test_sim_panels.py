@@ -161,6 +161,46 @@ async def test_folded_chart_draws_when_opened():
         await s.close()
 
 
+# each text of the task box: its words line by line (a formula counts as one word; MathJax's hidden copy for screen readers is
+# not on any line), and the section name's own lines, unless it is longer than a line
+STRAGGLERS = r"""() => {
+  const seg = new Intl.Segmenter('th', { granularity: 'word' });
+  const words = t => [...seg.segment(t)].filter(x => x.isWordLike).length;
+  const lines = (el, skip) => { const out = [], put = (t, q) => { if (!q || !q.height) return;
+      const y = (q.top + q.bottom) / 2; let l = out.find(l => Math.abs(l.y - y) < 8); if (!l) out.push(l = { y, t: '' }); l.t += t; };
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT); let n;
+    while ((n = w.nextNode())) {
+      if (n.nodeType === 1) { if (n.matches('mjx-container')) put(' M ', n.getBoundingClientRect()); continue; }
+      if (n.parentElement.closest('mjx-container') || (skip && n.parentElement.closest(skip))) continue;
+      for (let i = 0; i < n.data.length; i++) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1); put(n.data[i], r.getClientRects()[0]); }
+    }
+    return out.sort((a, b) => a.y - b.y).map(l => l.t); };
+  const texts = [...document.querySelectorAll('#panel .mission-t, #panel .mission-from, #panel .mission p, #panel .backchip')].filter(e => e.checkVisibility());
+  const alone = texts.map(e => lines(e)).filter(ls => ls.length > 1 && words(ls[ls.length - 1]) < 2);
+  const names = [...document.querySelectorAll('#panel .sec-nm')].filter(s => s.offsetWidth < s.parentElement.clientWidth - 2).map(s => lines(s)).filter(ls => ls.length > 1);
+  return { alone, names, n: texts.length };
+}"""
+
+
+async def test_no_word_left_alone_in_a_task():
+    """A task's text, its "from" line and the chip back never end on a line holding one word alone (body wraps text-wrap:
+    pretty), and a section's name moves to the next line whole rather than breaking, unless it is longer than a line."""
+    for vp in ((1280, 800), (390, 844)):
+        s = await open_page('home', viewport=vp)
+        try:
+            assert 'pretty' in await s.page.evaluate("() => { const c = getComputedStyle(document.body); return c.textWrapStyle || c.textWrap; }")
+            seen = 0
+            for h in ['#%s-sim' % m for m in MODS] + ['#mech-sim?from=s2'] + await s.page.evaluate(TRIES):
+                await s.page.evaluate(GO, h)
+                r = await s.page.evaluate(STRAGGLERS)
+                assert not r['alone'] and not r['names'], (vp, h, r)
+                seen += r['n']
+            assert seen > 50, seen
+            assert not s.errors, s.errors
+        finally:
+            await s.close()
+
+
 async def test_folds_on_a_phone():
     """On a phone the folds' headings are big enough for a finger and open to their contents."""
     s = await open_page('mech-sim', viewport=(390, 844))

@@ -143,6 +143,30 @@ async def test_the_atom_can_be_read_and_tapped_on_a_phone():
         await s.close()
 
 
+async def test_the_innermost_name_keeps_off_the_nucleus():
+    """Seen from above, the first orbit is so flat that a name hung under it lies on the nucleus and in the electron's path, so
+    "n = 1" goes at the orbit's right instead: on a laptop, a tablet and a phone it is named, and its box stays clear of the
+    nucleus and of the electron (its size taken all the way round the orbit), and of every other name."""
+    for vp in ((1280, 800), (768, 1024), (390, 844)):
+        s = await open_page('atom-sim', viewport=vp)
+        try:
+            await s.page.wait_for_function("() => window.__atom && __atom.orbits()[3].near && __atom.orbits()[3].near[1] !== 0", timeout=15000)
+            await s.page.wait_for_timeout(300)
+            o, (cx, cy, r), path = await s.page.evaluate("() => [__atom.orbits(), __atom.core(), __atom.path(1)]")
+            one = o[0]
+            assert one['named'], (vp, one)
+            for (px, py) in [(cx, cy)] + path:              # r is the electron's radius on screen; the nucleus is smaller
+                dx = max(abs(one['name'][0] - px) - one['w'] / 2, 0)
+                dy = max(abs(one['name'][1] - py) - one['h'] / 2, 0)
+                assert dx * dx + dy * dy > r * r, (vp, one, [px, py, r])
+            for b in o[1:]:
+                if b['named']:
+                    assert abs(one['name'][0] - b['name'][0]) >= (one['w'] + b['w']) / 2 or abs(one['name'][1] - b['name'][1]) >= (one['h'] + b['h']) / 2, (vp, one, b)
+            assert not s.errors, s.errors
+        finally:
+            await s.close()
+
+
 async def test_starter_answers_are_what_the_sim_shows():
     """Do what each starter says and read the bar: the numbers in the folded answers are the simulation's own."""
     s = await open_page('home')

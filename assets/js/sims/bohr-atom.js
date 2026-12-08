@@ -59,22 +59,34 @@ function simAtom(host, U) {
     host.setHome(DIR.clone().multiplyScalar(d).add(t), t, follow);
   }
   // names and line widths in screen pixels: each name hangs just outside its orbit on the side nearest the viewer (a little to the
-  // right, clear of the gesture hint), and steps out of the way when the next orbit is too close to leave it room
-  const v3 = new THREE.Vector3(), size = new THREE.Vector2();
+  // right, clear of the gesture hint), and steps out of the way when the next orbit is too close to leave it room. An orbit seen so
+  // flat that the nucleus and the electron would cover a name hung under it (n = 1) is named at its right instead, past the electron
+  const v3 = new THREE.Vector3(), size = new THREE.Vector2(); let core = [0, 0, 0];   // the nucleus on screen, and the electron's radius
+  const onScreen = (W, H, k, n, ang) => { v3.set(R(n) * k * Math.cos(ang), 0, R(n) * k * Math.sin(ang)).project(camera); return [v3.x * W / 2, v3.y * H / 2]; };
   function dress() {
     const W = renderer.getSize(size).x, H = size.y, k = world.scale.x, ppu = H / (2 * Math.tan(Math.PI / 8) * camera.position.length()) * k;
-    const a = Math.atan2(camera.position.z, camera.position.x) - 0.35, below = camera.position.y >= 0;
-    const at = rings.map(r => { v3.set(R(r.n) * k * Math.cos(a), 0, R(r.n) * k * Math.sin(a)).project(camera); return [v3.x * W / 2, v3.y * H / 2]; });
+    const az = Math.atan2(camera.position.z, camera.position.x), a = az - 0.35, right = az - Math.PI / 2, below = camera.position.y >= 0;
+    const es = Math.max(1, 5 / (0.34 * ppu)), eR = 0.34 * ppu * es, gap = eR + 5;             // the electron's radius on screen, and room past it
+    const at = rings.map(r => onScreen(W, H, k, r.n, a)), side = rings.map(r => onScreen(W, H, k, r.n, right));
+    v3.set(0, 0, 0).project(camera); const mid = v3.y * H / 2; core = [v3.x * W / 2, mid, eR];
     rings.forEach((r, i) => {
       const on = !st.ion && r.n === st.n;
       setBand(r, (on ? 2.6 : r.n === st.hover ? 2.2 : 1.3) / ppu);
-      r.lb.position.set(R(r.n) * Math.cos(a), 0, R(r.n) * Math.sin(a)); r.lb.center.set(0.5, below ? 1.02 : -0.02); r.lb.fit(H, k);
-      r.lb.visible = i === NMAX - 1 || Math.abs(at[i + 1][1] - at[i][1]) > LPX + 1;
-      r.at = [at[i][0], at[i][1] + (below ? -0.52 : 0.52) * r.lb.h];       // where the name's middle is, from the middle of the stage
+      r.lb.fit(H, k); r.aside = Math.abs(at[i][1] - mid) < eR + 3;
+      if (r.aside) {      // its halo keeps it readable where it crosses the next orbit's line
+        r.lb.position.set(R(r.n) * Math.cos(right), 0, R(r.n) * Math.sin(right)); r.lb.center.set(-gap / r.lb.w, 0.5);
+        r.at = [side[i][0] + gap + r.lb.w / 2, side[i][1]];
+      } else {
+        r.lb.position.set(R(r.n) * Math.cos(a), 0, R(r.n) * Math.sin(a)); r.lb.center.set(0.5, below ? 1.02 : -0.02);
+        r.lb.visible = i === NMAX - 1 || Math.abs(at[i + 1][1] - at[i][1]) > LPX + 1;
+        r.at = [at[i][0], at[i][1] + (below ? -0.52 : 0.52) * r.lb.h];     // where the name's middle is, from the middle of the stage
+      }
       r.near = at[i];
     });
+    const clash = (p, q) => Math.abs(p.at[0] - q.at[0]) < (p.lb.w + q.lb.w) / 2 && Math.abs(p.at[1] - q.at[1]) < (p.lb.h + q.lb.h) / 2;
+    rings.forEach(r => { if (r.aside) r.lb.visible = !rings.some(q => q !== r && !q.aside && q.lb.visible && clash(r, q)); });
     pl.center.set(0.5, below ? -0.35 : 1.35); pl.fit(H, k); pl.visible = R(2) * ppu > 30;
-    elec.scale.setScalar(Math.max(1, 5 / (0.34 * ppu))); nuc.scale.setScalar(Math.max(1, 3.5 / (0.3 * ppu)));   // a ball, not a speck, when the view steps back
+    elec.scale.setScalar(es); nuc.scale.setScalar(Math.max(1, 3.5 / (0.3 * ppu)));   // a ball, not a speck, when the view steps back
   }
 
   // ── photons: a thick short wave in its own colour, edged so that a pale colour shows on a pale stage; grey when no eye could see it
@@ -231,7 +243,8 @@ function simAtom(host, U) {
     if (acc > 0.08 && !st.ion) { acc = 0; const rn = 0.0529 * st.n * st.n; LV.xy.textContent = `(${fx(rn * Math.cos(st.phi), 4)}, ${fx(rn * Math.sin(st.phi), 4)}) nm`; }
     else if (st.ion) LV.xy.textContent = '—';
   });
-  const hook = window.__atom = { orbits: () => rings.map(r => ({ n: r.n, named: r.lb.visible, name: r.at, w: r.lb.w, h: r.lb.h, near: r.near })) };
+  const hook = window.__atom = { orbits: () => rings.map(r => ({ n: r.n, named: r.lb.visible, name: r.at, w: r.lb.w, h: r.lb.h, near: r.near })), core: () => core,
+    path: n => { const W = renderer.getSize(size).x, H = size.y, k = world.scale.x; return Array.from({ length: 72 }, (_, i) => onScreen(W, H, k, n, i * Math.PI / 36)); } };   // where the electron runs on orbit n
   return {
     toggle() { st.play = !st.play; return st.play; },
     dispose() { Object.keys(on).forEach(k => canvas.removeEventListener(k, on[k])); photons.forEach(killPhoton); ball.dispose(); if (window.__atom === hook) delete window.__atom; }

@@ -557,7 +557,7 @@ function renderSim(tv, m, opts = {}) {
   // otherwise a chip back to the section this visit came from, or the one last read
   const back = opts.from || store.get('sec_' + m.id, '');
   const tpl = document.getElementById('lec-' + m.id), hs = tpl ? [...tpl.content.querySelectorAll('h2')] : [];
-  const bi = hs.findIndex(h => h.id === back), secName = bi >= 0 ? `หัวข้อ ${bi + 1} · ${hs[bi].textContent.replace(/^\d+/, '')}` : '';
+  const bi = hs.findIndex(h => h.id === back), secName = bi >= 0 ? `หัวข้อ ${bi + 1} · <span class="sec-nm">${hs[bi].textContent.replace(/^\d+/, '')}</span>` : '';
   const tryA = tpl && opts.task !== null ? tpl.content.querySelectorAll('a.try')[opts.task] : null;
   const task = tryA && tryA.getAttribute('href').startsWith('#' + m.id + '-sim')
     ? tryA.innerHTML.replace(/(\s|&nbsp;)*→\s*$/, '').replace(/(\s?)ในการจำลอง(\s?)/, (_, a, b) => a || b) : '';   // we are in the simulation already
@@ -566,7 +566,7 @@ function renderSim(tv, m, opts = {}) {
       <a class="mission-back" href="#${m.id}?s=${back}&t=${opts.task}"><span aria-hidden="true">←</span> เห็นแล้ว กลับไปอ่านต่อ</a></section>`);
   else {
     const [q, a] = STARTERS[m.id];
-    panel.insertAdjacentHTML('afterbegin', (bi >= 0 ? `<a class="backchip" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> กลับไปที่${secName}</a>` : '') +
+    panel.insertAdjacentHTML('afterbegin', (bi >= 0 ? `<a class="backchip" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> <span>กลับไปที่${secName}</span></a>` : '') +
       `<section class="mission starter" aria-label="ลองทำก่อน"><div class="mission-from">ลองทำก่อน</div><p class="mission-t">${q}</p>
         <details class="mission-ans"><summary>ดูเฉลย</summary><p>${a}</p></details></section>`);
   }

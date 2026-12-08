@@ -23,7 +23,8 @@ html.dark{
 html.dark body{transition:background .6s ease,color .6s ease}
 *{box-sizing:border-box}
 html,body{background:var(--bg);color:var(--ink)}
-body{margin:0;font-family:'Inter','IBM Plex Sans Thai',system-ui,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+body{margin:0;font-family:'Inter','IBM Plex Sans Thai',system-ui,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased;text-wrap:pretty}   /* no word left alone on a paragraph's last line */
+.sec-nm{display:inline-block}   /* a section's name moves to the next line whole, and breaks inside only when longer than a line */
 /* browser-drawn surfaces follow the theme: native controls and scrollbars, selection, keyboard focus, the caret */
 :root{color-scheme:light}
 html.dark{color-scheme:dark}
@@ -661,7 +662,7 @@ mjx-container > svg{display:inline-block}
 .cc-hud-note{margin-top:4px;max-width:240px;font-size:11px;line-height:1.5;color:#c9a46a}
 .cc-hud-note[hidden]{display:none}
 .cc-hud-era{margin-top:6px;padding-top:6px;border-top:1px solid #ffffff14;color:#efe8da;font-weight:500}
-.cc-cap{position:absolute;left:clamp(18px,4vw,56px);bottom:150px;max-width:min(560px,80vw);pointer-events:none;text-shadow:0 1px 10px #000c}
+.cc-cap{position:absolute;left:clamp(18px,4vw,56px);bottom:150px;max-width:min(560px,80vw,calc(100vw - 360px));pointer-events:none;text-shadow:0 1px 10px #000c}   /* clear of the readouts at the top right, a phone on its side included */
 .cc-cap{transition:opacity .5s;isolation:isolate}
 .cc-cap::before{content:'';position:absolute;z-index:-1;inset:-26px -34px -20px;border-radius:60px;background:#0a0810;opacity:.64;filter:blur(28px)}   /* the first instants and the Sun are brighter than the words: a soft shade goes with them, unseen on a dark sky */
 .cc.flashing .cc-cap{opacity:0;transition:none}
@@ -685,7 +686,8 @@ mjx-container > svg{display:inline-block}
 .cc-seg{display:flex;flex:none;border:1px solid #ffffff1a;border-radius:10px;overflow:hidden}
 .cc-seg-b{border:0;border-radius:0;background:transparent;padding:7px 9px}
 .cc-seg-b[aria-pressed=true]{background:#e8c47a26;color:#f6dfa8}
-.cc-timeline{position:relative;flex:1;min-width:0;padding:4px 0 26px}
+.cc-timeline{position:relative;flex:1;min-width:0;padding:4px 0 26px;container-type:inline-size}
+@container (max-width:400px){.cc-tick-l{display:none}}   /* too narrow for the era names to stand apart: the readouts give the time */
 .cc-range{width:100%;margin:0;accent-color:#e8c47a;cursor:pointer}
 .cc-ticks{position:absolute;left:0;right:0;top:24px;height:18px;pointer-events:none}
 .cc-tick{position:absolute;top:0;width:1px;height:5px;background:#ffffff40}
@@ -708,6 +710,22 @@ mjx-container > svg{display:inline-block}
   .cc-bigtime{font-size:26px}
   .cc-cap-text{font-size:13.5px}
   .cc-expert{font-size:12.5px}
+}
+@media (pointer:coarse){   /* a finger: every control of the film at least 44 px, the time slider a 44 px strip to tap anywhere along */
+  .cc-btn,.cc-seg-b{min-width:44px;min-height:44px}
+  .cc-range[type=range]{height:44px}
+  .cc-ticks{top:38px}
+  .cc-timeline{padding-bottom:14px}
+}
+@media (pointer:coarse) and (max-width:700px){.cc-timeline{padding-bottom:0}.cc-cap{bottom:214px}}
+@media (max-height:500px) and (min-width:701px){   /* a phone on its side: the phone's sizes, the caption just above the dock and wider beside smaller readouts, so the time stays on screen */
+  .cc-hud{top:10px;right:10px;min-width:0;padding:8px 10px;font-size:11.5px}
+  .cc-hud-note{max-width:190px}
+  .cc-cap{bottom:122px;max-width:min(560px,calc(100vw - 290px))}
+  .cc-bigtime{font-size:26px}
+  .cc-cap-title{font-size:18px}
+  .cc-cap-text{font-size:13.5px;line-height:1.55}
+  .cc-expert{margin-top:8px;font-size:12.5px;line-height:1.5}
 }
 @media (prefers-reduced-motion:reduce){.cc,.cc-cap-title,.cc-cap-text,.cc-expert{transition:none}.cc-btn.cc-attn{animation:none}}
 .cc-flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:#fff4dc}   /* uniform: the hot state is everywhere, not a point */
