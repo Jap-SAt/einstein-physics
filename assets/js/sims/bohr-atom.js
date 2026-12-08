@@ -181,8 +181,8 @@ function simAtom(host, U) {
   const strip = U.html('<div><div class="vstrip"></div><div class="vscale mono"><span>380</span><span>500</span><span>600</span><span>750 nm</span></div><div class="linelist"></div></div>');
   const cl = U.html('<button class="tool" style="margin-top:8px">ล้างเส้นสเปกตรัม</button>');
   cl.onclick = () => { lines.length = 0; drawLines(); };
-  const TR = U.readouts('การเปลี่ยนระดับล่าสุด', [['tr', 'n เริ่ม → n ปลาย'], ['kind', 'ชนิด'], ['dE', 'ΔE = |E<sub>i</sub> − E<sub>f</sub>|'], ['lam', 'λ = hc/ΔE'], ['f', 'ความถี่ f'], ['ser', 'อนุกรม'], ['reg', 'ช่วงคลื่น']], [['tr', 'n'], ['dE', 'ΔE'], ['lam', 'λ']]);
-  const LV = U.readouts('สถานะปัจจุบัน', [['n', 'ระดับ n'], ['E', 'พลังงาน E<sub>n</sub> = −13.6/n²'], ['r', 'รัศมี r<sub>n</sub> = 0.0529 n²'], ['v', 'อัตราเร็ว v<sub>n</sub>'], ['L', 'โมเมนตัมเชิงมุม L'], ['xy', 'ตำแหน่ง (x, z)']]);
+  const TR = U.readouts('การเปลี่ยนระดับล่าสุด', [['tr', 'n เริ่ม → n ปลาย'], ['kind', 'ชนิด'], ['dE', 'ΔE = |E<sub>i</sub> − E<sub>f</sub>|'], ['lam', 'λ = hc/ΔE'], ['ser', 'อนุกรม'], ['f', 'ความถี่ f', 'more'], ['reg', 'ช่วงคลื่น', 'more']], [['tr', 'n'], ['dE', 'ΔE'], ['lam', 'λ']]);
+  const LV = U.readouts('สถานะปัจจุบัน', [['n', 'ระดับ n'], ['E', 'พลังงาน E<sub>n</sub> = −13.6/n²'], ['r', 'รัศมี r<sub>n</sub> = 0.0529 n²', 'more'], ['v', 'อัตราเร็ว v<sub>n</sub>', 'more'], ['L', 'โมเมนตัมเชิงมุม L', 'more'], ['xy', 'ตำแหน่ง (x, z)', 'more']]);
   U.note('ภาพนี้วาดรัศมีวงตามสัดส่วนจริง r ∝ n² แต่ความเร็วการหมุนในภาพลดลงมาก ลองทำ 3→2, 4→2, 5→2, 6→2 แล้วดูเส้นบาลเมอร์ทั้งสี่สีปรากฏ');
 
   // the colour itself beside the wavelength: a dot and its name, a hollow dot for light no eye can see

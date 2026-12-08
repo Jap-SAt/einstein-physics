@@ -593,6 +593,11 @@ function renderSim(tv, m, opts = {}) {
     window.addEventListener('resize', fit);        // only once the page really owns a 3D view
     currentSim = { dispose() { window.removeEventListener('resize', fit); host.dispose(); } };
     const U = makeUI(panel);
+    // what the sim is open for: a lecture task's preset, and how far the chapter has been read, so a sim leaves out numbers the
+    // lecture has not taught yet (chapter 1's energy before its section 5)
+    const order = hs.map(h => h.id), readIds = readSections(m), atI = Math.max(order.indexOf(store.get('sec_' + m.id, '')), order.indexOf(back));
+    U.focus = opts.preset || '';
+    U.reached = id => { const i = order.indexOf(id); return i < 0 || readIds.includes(id) || atI >= i; };
     let sim;
     try { sim = SIMS[m.id]()(host, U); }
     catch (e) {                                    // a broken sim must not leave its render loop running
@@ -601,13 +606,17 @@ function renderSim(tv, m, opts = {}) {
       return;
     }
     if (opts.preset && sim.preset) sim.preset(opts.preset);
-    // how to move the view, and the size of the things in it: rarely needed, so folded at the foot of the panel
+    // how to move the view, what the picture draws and the size of the things in it: rarely needed, so folded at the foot of
+    // the panel, under the other settings and numbers ("ค่าอื่น ๆ") the task in front of the learner does without
     const hint = stage.querySelector('.sim-hint');
-    const vf = U.html('<details class="viewfold"><summary>มุมมองและขนาด</summary></details>');
+    const vf = U.view();
     const small = matchMedia('(max-width:900px),(pointer:coarse)').matches, K = sim.keys;
     const byKey = K ? K.hint + ' · Shift + ลูกศร: หมุน · + และ −: ซูม' : 'ลูกศร: หมุน · + และ −: ซูม';
-    vf.append(U.note(`<b>หมุนและซูมภาพ</b> ${hint.textContent}${small ? '' : `<br><b>แป้นพิมพ์</b> กด Tab จนมีกรอบรอบภาพ แล้วใช้ ${byKey}`}`),
-      U.slider({ label: 'ขนาดวัตถุ', min: 0.25, max: 4, step: 0.05, value: 1, fmt: x => '×' + x.toFixed(2) }, x => host.world.scale.setScalar(x)).closest('.ctl'));
+    vf.querySelector('summary').after(U.note(`<b>หมุนและซูมภาพ</b> ${hint.textContent}${small ? '' : `<br><b>แป้นพิมพ์</b> กด Tab จนมีกรอบรอบภาพ แล้วใช้ ${byKey}`}`));
+    vf.append(U.slider({ label: 'ขนาดวัตถุ', min: 0.25, max: 4, step: 0.05, value: 1, fmt: x => '×' + x.toFixed(2) }, x => host.world.scale.setScalar(x)).closest('.ctl'));
+    const more = panel.querySelector(':scope > .p-more');
+    if (more) panel.append(more);
+    panel.append(vf);
     // on a phone the hint gives the scene back after a few seconds or the first touch; its words stay in the fold above
     const hideHint = () => hint.classList.add('gone'), hintT = small ? setTimeout(hideHint, 7000) : 0;
     if (small) stage.addEventListener('pointerdown', e => { if (e.target.tagName === 'CANVAS') hideHint(); });

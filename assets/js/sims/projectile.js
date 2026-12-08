@@ -87,18 +87,22 @@ function simProjectile(host, U) {
   const rate = k => Math.max(1, k.T / 4.5);   // long flights are sped up so each takes ~4–5 s on screen
 
   U.head('การเคลื่อนที่แบบโพรเจกไทล์', 'ไม่คิดแรงต้านอากาศ · 1 หน่วยในภาพ = 1 m');
-  U.group('สภาพแวดล้อม');
-  U.seg({ value: 'earth', options: Object.entries(PL).map(([k, v]) => [k, v[0]]) }, v => { st.g = PL[v][1]; if (RO) { keepGhost(); rebuild(true); } });
+  // energy is taught in section 5: before that the panel does not show it, unless the task is the energy one. Once taught, it
+  // waits in "ค่าอื่น ๆ" except under that task, where it is the point (and the velocity components wait instead)
+  const forE = U.focus === 'energy', E = forE ? '' : U.reached('s5') ? 'more' : null, V = forE ? 'more' : '';
   U.group('การยิง');
   const uEl = U.slider({ label: 'อัตราเร็วต้น u', min: 5, max: 40, step: 0.5, value: 20, fmt: x => x.toFixed(1) + ' m/s' }, x => { st.u = x; if (RO) { keepGhost(); rebuild(true); } });
   const thEl = U.slider({ label: 'มุมยิง θ', min: 5, max: 85, step: 1, value: 45, fmt: x => x + '°' }, x => { st.th = x; if (RO) { keepGhost(); rebuild(true); } });
   const hEl = U.slider({ label: 'ความสูงจุดยิง h₀', min: 0, max: 30, step: 0.5, value: 0, fmt: x => x.toFixed(1) + ' m' }, x => { st.h0 = x; if (RO) { keepGhost(); rebuild(true); } });
-  U.check('แสดงองค์ประกอบความเร็ว vₓ และ v_y', true, v => { st.comp = v; });
+  U.seg({ label: 'ยิงบน', more: true, value: 'earth', options: Object.entries(PL).map(([k, v]) => [k, v[0]]) }, v => { st.g = PL[v][1]; if (RO) { keepGhost(); rebuild(true); } });
+  U.check('แสดงองค์ประกอบความเร็ว v<sub>x</sub> และ v<sub>y</sub>', true, v => { st.comp = v; });
   U.check('จัดกล้องให้เห็นทั้งวิถีอัตโนมัติ', true, v => { st.auto = v; if (v && RO) rebuild(false); });
-  U.html('<div class="legend"><span><i style="background:#1c9a5a"></i>v</span><span><i style="background:#3a6fd9"></i>vₓ (คงที่)</span><span><i style="background:#d0602a"></i>v_y</span><span><i style="background:#b4b0a7"></i>วิถีที่คำนวณ</span></div>');
-  RO = U.readouts('ค่าจากสูตร', [['T', 'เวลาลอย T'], ['R', 'ระยะตก R'], ['H', 'ความสูงสูงสุด H'], ['ux', 'vₓ = u cosθ'], ['vl', 'อัตราเร็วตอนตก'], ['rate', 'ภาพเร็วกว่าจริง']], [['T', 'T'], ['R', 'R'], ['H', 'H']]);
-  LIVE = U.readouts('ขณะเคลื่อนที่', [['t', 'เวลา t'], ['x', 'ตำแหน่ง x'], ['y', 'ตำแหน่ง y'], ['vx', 'vₓ'], ['vy', 'v_y'], ['ek', 'Eₖ/m = ½v²'], ['ep', 'Eₚ/m = gy'], ['e', 'พลังงานรวม/m']]);
-  U.note('ลองยิง 30° และ 60° ด้วยอัตราเร็วเดียวกัน ระยะตกเท่ากัน · ที่จุดสูงสุด v_y = 0 แต่ vₓ ยังเท่าเดิม · พลังงานรวมต่อมวลคงที่ตลอดการเคลื่อนที่');
+  U.html('<div class="legend"><span><i style="background:#1c9a5a"></i>v</span><span><i style="background:#3a6fd9"></i>v<sub>x</sub> (คงที่)</span><span><i style="background:#d0602a"></i>v<sub>y</sub></span><span><i style="background:#b4b0a7"></i>วิถีที่คำนวณ</span></div>');
+  RO = U.readouts('ค่าจากสูตร', [['T', 'เวลาลอย T'], ['R', 'ระยะตก R'], ['H', 'ความสูงสูงสุด H'], ['ux', 'v<sub>x</sub> = u cos θ', 'more'], ['vl', 'อัตราเร็วตอนตก', 'more'], ['rate', 'ภาพเร็วกว่าจริง', 'more']], [['T', 'T'], ['R', 'R'], ['H', 'H']]);
+  LIVE = U.readouts('ขณะเคลื่อนที่', [['t', 'เวลา t'], ['vx', 'v<sub>x</sub>', V], ['vy', 'v<sub>y</sub>', V], ['x', 'ตำแหน่ง x', 'more'], ['y', 'ตำแหน่ง y', 'more']]
+    .concat(E === null ? [] : [['ek', 'E<sub>k</sub>/m = ½v²', E], ['ep', 'E<sub>p</sub>/m = gy', E], ['e', 'พลังงานรวม/m', E]]));
+  U.note('ลองยิง 30° และ 60° ด้วยอัตราเร็วเดียวกัน ระยะตกเท่ากัน · ที่จุดสูงสุด v<sub>y</sub> = 0 แต่ v<sub>x</sub> ยังเท่าเดิม'
+    + (E === null ? '' : ' · พลังงานรวมต่อมวลคงที่ตลอดการเคลื่อนที่'));
   rebuild(true);
 
   let acc = 1;
@@ -127,9 +131,11 @@ function simProjectile(host, U) {
       LIVE.y.textContent = fx(y, 2) + ' m';
       LIVE.vx.textContent = fx(k.ux, 2) + ' m/s';
       LIVE.vy.textContent = fx(vy, 2) + ' m/s';
-      LIVE.ek.textContent = ek.toFixed(1) + ' J/kg';
-      LIVE.ep.textContent = ep.toFixed(1) + ' J/kg';
-      LIVE.e.textContent = (ek + ep).toFixed(1) + ' J/kg';
+      if (LIVE.ek) {
+        LIVE.ek.textContent = ek.toFixed(1) + ' J/kg';
+        LIVE.ep.textContent = ep.toFixed(1) + ' J/kg';
+        LIVE.e.textContent = (ek + ep).toFixed(1) + ' J/kg';
+      }
     }
   });
   return {
@@ -139,7 +145,7 @@ function simProjectile(host, U) {
       const p = { angle30: [20, 30, 0], up: [40, 85, 0], energy: [15, 60, 10] }[name]; if (!p) return false;
       uEl.setValue(p[0]); thEl.setValue(p[1]); hEl.setValue(p[2]);
       if (name === 'up') U.strip(LIVE, [['t', 't'], ['vy', 'v<sub>y</sub>']]);
-      if (name === 'energy') U.strip(LIVE, [['ek', 'Eₖ'], ['ep', 'Eₚ'], ['e', 'รวม']]);
+      if (name === 'energy') U.strip(LIVE, [['ek', 'E<sub>k</sub>'], ['ep', 'E<sub>p</sub>'], ['e', 'รวม']]);
       return true;
     },
     toggle() { st.play = !st.play; return st.play; },

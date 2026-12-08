@@ -313,16 +313,17 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
 .mission-t{margin:0;font-size:14.5px;line-height:1.6;font-weight:500;color:var(--ink)}
 .mission-back{display:inline-flex;gap:6px;margin-top:8px;font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .mission-back:hover{color:var(--macc)}
-.mission-ans summary,.viewfold summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;font-weight:600}
-.mission-ans summary::-webkit-details-marker,.viewfold summary::-webkit-details-marker{display:none}
-.mission-ans summary::after,.viewfold summary::after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s ease}
-.mission-ans[open] summary::after,.viewfold[open] summary::after{transform:rotate(-135deg) translateY(-1px)}
+.mission-ans summary,.viewfold summary,.p-more summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.mission-ans summary::-webkit-details-marker,.viewfold summary::-webkit-details-marker,.p-more summary::-webkit-details-marker{display:none}
+.mission-ans summary::after,.viewfold summary::after,.p-more summary::after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s ease}
+.mission-ans[open] summary::after,.viewfold[open] summary::after,.p-more[open] summary::after{transform:rotate(-135deg) translateY(-1px)}
 .mission-ans summary{margin-top:6px;font-size:13.5px;color:var(--ink)}
 .starter{position:relative}
 .starter .mission-ans summary{position:absolute;top:0;right:6px;margin:0;padding:10px 8px;font-size:13px}   /* beside the card's name: the question is all the card needs to show */
 .mission-ans p{margin:8px 0 2px;font-size:14px;line-height:1.65;color:var(--text2)}
-.viewfold{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}
-.viewfold summary{font-size:13.5px;color:var(--text2)}
+.viewfold,.p-more{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}
+.p-more+.viewfold{margin-top:12px}   /* the two folds read as one short list at the foot of the panel */
+.viewfold summary,.p-more summary{font-size:13.5px;color:var(--text2)}
 .sumbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 24px;margin-top:56px;scroll-margin-top:90px}
 .sumbox h3{font-weight:650;font-size:18px;margin:0 0 6px}
 .sumbox .row{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid var(--soft);font-size:15px;align-items:center;flex-wrap:wrap}
@@ -598,7 +599,7 @@ body.focus #focusExit{display:inline-flex}
   .sim-panel .ctl{margin:8px 0}
   .sim-panel .ctl-row{margin-bottom:0}
   .sim-panel input[type=range]{height:44px;margin:-4px 0;touch-action:pan-y}
-  .note-more summary,.mission-ans summary,.viewfold summary,.mission-back,.backchip{min-height:44px;align-items:center}
+  .note-more summary,.mission-ans summary,.viewfold summary,.p-more summary,.mission-back,.backchip{min-height:44px;align-items:center}
   .mission-back{margin-top:2px}
   .starter .mission-ans summary{padding-block:0}
   .sim-panel{padding-top:14px}

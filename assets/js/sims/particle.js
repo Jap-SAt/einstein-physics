@@ -55,9 +55,10 @@ function simParticle(host, U) {
   U.slider({ label: 'อัตราเร็ว v', min: 1, max: 10, step: 0.1, value: 5, fmt: x => x.toFixed(1) + ' × 10⁵ m/s' }, x => { st.v = x * 1e5; clear(); refresh(); });
   U.slider({ label: 'มุมระหว่าง v กับ B (θ)', min: 0, max: 90, step: 1, value: 70, fmt: x => x + '°' }, x => { st.th = x; clear(); refresh(); });
   U.html('<div class="legend"><span><i style="background:#1c9a5a"></i>ความเร็ว v</span><span><i style="background:#8a3fd1"></i>แรง F</span><span><i style="background:#9db0ea"></i>เส้นสนาม B</span></div>');
-  RO = U.readouts('ค่าที่คำนวณได้', [['r', 'รัศมี r = mv⊥/qB'], ['T', 'คาบ T = 2πm/qB'], ['f', 'ความถี่ไซโคลตรอน'], ['p', 'ระยะพิตช์ p = v∥T'], ['F', 'แรง F = qvB sinθ'], ['K', 'พลังงานจลน์ (คงที่)']], [['r', 'r'], ['T', 'T'], ['F', 'F']]);
-  LIVE = U.readouts('ขณะเคลื่อนที่', [['x', 'ตำแหน่ง x'], ['z', 'ตำแหน่ง z'], ['vx', 'ความเร็ว vₓ'], ['vz', 'ความเร็ว v_z'], ['vy', 'ความเร็ว v_y (ขนาน B)'], ['sp', 'อัตราเร็ว |v|']]);
-  U.note('สังเกต: ปรับ v แล้วคาบ T ไม่เปลี่ยน · ลด θ เป็น 0° แรงหายไป · vₓ และ v_z เปลี่ยนตลอดแต่ |v| คงที่ เพราะแรงแม่เหล็กไม่ทำงาน');
+  RO = U.readouts('ค่าที่คำนวณได้', [['r', 'รัศมี r = mv<sub>⊥</sub>/qB'], ['T', 'คาบ T = 2πm/qB'], ['F', 'แรง F = qvB sin θ'], ['f', 'ความถี่ไซโคลตรอน', 'more'], ['p', 'ระยะพิตช์ p = v<sub>∥</sub>T', 'more'], ['K', 'พลังงานจลน์ (คงที่)', 'more']], [['r', 'r'], ['T', 'T'], ['F', 'F']]);
+  LIVE = U.readouts('ขณะเคลื่อนที่', [['vx', 'ความเร็ว v<sub>x</sub>'], ['vz', 'ความเร็ว v<sub>z</sub>'], ['sp', 'อัตราเร็ว |v|'],
+    ['vy', 'ความเร็ว v<sub>y</sub> (ขนาน B)', 'more'], ['x', 'ตำแหน่ง x', 'more'], ['z', 'ตำแหน่ง z', 'more']]);
+  U.note('สังเกต: ปรับ v แล้วคาบ T ไม่เปลี่ยน · ลด θ เป็น 0° แรงหายไป · v<sub>x</sub> และ v<sub>z</sub> เปลี่ยนตลอดแต่ |v| คงที่ เพราะแรงแม่เหล็กไม่ทำงาน');
   refresh();
 
   let acc = 1;

@@ -53,13 +53,13 @@ function simEM(host, U) {
   const sL = U.slider({ label: 'λ (สเกลลอการิทึม)', min: -12, max: 3, step: 0.005, value: st.logL, fmt: x => si(Math.pow(10, x), 'm') }, x => { st.logL = x; refresh(); });
   const chips = U.html(`<div class="chips">${[['γ', 1e-12], ['X', 1e-10], ['UV', 2.5e-7], ['ม่วง', 410e-9], ['เขียว', 532e-9], ['แดง', 656e-9], ['IR', 1e-5], ['ไมโครเวฟ', 0.12], ['FM', 3]].map(([t, v]) => `<button data-v="${Math.log10(v)}">${t}</button>`).join('')}</div>`);
   chips.onclick = ev => { const b = ev.target.closest('button'); if (b) sL.setValue(parseFloat(b.dataset.v)); };
-  U.group('แอมพลิจูดและโพลาไรเซชัน');
-  U.slider({ label: 'แอมพลิจูดสนามไฟฟ้า E₀', min: 50, max: 1000, step: 10, value: 500, fmt: x => x + ' V/m' }, x => { st.E0 = x; refresh(); });
+  U.group('โพลาไรเซชัน');   // the amplitude E₀ waits in "ค่าอื่น ๆ"
+  U.slider({ label: 'แอมพลิจูดสนามไฟฟ้า E₀', more: true, min: 50, max: 1000, step: 10, value: 500, fmt: x => x + ' V/m' }, x => { st.E0 = x; refresh(); });
   U.slider({ label: 'มุมระนาบโพลาไรเซชัน', min: 0, max: 180, step: 1, value: 0, fmt: x => x + '°' }, x => { st.pol = x; refresh(); });
   U.check('แสดงสนามไฟฟ้า E', true, v => { st.showE = v; refresh(); });
   U.check('แสดงสนามแม่เหล็ก B', true, v => { st.showB = v; refresh(); });
-  RO = U.readouts('ค่าของคลื่น', [['lam', 'ความยาวคลื่น λ'], ['f', 'ความถี่ f = c/λ'], ['T', 'คาบ T'], ['Eph', 'พลังงานโฟตอน hf'], ['band', 'ช่วงคลื่น'], ['B0', 'B₀ = E₀/c'], ['I', 'ความเข้ม ½cε₀E₀²'], ['slow', 'ภาพช้ากว่าจริง']], [['lam', 'λ'], ['f', 'f'], ['Eph', 'hf']]);
-  LIVE = U.readouts('ที่ระนาบสังเกต x = 0', [['E', 'E(t)'], ['B', 'B(t)'], ['ratio', 'E / B']]);
+  RO = U.readouts('ค่าของคลื่น', [['lam', 'ความยาวคลื่น λ'], ['f', 'ความถี่ f = c/λ'], ['Eph', 'พลังงานโฟตอน hf'], ['band', 'ช่วงคลื่น'], ['T', 'คาบ T', 'more'], ['B0', 'B₀ = E₀/c', 'more'], ['I', 'ความเข้ม ½cε₀E₀²', 'more'], ['slow', 'ภาพช้ากว่าจริง', 'more']], [['lam', 'λ'], ['f', 'f'], ['Eph', 'hf']]);
+  LIVE = U.readouts('ที่ระนาบสังเกต x = 0', [['ratio', 'E / B'], ['E', 'E(t)', 'more'], ['B', 'B(t)', 'more']]);
   U.note('ในภาพขยายแอมพลิจูด B ให้เท่ากับ E เพื่อให้มองเห็น ค่าจริง B₀ เล็กกว่า E₀ ถึง c เท่า (ในหน่วย SI) ทุกความยาวคลื่นเคลื่อนที่ด้วยอัตราเร็วเท่ากันในภาพ เช่นเดียวกับในสุญญากาศ');
   refresh();
 

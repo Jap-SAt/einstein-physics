@@ -77,12 +77,12 @@ function simGas(host, U) {
   });
   tSlider = U.slider({ label: 'อุณหภูมิ T (เมื่อควบคุม)', min: 100, max: 1000, step: 10, value: 300, fmt: x => x + ' K' }, x => { st.T = x; });
   const hSlider = U.slider({ label: 'ตำแหน่งลูกสูบ (ปริมาตร)', min: 4, max: 16, step: 0.1, value: 10, fmt: x => (x * L * L).toFixed(0) + ' หน่วย³' }, x => { st.Ht = x; });
-  U.seg({ label: 'จำนวนโมเลกุล N', value: '200', options: [['60', '60'], ['200', '200'], ['400', '400']] }, v => { st.N = +v; mesh.count = st.N; init(); });
-  U.html('<div class="ctl-row" style="margin-top:16px"><label>การกระจายอัตราเร็ว (แมกซ์เวลล์–โบลตซ์มันน์)</label></div>');
-  cv = U.html('<canvas class="chart" style="height:150px"></canvas>');
-  U.html('<div class="legend"><span><i style="background:#c0396b"></i>จำนวนจากการจำลอง</span><span><i style="background:#a19d94"></i>เส้นทฤษฎี</span><span><i style="background:#3a6fd9"></i>ช้า</span><span><i style="background:#e8743b"></i>เร็ว</span></div>');
-  RO = U.readouts('ค่าทางฟิสิกส์ (แก๊สจริง)', [['T', 'อุณหภูมิ T'], ['vrms', 'v_rms = √(3RT/M)'], ['ek', 'Eₖ เฉลี่ย = 3/2 kT'], ['tv', 'T·V<sup>2/3</sup> (เกือบคงที่เมื่อ Q = 0)']], [['T', 'T'], ['vrms', 'v<sub>rms</sub>'], ['ek', 'Eₖ']]);
-  LIVE = U.readouts('ในการจำลอง', [['pm', 'P จากการชนผนัง'], ['pt', 'P = Nm⟨v²⟩/3V'], ['ratio', 'อัตราส่วน (ควร ≈ 1)'], ['v', 'ปริมาตร V']]);
+  U.seg({ label: 'จำนวนโมเลกุล N', more: true, value: '200', options: [['60', '60'], ['200', '200'], ['400', '400']] }, v => { st.N = +v; mesh.count = st.N; init(); });
+  U.html('<div class="ctl-row" style="margin-top:16px"><label>การกระจายอัตราเร็ว (แมกซ์เวลล์–โบลตซ์มันน์)</label></div>', 'more');
+  cv = U.html('<canvas class="chart" style="height:150px"></canvas>', 'more');
+  U.html('<div class="legend"><span><i style="background:#c0396b"></i>จำนวนจากการจำลอง</span><span><i style="background:#a19d94"></i>เส้นทฤษฎี</span><span><i style="background:#3a6fd9"></i>ช้า</span><span><i style="background:#e8743b"></i>เร็ว</span></div>', 'more');
+  RO = U.readouts('ค่าทางฟิสิกส์ (แก๊สจริง)', [['T', 'อุณหภูมิ T'], ['vrms', 'v<sub>rms</sub> = √(3RT/M)'], ['ek', 'E<sub>k</sub> เฉลี่ย = 3/2 kT'], ['tv', 'T·V<sup>2/3</sup> (เกือบคงที่เมื่อ Q = 0)', U.focus === 'insulated' ? '' : 'more']], [['T', 'T'], ['vrms', 'v<sub>rms</sub>'], ['ek', 'E<sub>k</sub>']]);
+  LIVE = U.readouts('ในการจำลอง', [['pm', 'P จากการชนผนัง'], ['v', 'ปริมาตร V'], ['pt', 'P = Nm⟨v²⟩/3V', 'more'], ['ratio', 'อัตราส่วน (ควร ≈ 1)', 'more']]);
   U.note('ลองโหมด “หุ้มฉนวน” แล้วกดลูกสูบลงเร็ว ๆ: แก๊สร้อนขึ้นเองเพราะได้รับงาน (Q = ΔU + W, Q = 0) · แก๊สในภาพเป็นอนุภาคจุด จึงเทียบกับ γ = 5/3 ของแก๊สอะตอมเดี่ยว');
   init(); mesh.count = st.N;
 
@@ -160,7 +160,7 @@ function simGas(host, U) {
       LIVE.ratio.textContent = Pth > 0 ? (Pm / Pth).toFixed(3) : '—';
       LIVE.v.textContent = V.toFixed(0) + ' หน่วย³';
       if (st.mode === 'adi' && tSlider) tSlider.show(Tm.toFixed(0) + ' K (วัดได้)');
-      drawHist();
+      if (cv.clientWidth) drawHist();                       // folded away, the chart waits until it is opened
     }
   });
   return {

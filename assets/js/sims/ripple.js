@@ -71,13 +71,16 @@ function simRipple(host, U) {
   U.group('แหล่งกำเนิด');
   const srcBox = U.seg({ value: 'two', options: [['one', 'แหล่งเดียว'], ['two', 'สองแหล่ง']] }, v => { st.two = v === 'two'; refresh(); });
   const lamSlider = U.slider({ label: 'ความยาวคลื่น λ', min: 1.5, max: 8, step: 0.1, value: 4, fmt: x => x.toFixed(1) + ' cm' }, x => { st.lam = x; refresh(); });
-  const dSlider = U.slider({ label: 'ระยะห่างแหล่ง d', min: 2, max: 20, step: 0.1, value: 10, fmt: x => x.toFixed(1) + ' cm' }, x => { st.d = x; refresh(); });
-  const phiSlider = U.slider({ label: 'เฟสของ S₂ เทียบ S₁ (φ)', min: 0, max: 360, step: 5, value: 0, fmt: x => x + '°' }, x => { st.phi = x * Math.PI / 180; refresh(); });
-  U.slider({ label: 'แอมพลิจูด', min: 0.3, max: 1.6, step: 0.05, value: 1, fmt: x => x.toFixed(2) + ' cm' }, x => { st.A = x; });
+  // the speed task (one source) is about λ, f and v; otherwise the panel is about two sources and the point P
+  const one = U.focus === 'speed', two = one ? 'more' : '', probe = U.focus === 'probe' ? '' : 'more';
+  const dSlider = U.slider({ label: 'ระยะห่างแหล่ง d', more: one, min: 2, max: 20, step: 0.1, value: 10, fmt: x => x.toFixed(1) + ' cm' }, x => { st.d = x; refresh(); });
+  const phiSlider = U.slider({ label: 'เฟสของ S₂ เทียบ S₁ (φ)', more: true, min: 0, max: 360, step: 5, value: 0, fmt: x => x + '°' }, x => { st.phi = x * Math.PI / 180; refresh(); });
+  U.slider({ label: 'แอมพลิจูด', more: true, min: 0.3, max: 1.6, step: 0.05, value: 1, fmt: x => x.toFixed(2) + ' cm' }, x => { st.A = x; });
   U.check('แสดงแนวบัพ (หักล้าง)', true, v => { st.lines = v; refresh(); });
-  RO = U.readouts('ค่าของคลื่น', [['lam', 'ความยาวคลื่น λ'], ['f', 'ความถี่ f = v/λ'], ['v', 'อัตราเร็ว v'], ['d', 'd / λ'], ['nn', 'จำนวนแนวบัพ'], ['na', 'จำนวนแนวปฏิบัพ']], [['lam', 'λ'], ['d', 'd/λ'], ['nn', 'แนวบัพ']]);
-  LIVE = U.readouts('ที่จุด P', [['r1', 'S₁P'], ['r2', 'S₂P'], ['dr', '|S₁P − S₂P|'], ['drl', 'ผลต่างทางเดิน (เท่าของ λ)'], ['type', 'ผลการแทรกสอด'], ['amp', 'แอมพลิจูดลัพธ์'], ['h', 'ระดับน้ำ h(t)']]);
-  U.note('เมื่อ φ = 0: ผลต่างทางเดินเป็น nλ → เสริม (ปฏิบัพ), เป็น (n + ½)λ → หักล้าง (บัพ) · ลองเพิ่ม d หรือลด λ แล้วนับจำนวนแนวบัพที่เพิ่มขึ้น');
+  RO = U.readouts('ค่าของคลื่น', [['lam', 'ความยาวคลื่น λ'], ['f', 'ความถี่ f = v/λ', one ? '' : 'more'], ['v', 'อัตราเร็ว v', one ? '' : 'more'], ['d', 'd / λ', two], ['nn', 'จำนวนแนวบัพ', two], ['na', 'จำนวนแนวปฏิบัพ', 'more']], [['lam', 'λ'], ['d', 'd/λ'], ['nn', 'แนวบัพ']]);
+  LIVE = U.readouts('ที่จุด P', [['drl', 'ผลต่างทางเดิน (เท่าของ λ)', two], ['type', 'ผลการแทรกสอด', two], ['amp', 'แอมพลิจูดลัพธ์', one ? 'more' : probe],
+    ['r1', 'S₁P', 'more'], ['r2', 'S₂P', 'more'], ['dr', '|S₁P − S₂P|', 'more'], ['h', 'ระดับน้ำ h(t)', 'more']]);
+  U.note('เมื่อสองแหล่งเฟสตรงกัน (φ = 0): ผลต่างทางเดินเป็น nλ → เสริม (ปฏิบัพ), เป็น (n + ½)λ → หักล้าง (บัพ) · ลองเพิ่ม d หรือลด λ แล้วนับจำนวนแนวบัพที่เพิ่มขึ้น');
   refresh();
 
   // click (not drag) on the water moves P
