@@ -20,6 +20,12 @@ window.addEventListener('themechange', () => {
 });
 
 const HOME_TITLE = document.title;
+const taskOf = qp => (/^\d{1,2}$/.test(qp.get('t') || '') ? +qp.get('t') : null);   // `t`: which try link of the chapter, in order
+// which of its two doors a sim visit left a lecture by: the try link itself, or the "see it" link in its section's answer
+const tryVia = {
+  get() { try { return sessionStorage.getItem('einstein_tryvia') || ''; } catch (e) { return ''; } },
+  set(href) { try { sessionStorage.setItem('einstein_tryvia', href); } catch (e) {} }
+};
 function route(keepScroll) {
   if (PracticeUI.ownMove()) return;
   stopSim();
@@ -28,7 +34,7 @@ function route(keepScroll) {
   const [h, q] = location.hash.slice(1).split('?');
   const [id, tab] = h.split('-');
   const qp = new URLSearchParams(q || ''), secOf = k => (/^(s\d+[a-z]?|sum)$/.test(qp.get(k) || '') ? qp.get(k) : null), itemOf = k => (/^[a-z]+-\d-\d\d$/.test(qp.get(k) || '') ? qp.get(k) : null);
-  const opts = { sec: secOf('s'), item: itemOf('i'), back: itemOf('q'), from: secOf('from'), preset: qp.get('p'), task: /^\d{1,2}$/.test(qp.get('t') || '') ? +qp.get('t') : null };
+  const opts = { sec: secOf('s'), item: itemOf('i'), back: itemOf('q'), from: secOf('from'), preset: qp.get('p'), task: taskOf(qp) };
   const m = MODS.find(x => x.id === id);
   document.querySelectorAll('#mainnav a').forEach(a => {
     const on = !!(m && a.dataset.id === m.id);
@@ -47,10 +53,10 @@ function route(keepScroll) {
 window.addEventListener('hashchange', () => { route(); if (!view.contains(document.activeElement) || document.activeElement === view) arrive(); });   // an exercise has already put the cursor in its answer
 
 /* where a keyboard or a screen reader goes on from: the part of the page a link led to, not the link that is gone.
-   A simulation's is its panel, a lesson's the section asked for, otherwise the page's heading */
-function placeFocus(el, scroll) { if (!el) return; el.tabIndex = -1; el.focus({ preventScroll: !scroll }); }
+   A simulation's is its panel, a lesson's the section asked for (or the try link a sim visit left from), otherwise the page's heading */
+function placeFocus(el, scroll) { if (!el) return; if (el.tabIndex < 0) el.tabIndex = -1; el.focus({ preventScroll: !scroll }); }   // a link keeps its place in the tab order
 const mainPart = () => $('#panel') || view.querySelector('h1') || view;
-function arrive() { const q = new URLSearchParams(location.hash.split('?')[1] || ''), sec = $('#lec') && q.get('s'); placeFocus((sec && document.getElementById(sec)) || mainPart()); }
+function arrive() { const q = new URLSearchParams(location.hash.split('?')[1] || ''); placeFocus(landing(q.get('s'), taskOf(q)) || mainPart()); }
 $('#skip').onclick = e => { e.preventDefault(); placeFocus(mainPart(), true); };
 
 /* ════════════════ home ════════════════ */
@@ -100,7 +106,7 @@ function homeActions(rp, px) {
   if (rp.end) return (nx ? big(nx, '#' + nx.id, `ไปต่อ ${name(nx)}`, rp.all ? `อ่าน${name(m)} จบแล้ว` : `อ่านถึงท้าย${name(m)} แล้ว`) : big(m, quiz, `ทำแบบฝึกหัดบทที่ ${m.no}`, 'อ่านครบทุกหัวข้อของบทสุดท้ายแล้ว'))
     + `<div class="home-acts">${nx ? quiet(quiz, `ฝึกโจทย์บทที่ ${m.no}`) : ''}${simOf(m)}</div>`;
   return big(m, `#${m.id}?s=${rp.target}`, `อ่านต่อ หัวข้อ ${rp.i + 1} ${secTitle(rp.h)}`, name(m) + (rp.sub ? ' · ' + rp.sub : ''))
-    + `<div class="home-acts">${m === MODS[0] ? '' : quiet('#mech', 'เริ่มบทที่ 1')}${simOf(m)}</div>`;
+    + `<div class="home-acts">${simOf(m)}</div>`;   // starting over at chapter 1 is in the list below, not beside the way back in
 }
 /* ── guesses: the question that opens every lecture section, and the home page's sample of one ──
    Markup: .predict[data-right=n] > p.pq (question) + ul.po (2–3 choices) + p.pa (the reason).
@@ -149,7 +155,7 @@ function renderHome() {
   const lists = GROUPS.map(g => `<h2 class="grp">${g.title} <span lang="en">${g.en}</span></h2>
       <div class="flex flex-col gap-2.5">${MODS.filter(m => m.group === g.id).map(pick).join('')}</div>`).join('');
   const rp = resumePoint(), px = practicePoint(), known = rp || px;
-  const sq = sampleQuestion(), sm = MODS.find(x => x.id === SAMPLE.ch);
+  const sq = known ? null : sampleQuestion(), sm = MODS.find(x => x.id === SAMPLE.ch);   // the taster is for a first visit only
   const sample = sq ? `<section class="tryq" aria-labelledby="tryqH" style="--macc:${sm.acc};--msoft:${sm.soft}">
       <h2 class="tryq-h" id="tryqH">ลองทายก่อนอ่าน</h2>
       <p class="tryq-lead">คำถามเปิดหัวข้อ จากบทที่ ${sm.no} ${sm.title}</p>
@@ -163,12 +169,12 @@ function renderHome() {
     <div class="home-intro">
       <div class="hero-head">
         <h1>เห็นฟิสิกส์<br>ก่อน<span class="soft">จำสูตร</span></h1>
-        <button class="atom-btn" id="heroAtom" aria-label="คลิกเพื่อย้อนชมกำเนิดจักรวาล" title="คลิกเพื่อย้อนชมกำเนิดจักรวาล"><span class="atom-tip">${matchMedia('(hover:none)').matches ? 'แตะอะตอมเพื่อย้อนสู่กำเนิดจักรวาล' : 'คลิกอะตอมเพื่อย้อนสู่กำเนิดจักรวาล'}</span></button>
+        <button class="atom-btn" id="heroAtom" aria-label="คลิกเพื่อย้อนชมกำเนิดจักรวาล" title="คลิกเพื่อย้อนชมกำเนิดจักรวาล">${heroPoster()}<span class="atom-tip">${matchMedia('(hover:none)').matches ? 'แตะอะตอมเพื่อย้อนสู่กำเนิดจักรวาล' : 'คลิกอะตอมเพื่อย้อนสู่กำเนิดจักรวาล'}</span></button>
       </div>
       ${known ? '' : `<p class="home-lead">สำหรับนักเรียน ม.ปลาย และทุกคนที่อยากเข้าใจฟิสิกส์ตั้งแต่พื้นฐาน ทุกหัวข้อเปิดด้วยคำถามให้ทายก่อนอ่าน และทุกบทมีแบบจำลองสามมิติให้ปรับค่าแล้วดูผลด้วยตาตัวเอง บทเรียนใช้ภาษาง่ายและชี้จุดที่มักเข้าใจผิด แล้วฝึกโจทย์บทละ 20 ข้อ จากแนวคิดถึงโจทย์ประยุกต์ พร้อมเฉลยที่อธิบายเหตุผล</p>`}
       ${homeActions(rp, px)}
     </div>
-    ${known ? chapters + sample : sample + chapters}
+    ${sample + chapters}
   </div>
   <footer class="border-t border-[var(--line)]"><div class="wrap py-8 text-[13px] text-[var(--muted)] flex flex-wrap gap-x-6 gap-y-2">
     <span>ค่าคงที่อ้างอิง CODATA 2022 (NIST)</span></div></footer>`;
@@ -179,6 +185,7 @@ function renderHome() {
       out.innerHTML = `<div class="fb ${k === sq.right ? 'ok' : 'warn'}">${guessVerdict(sq, k)}${sq.why}</div>
         <a class="try" href="${sq.sim}">เห็นกับตาในการจำลอง: ยิง 30° แล้วเทียบกับ 60°</a>
         <a class="tryq-read" href="${sq.read}">อ่านหัวข้อนี้ในบทที่ ${sm.no}&nbsp;→</a>`;
+      out.querySelector('.try').onclick = () => tryVia.set(sq.sim);   // the same answer is open in the lecture: back from the sim, it is the place
       typeset(out);
     };
     box.querySelector('.guess-opts').onclick = e => {
@@ -192,11 +199,22 @@ function renderHome() {
   }
   const btn = $('#heroAtom');
   btn.addEventListener('click', () => Cosmos.primeAudio());   // create the AudioContext inside the click (Safari)
-  if (window.THREE) {
+  // the atom comes to life once three.js is here (it is fetched now, after the page): until then the button shows its still,
+  // and a click says the film is coming (Cosmos.open waits for the 3D code; the small atom then never starts)
+  btn.onclick = () => {
+    btn.onclick = null; btn.setAttribute('aria-busy', 'true'); btn.querySelector('.atom-tip').textContent = 'กำลังโหลดภาพยนตร์…';
+    Cosmos.open();
+  };
+  const live = () => {
+    if (!btn.isConnected || btn.hasAttribute('aria-busy')) return;
+    btn.onclick = () => Cosmos.open();             // if WebGL fails, the still stays and a click still opens the film
     // stop the small atom's render loop before the full-screen journey starts (one WebGL loop at a time)
-    try { currentSim = createHeroAtom(btn, () => { stopSim(); Cosmos.open(); }); }
-    catch (e) { btn.onclick = () => Cosmos.open(); }
-  }
+    try { currentSim = createHeroAtom(btn, () => { stopSim(); Cosmos.open(); }); btn.onclick = null; }
+    catch (e) { return; }
+    const still = btn.querySelector('.atom-poster');
+    requestAnimationFrame(() => still.remove());   // after the atom's first frame (its loop asked first)
+  };
+  need3D().then(live, () => {});
 }
 
 /* ════════════════ module page ════════════════ */
@@ -221,7 +239,7 @@ function renderModule(m, tab, opts) {
   sheet.onclick = e => { if (e.target === sheet || e.target.closest('a')) openSheet(false); };
   leaving(pickBtn.parentElement, () => openSheet(false));
   const tv = $('#tabview');
-  if (tab === 'learn') renderLecture(tv, m, opts.sec, opts.back);
+  if (tab === 'learn') renderLecture(tv, m, opts.sec, opts.back, opts.task);
   else if (tab === 'sim') renderSim(tv, m, opts);
   else PracticeUI.render(tv, m, opts.item);
 }
@@ -308,16 +326,20 @@ function enhancePredict(art, ch) {
   });
 }
 
-// the practice card under a lecture: progress once started, otherwise what the set holds (never "0 right")
-function practiceLine(m) {
-  const items = PRACTICE[m.id] || []; if (!items.length) return 'กำลังจัดทำ';
-  const done = PracticeUI.solved(m.id).done, levels = new Set(items.map(it => it.level)).size;
-  return done ? `แบบฝึกหัด ${items.length} ข้อ · ทำถูกแล้ว ${done}` : `แบบฝึกหัด ${items.length} ข้อ ใน ${levels} ระดับ`;
+// the end of a chapter leads to its exercises: what the set holds, or how far the learner has got (never "0 right"),
+// and the kind of problem the chapter has just made solvable
+function practiceCard(m) {
+  const n = (PRACTICE[m.id] || []).length, p = PracticeUI.standing(m.id);
+  const t = !n ? 'แบบฝึกหัดบทนี้กำลังจัดทำ' : p.passedAll ? 'ทบทวนแบบฝึกหัด · ผ่านครบทุกระดับแล้ว'
+    : p.done ? `ทำแบบฝึกหัดต่อ · ถูกแล้ว ${p.done} จาก ${n} ข้อ` : `ทำแบบฝึกหัด ${n} ข้อ`;
+  return `<a class="btn btn-primary nc-main" href="#${m.id}-quiz"><span class="ic" style="background:${m.soft};color:${m.acc}">${ICONS[m.id]}</span>
+      <span class="hr-b"><span class="hr-t">${t}</span>${n && m.can ? `<span class="hr-s">ตอนนี้แก้ได้แล้ว: ${m.can}</span>` : ''}</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>`;
 }
 
 /* ── lecture ── */
-let lecObs = null, rescrollT = null, cancelRescroll = null, onJump = null;   // onJump: a link is about to move the open lecture
-function renderLecture(tv, m, sec, back) {
+let lecObs = null, cancelRescroll = null, onJump = null;   // onJump: a link is about to move the open lecture
+function renderLecture(tv, m, sec, back, task) {
   const tpl = document.getElementById('lec-' + m.id);
   tv.innerHTML = `<div class="lec-grid"><aside class="toc" aria-label="หัวข้อในบทนี้"><div class="kicker">ในบทนี้</div><div id="tocl"></div></aside>
     <article class="lec" id="lec"><h1>${m.title}</h1></article></div>`;
@@ -325,8 +347,8 @@ function renderLecture(tv, m, sec, back) {
   art.appendChild(tpl.content.cloneNode(true));
   const nx = MODS[MODS.findIndex(x => x.id === m.id) + 1];
   art.insertAdjacentHTML('beforeend', `<div class="nextcards">
+     ${practiceCard(m)}
      <a href="#${m.id}-sim"><b>ลองในการจำลอง 3D →</b><span>ปรับค่าเองแล้วสังเกตผล</span></a>
-     <a href="#${m.id}-quiz"><b>ทำแบบฝึกหัด →</b><span>${practiceLine(m)}</span></a>
      ${nx ? `<a class="nc-next" href="#${nx.id}" style="--ca:${nx.acc};--cs:${nx.soft}"><b>บทถัดไป: บทที่ ${nx.no} <span class="ib">${nx.title}&nbsp;→</span></b><span>${nx.sub}</span></a>`
           : `<a class="nc-next" href="#home"><b>เรียนครบทุกบทแล้ว · กลับหน้าแรก&nbsp;→</b><span>ทบทวนบทที่อยากกลับไปอ่าน หรือดูกำเนิดจักรวาลอีกครั้ง</span></a>`}</div>`);
   foldChecks(art);
@@ -338,9 +360,20 @@ function renderLecture(tv, m, sec, back) {
   art.querySelectorAll('a.try').forEach((a, i) => {
     a.innerHTML = `<span>${a.innerHTML}</span>`;   // the card is a flex row: its words, subscripts and formulas stay one piece
     const h = hs.filter(x => x.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
-    if (h) a.setAttribute('href', a.getAttribute('href') + (a.getAttribute('href').includes('?') ? '&' : '?') + 'from=' + h.id + '&t=' + i);
+    if (h) { a.setAttribute('href', a.getAttribute('href') + (a.getAttribute('href').includes('?') ? '&' : '?') + 'from=' + h.id + '&t=' + i); a.dataset.sec = h.id; }
   });
   enhancePredict(art, m.id);
+  // leaving for the sim by a try link (or its twin in the answer): this page's history entry becomes that link's place,
+  // so the browser's Back lands on it as the sim's "back to reading" does
+  art.addEventListener('click', e => {
+    const a = e.target.closest('a.try, a.predict-try');
+    if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const to = new URLSearchParams(a.getAttribute('href').split('?')[1] || ''); if (taskOf(to) === null || !to.get('from')) return;
+    const here = new URLSearchParams(location.hash.split('?')[1] || '');
+    here.set('s', to.get('from')); here.set('t', to.get('t'));
+    history.replaceState(null, '', '#' + m.id + '?' + here);
+    tryVia.set(a.classList.contains('predict-try') ? a.getAttribute('href') : '');
+  });
   // the long chapters have rest points: sub-headings inside a section, listed under it
   const parentOf = el => hs.filter(x => x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
   const subs = [...art.querySelectorAll('h3.sub')].map(h => ({ h, sec: parentOf(h) }));
@@ -424,27 +457,48 @@ function renderLecture(tv, m, sec, back) {
   lecObs = { disconnect() { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); clearTimeout(jumpT); onJump = null; } };
   sync();
   if (typeof PracticeUI !== 'undefined') PracticeUI.enhanceWorked(art);
-  typeset(art);
+  const drawn = typeset(art);
   if (back) tv.insertAdjacentHTML('beforeend', `<a class="btn btn-primary px-return" href="#${m.id}-quiz?i=${back}"><span aria-hidden="true">←</span> กลับไปทำโจทย์ต่อ</a>`);
   if (sec) {
-    goSection(sec);
-    // again once MathJax has settled the layout, unless the user has moved on or started scrolling
-    const cancel = () => { clearTimeout(rescrollT); rescrollT = null; ['wheel', 'touchstart', 'keydown'].forEach(ev => window.removeEventListener(ev, cancel)); };
-    rescrollT = setTimeout(() => { cancel(); if (location.hash.endsWith('?s=' + sec) && document.getElementById('lec')) goSection(sec); }, 700);
-    ['wheel', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, cancel, { once: true, passive: true }));
+    goSection(sec, task);
+    // again once MathJax has drawn the formulas (they change the height of everything above), unless the user has moved on
+    // or started scrolling
+    const here = location.hash, EV = ['wheel', 'touchstart', 'mousedown', 'keydown'];
+    let live = true;
+    const cancel = () => { live = false; EV.forEach(ev => window.removeEventListener(ev, cancel)); };
+    drawn.then(() => { if (live && location.hash === here && $('#lec') === art) goSection(sec, task); cancel(); });
+    EV.forEach(ev => window.addEventListener(ev, cancel, { once: true, passive: true }));
     cancelRescroll = cancel;
   }
 }
+// a pointer or the focus on the way to a simulation starts fetching the 3D code it will need (helpers.js need3D)
+['pointerover', 'focusin', 'touchstart'].forEach(ev => document.addEventListener(ev, e => {
+  if (!ready3D() && e.target.closest && e.target.closest('a[href*="-sim"]')) need3D().catch(() => {});
+}, { passive: true }));
 // a click anywhere outside the open section menu closes it
 document.addEventListener('click', e => {
   const menu = $('#secmenu');
   if (menu && !menu.hidden && !e.target.closest('.secbar')) { menu.hidden = true; $('#secbtn').setAttribute('aria-expanded', 'false'); }
 });
-function goSection(sec) { const h = document.querySelector('#lec #' + sec); if (h) { if (onJump) onJump(80); h.scrollIntoView(); } }   // h2 has scroll-margin-top (sticky header)
+/* where a section link lands in the open lecture: its heading, or (`t`, back from a sim) the try link that visit left by, or
+   that link's twin in the section's answer when the visit left by that one. Hidden (an answer not opened again): the heading */
+function landing(sec, t) {
+  const art = $('#lec'); if (!art || !sec) return null;
+  const a = t === null ? null : art.querySelectorAll('a.try')[t];
+  if (a && a.dataset.sec === sec) {
+    const twin = tryVia.get() === a.getAttribute('href') && [...art.querySelectorAll('a.predict-try')].find(x => x.getAttribute('href') === a.getAttribute('href'));
+    const to = [twin, a].find(x => x && x.getClientRects().length);
+    if (to) return to;
+  }
+  const h = document.getElementById(sec);
+  return h && art.contains(h) ? h : null;
+}
+// a heading goes under the sticky bars (h2 has scroll-margin-top); a try link to the middle of the screen, where the eye is
+function goSection(sec, t) { const el = landing(sec, t); if (el) { if (onJump) onJump(80); el.scrollIntoView(el.tagName === 'A' ? { block: 'center' } : undefined); } }
 // a link to the section of the lecture that is already open does not fire hashchange: just scroll
 document.addEventListener('click', e => {
   const a = e.target.closest && e.target.closest('a[href*="?s="]');
-  if (a && a.getAttribute('href') === location.hash && $('#lec')) { e.preventDefault(); goSection(location.hash.split('?s=')[1]); arrive(); }
+  if (a && a.getAttribute('href') === location.hash && $('#lec')) { e.preventDefault(); const q = new URLSearchParams(location.hash.split('?')[1]); goSection(q.get('s'), taskOf(q)); arrive(); }
 });
 window.addEventListener('scroll', () => {
   const bar = $('#readbar'); if (!$('#lec')) { bar.style.width = '0'; return; }
@@ -499,88 +553,110 @@ function renderSim(tv, m, opts = {}) {
   const fit = () => { if (innerWidth > 900) wrap.style.height = Math.max(540, innerHeight - wrap.getBoundingClientRect().top - scrollY) + 'px'; else wrap.style.height = ''; };
   const showError = msg => stage.insertAdjacentHTML('beforeend', `<div class="nogl">${msg}</div>`);
   fit();
-  let host;
-  try {
-    if (!window.THREE || !THREE.OrbitControls) throw new Error('three');
-    host = makeHost(stage);
-  } catch (e) {
-    showError('เบราว์เซอร์นี้แสดงกราฟิก 3 มิติ (WebGL) ไม่ได้<br>ลองเปิดด้วย Chrome, Edge หรือ Safari รุ่นล่าสุด');
-    return;
-  }
-  window.addEventListener('resize', fit);        // only once the page really owns a 3D view
-  currentSim = { dispose() { window.removeEventListener('resize', fit); host.dispose(); } };
-  const U = makeUI(panel);
-  let sim;
-  try { sim = SIMS[m.id]()(host, U); }
-  catch (e) {                                    // a broken sim must not leave its render loop running
-    console.error(e); stopSim();
-    showError('การจำลองนี้โหลดไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง');
-    return;
-  }
-  if (opts.preset && sim.preset) sim.preset(opts.preset);
   // arriving from a lecture "try" link: its words become the task at the top of the panel, with the way back;
   // otherwise a chip back to the section this visit came from, or the one last read
   const back = opts.from || store.get('sec_' + m.id, '');
   const tpl = document.getElementById('lec-' + m.id), hs = tpl ? [...tpl.content.querySelectorAll('h2')] : [];
-  const bi = hs.findIndex(h => h.id === back), secName = bi >= 0 ? `หัวข้อ ${bi + 1} · ${hs[bi].textContent.replace(/^\d+/, '')}` : '';
+  const bi = hs.findIndex(h => h.id === back), secName = bi >= 0 ? `หัวข้อ ${bi + 1} · <span class="sec-nm">${hs[bi].textContent.replace(/^\d+/, '')}</span>` : '';
   const tryA = tpl && opts.task !== null ? tpl.content.querySelectorAll('a.try')[opts.task] : null;
   const task = tryA && tryA.getAttribute('href').startsWith('#' + m.id + '-sim')
     ? tryA.innerHTML.replace(/(\s|&nbsp;)*→\s*$/, '').replace(/(\s?)ในการจำลอง(\s?)/, (_, a, b) => a || b) : '';   // we are in the simulation already
   if (task && bi >= 0) panel.insertAdjacentHTML('afterbegin', `<section class="mission" aria-label="ภารกิจจากบทเรียน">
       <div class="mission-from">ภารกิจจาก${secName}</div><p class="mission-t">${task}</p>
-      <a class="mission-back" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> เห็นแล้ว กลับไปอ่านต่อ</a></section>`);
+      <a class="mission-back" href="#${m.id}?s=${back}&t=${opts.task}"><span aria-hidden="true">←</span> เห็นแล้ว กลับไปอ่านต่อ</a></section>`);
   else {
     const [q, a] = STARTERS[m.id];
-    panel.insertAdjacentHTML('afterbegin', (bi >= 0 ? `<a class="backchip" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> กลับไปที่${secName}</a>` : '') +
+    panel.insertAdjacentHTML('afterbegin', (bi >= 0 ? `<a class="backchip" href="#${m.id}?s=${back}"><span aria-hidden="true">←</span> <span>กลับไปที่${secName}</span></a>` : '') +
       `<section class="mission starter" aria-label="ลองทำก่อน"><div class="mission-from">ลองทำก่อน</div><p class="mission-t">${q}</p>
         <details class="mission-ans"><summary>ดูเฉลย</summary><p>${a}</p></details></section>`);
   }
-  // how to move the view, and the size of the things in it: rarely needed, so folded at the foot of the panel
-  const hint = stage.querySelector('.sim-hint');
-  const vf = U.html('<details class="viewfold"><summary>มุมมองและขนาด</summary></details>');
-  const small = matchMedia('(max-width:900px),(pointer:coarse)').matches, K = sim.keys;
-  const byKey = K ? K.hint + ' · Shift + ลูกศร: หมุน · + และ −: ซูม' : 'ลูกศร: หมุน · + และ −: ซูม';
-  vf.append(U.note(`<b>หมุนและซูมภาพ</b> ${hint.textContent}${small ? '' : `<br><b>แป้นพิมพ์</b> กด Tab จนมีกรอบรอบภาพ แล้วใช้ ${byKey}`}`),
-    U.slider({ label: 'ขนาดวัตถุ', min: 0.25, max: 4, step: 0.05, value: 1, fmt: x => '×' + x.toFixed(2) }, x => host.world.scale.setScalar(x)).closest('.ctl'));
-  // on a phone the hint gives the scene back after a few seconds or the first touch; its words stay in the fold above
-  const hideHint = () => hint.classList.add('gone'), hintT = small ? setTimeout(hideHint, 7000) : 0;
-  if (small) stage.addEventListener('pointerdown', e => { if (e.target.tagName === 'CANVAS') hideHint(); });
-  const setPlayUI = p => { $('#tPlayI').innerHTML = p ? SVG_PAUSE : SVG_PLAY; $('#tPlayL').textContent = p ? 'หยุด' : 'เล่น'; };
-  $('#tPlay').onclick = () => setPlayUI(sim.toggle());
-  $('#tReset').onclick = () => { host.resetView(); $('#tPlay').focus({ preventScroll: true }); };   // the button leaves once the view is back
-  sim.onPlayChange = setPlayUI;
+  // the scene needs three.js, which comes only to pages that draw in 3D (helpers.js need3D): the task above is there to read meanwhile
+  if (!ready3D()) {
+    stage.classList.add('waiting');
+    stage.insertAdjacentHTML('beforeend', '<div class="nogl sim-wait" role="status">กำลังโหลดภาพสามมิติ…</div>');
+    typeset(panel);
+    const done = ok => { if (!stage.isConnected) return false; stage.querySelector('.sim-wait').remove(); if (ok) stage.classList.remove('waiting'); return true; };
+    need3D(true).then(() => { if (done(true)) start(); },
+      () => { if (done(false)) showError('โหลดภาพสามมิติไม่สำเร็จ<br>ตรวจการเชื่อมต่อแล้วเปิดหน้านี้อีกครั้ง'); });
+    return;
+  }
+  start();
+  function start() {
+    let host;
+    try {
+      if (!window.THREE || !THREE.OrbitControls) throw new Error('three');
+      host = makeHost(stage);
+    } catch (e) {
+      showError('เบราว์เซอร์นี้แสดงกราฟิก 3 มิติ (WebGL) ไม่ได้<br>ลองเปิดด้วย Chrome, Edge หรือ Safari รุ่นล่าสุด');
+      return;
+    }
+    window.addEventListener('resize', fit);        // only once the page really owns a 3D view
+    currentSim = { dispose() { window.removeEventListener('resize', fit); host.dispose(); } };
+    const U = makeUI(panel);
+    // what the sim is open for: a lecture task's preset, and how far the chapter has been read, so a sim leaves out numbers the
+    // lecture has not taught yet (chapter 1's energy before its section 5)
+    const order = hs.map(h => h.id), readIds = readSections(m), atI = Math.max(order.indexOf(store.get('sec_' + m.id, '')), order.indexOf(back));
+    U.focus = opts.preset || '';
+    U.reached = id => { const i = order.indexOf(id); return i < 0 || readIds.includes(id) || atI >= i; };
+    let sim;
+    try { sim = SIMS[m.id]()(host, U); }
+    catch (e) {                                    // a broken sim must not leave its render loop running
+      console.error(e); stopSim();
+      showError('การจำลองนี้โหลดไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง');
+      return;
+    }
+    if (opts.preset && sim.preset) sim.preset(opts.preset);
+    // how to move the view, what the picture draws and the size of the things in it: rarely needed, so folded at the foot of
+    // the panel, under the other settings and numbers ("ค่าอื่น ๆ") the task in front of the learner does without
+    const hint = stage.querySelector('.sim-hint');
+    const vf = U.view();
+    const small = matchMedia('(max-width:900px),(pointer:coarse)').matches, K = sim.keys;
+    const byKey = K ? K.hint + ' · Shift + ลูกศร: หมุน · + และ −: ซูม' : 'ลูกศร: หมุน · + และ −: ซูม';
+    vf.querySelector('summary').after(U.note(`<b>หมุนและซูมภาพ</b> ${hint.textContent}${small ? '' : `<br><b>แป้นพิมพ์</b> กด Tab จนมีกรอบรอบภาพ แล้วใช้ ${byKey}`}`));
+    vf.append(U.slider({ label: 'ขนาดวัตถุ', min: 0.25, max: 4, step: 0.05, value: 1, fmt: x => '×' + x.toFixed(2) }, x => host.world.scale.setScalar(x)).closest('.ctl'));
+    const more = panel.querySelector(':scope > .p-more');
+    if (more) panel.append(more);
+    panel.append(vf);
+    // on a phone the hint gives the scene back after a few seconds or the first touch; its words stay in the fold above
+    const hideHint = () => hint.classList.add('gone'), hintT = small ? setTimeout(hideHint, 7000) : 0;
+    if (small) stage.addEventListener('pointerdown', e => { if (e.target.tagName === 'CANVAS') hideHint(); });
+    const setPlayUI = p => { $('#tPlayI').innerHTML = p ? SVG_PAUSE : SVG_PLAY; $('#tPlayL').textContent = p ? 'หยุด' : 'เล่น'; };
+    $('#tPlay').onclick = () => setPlayUI(sim.toggle());
+    $('#tReset').onclick = () => { host.resetView(); $('#tPlay').focus({ preventScroll: true }); };   // the button leaves once the view is back
+    sim.onPlayChange = setPlayUI;
 
-  // ── the scene from the keyboard: arrows turn the view, or move the point this sim lets you place (Shift + arrows then turn it)
-  const canvas = host.renderer.domElement, ARROW = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  canvas.tabIndex = 0; canvas.setAttribute('role', K ? 'application' : 'img');
-  canvas.setAttribute('aria-label', `ภาพสามมิติ ${(panel.querySelector('.p-title') || {}).textContent || m.title} · ${byKey}`);
-  canvas.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const a = ARROW[e.key];
-    if (a && K && !e.shiftKey) {      // the ground direction nearest to the arrow as seen from here
-      const c = host.camera.position, t = host.controls.target, q = Math.round(Math.atan2(c.x - t.x, c.z - t.z) / (Math.PI / 2)) * Math.PI / 2, co = Math.round(Math.cos(q)), si = Math.round(Math.sin(q));
-      K.move(a[0] * co + a[1] * si, a[1] * co - a[0] * si); speak();
-    } else if (a) host.turn(a[0] * 0.12, -a[1] * 0.08);
-    else if (e.key === '+' || e.key === '=') host.zoom(1 / 1.12);
-    else if (e.key === '-' || e.key === '_') host.zoom(1.12);
-    else if (K && K.press && K.press(e.key)) speak();
-    else return;
-    e.preventDefault();
-  });
-  let hintWas = null;                 // reached with Tab: the hint on the scene speaks of keys while the focus is there
-  canvas.addEventListener('focus', () => { if (canvas.matches(':focus-visible')) { hintWas = hint.textContent; hint.textContent = byKey; hint.classList.remove('gone'); } });
-  canvas.addEventListener('blur', () => { if (hintWas !== null) { hint.textContent = hintWas; hintWas = null; if (small) hideHint(); } });
+    // ── the scene from the keyboard: arrows turn the view, or move the point this sim lets you place (Shift + arrows then turn it)
+    const canvas = host.renderer.domElement, ARROW = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    canvas.tabIndex = 0; canvas.setAttribute('role', K ? 'application' : 'img');
+    canvas.setAttribute('aria-label', `ภาพสามมิติ ${(panel.querySelector('.p-title') || {}).textContent || m.title} · ${byKey}`);
+    canvas.addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const a = ARROW[e.key];
+      if (a && K && !e.shiftKey) {      // the ground direction nearest to the arrow as seen from here
+        const c = host.camera.position, t = host.controls.target, q = Math.round(Math.atan2(c.x - t.x, c.z - t.z) / (Math.PI / 2)) * Math.PI / 2, co = Math.round(Math.cos(q)), si = Math.round(Math.sin(q));
+        K.move(a[0] * co + a[1] * si, a[1] * co - a[0] * si); speak();
+      } else if (a) host.turn(a[0] * 0.12, -a[1] * 0.08);
+      else if (e.key === '+' || e.key === '=') host.zoom(1 / 1.12);
+      else if (e.key === '-' || e.key === '_') host.zoom(1.12);
+      else if (K && K.press && K.press(e.key)) speak();
+      else return;
+      e.preventDefault();
+    });
+    let hintWas = null;                 // reached with Tab: the hint on the scene speaks of keys while the focus is there
+    canvas.addEventListener('focus', () => { if (canvas.matches(':focus-visible')) { hintWas = hint.textContent; hint.textContent = byKey; hint.classList.remove('gone'); } });
+    canvas.addEventListener('blur', () => { if (hintWas !== null) { hint.textContent = hintWas; hintWas = null; if (small) hideHint(); } });
 
-  // what a change did, for someone who cannot see the numbers change: the key numbers, said once things settle
-  let sayT = 0;
-  const speak = () => { clearTimeout(sayT); sayT = setTimeout(() => { const s = $('#simsay'); if (s) s.textContent = K && K.say ? K.say() : [...document.querySelectorAll('.sim-strip .ss')].map(x => [...x.children].map(c => c.textContent).join(' ')).join(' · '); }, 700); };
-  panel.addEventListener('change', speak);
-  panel.addEventListener('click', e => { if (e.target.closest('button')) speak(); });
+    // what a change did, for someone who cannot see the numbers change: the key numbers, said once things settle
+    let sayT = 0;
+    const speak = () => { clearTimeout(sayT); sayT = setTimeout(() => { const s = $('#simsay'); if (s) s.textContent = K && K.say ? K.say() : [...document.querySelectorAll('.sim-strip .ss')].map(x => [...x.children].map(c => c.textContent).join(' ')).join(' · '); }, 700); };
+    panel.addEventListener('change', speak);
+    panel.addEventListener('click', e => { if (e.target.closest('button')) speak(); });
 
-  // which of a row of choices is on, said as well as shown; some are switched by the sim itself, so follow the class
-  const press = () => panel.querySelectorAll('.seg button,.lv').forEach(b => { const on = String(b.classList.contains('on')); if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on); });
-  new MutationObserver(press).observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
-  press();
-  currentSim = { dispose() { clearTimeout(hintT); clearTimeout(sayT); window.removeEventListener('resize', fit); if (sim.dispose) sim.dispose(); host.dispose(); } };
-  typeset(panel);
+    // which of a row of choices is on, said as well as shown; some are switched by the sim itself, so follow the class
+    const press = () => panel.querySelectorAll('.seg button,.lv').forEach(b => { const on = String(b.classList.contains('on')); if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on); });
+    new MutationObserver(press).observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    press();
+    currentSim = { dispose() { clearTimeout(hintT); clearTimeout(sayT); window.removeEventListener('resize', fit); if (sim.dispose) sim.dispose(); host.dispose(); } };
+    typeset(panel);
+  }
 }

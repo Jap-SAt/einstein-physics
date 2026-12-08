@@ -1,5 +1,6 @@
 """Browser tests for CosmosUI (Task 5). Run: python3 tests/e2e/test_cosmos_ui.py [test_name ...]"""
-from harness import open_page, run_tests
+from harness import open_page, run_tests, Session, CHROME, ARGS, PAGE
+from playwright.async_api import async_playwright
 
 SETUP = """() => {
   window.__calls = [];
@@ -137,6 +138,71 @@ async def test_era_change_fades_without_fact_glitch():
         assert not bad, bad[:3]
         last = r[-1]
         assert last['txt'] and last['ex'] > 0.5 and last['title'] > 0.95, last
+    finally:
+        await s.close()
+
+
+async def open_touch(w, h):
+    """the film on a phone or tablet: a finger for a pointer (pointer: coarse)"""
+    pw = await async_playwright().start()
+    browser = await pw.chromium.launch(executable_path=CHROME, args=ARGS)
+    ctx = await browser.new_context(viewport={'width': w, 'height': h}, has_touch=True, is_mobile=True)
+    page = await ctx.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
+    await page.route('**/*', lambda r: r.continue_() if r.request.url.startswith('file://') else r.abort())
+    await page.goto(PAGE + '#home')
+    await page.wait_for_timeout(400)
+    await page.evaluate("Cosmos.open()")
+    await page.wait_for_function("() => (document.querySelector('.cc-cap-title') || {}).textContent", timeout=20000)
+    await page.wait_for_timeout(1500)
+    return Session(pw, browser, page, errors)
+
+# the film's controls a finger can press but that are smaller than 44 px; the caption's drawn extent against the HUD and the dock
+FILM = r"""() => {
+  const R = e => e.getBoundingClientRect(), root = document.querySelector('.cc');
+  const small = [...root.querySelectorAll('button, a, input, summary')].filter(e => e.checkVisibility())
+    .map(e => [e.className, (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 14), Math.round(R(e).width), Math.round(R(e).height)])
+    .filter(x => x[2] < 44 || x[3] < 44);
+  const cap = root.querySelector('.cc-cap'), hud = R(root.querySelector('.cc-hud')), dock = R(root.querySelector('.cc-dock'));
+  let t = 1e9, b = 0, l = 1e9, r = 0;
+  cap.querySelectorAll('*').forEach(e => { if (!e.checkVisibility()) return; const q = R(e); if (!q.height) return;
+    t = Math.min(t, q.top); b = Math.max(b, q.bottom); l = Math.min(l, q.left); r = Math.max(r, q.right); });
+  return { small, title: (root.querySelector('.cc-cap-title') || {}).textContent, top: Math.round(t), bottom: Math.round(b), dock: Math.round(dock.top),
+    overHud: r > hud.left && l < hud.right && t < hud.bottom && b > hud.top };
+}"""
+
+
+async def test_film_controls_fit_a_finger():
+    """On a touch screen every control of the film, the timeline included, is at least 44 x 44 px, held upright or on its side."""
+    for w, h in ((390, 844), (844, 390)):
+        s = await open_touch(w, h)
+        try:
+            r = await s.page.evaluate(FILM)
+            assert not r['small'], ((w, h), r['small'])
+            assert not s.errors, s.errors
+        finally:
+            await s.close()
+
+
+async def test_film_captions_fit_a_phone_on_its_side():
+    """On a phone on its side (740 x 360) the readouts shrink to the corner and the caption widens, so every era's caption
+    is whole on screen, clear of the readouts and above the dock."""
+    s = await open_touch(740, 360)
+    try:
+        await s.page.click('.cc-play')                        # hold still, then step through the eras
+        seen = set()
+        for _ in range(14):
+            await s.page.wait_for_timeout(1700)
+            r = await s.page.evaluate(FILM)
+            seen.add(r['title'])
+            assert r['top'] >= 0 and r['bottom'] <= r['dock'] and not r['overHud'], r
+            nxt = await s.page.query_selector('.cc-btn[data-act=next]')
+            if not nxt or not await nxt.is_enabled():
+                break
+            await nxt.click()
+        assert len(seen) >= 8, seen
+        assert not s.errors, s.errors
     finally:
         await s.close()
 

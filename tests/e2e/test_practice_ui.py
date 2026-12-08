@@ -468,13 +468,46 @@ async def test_old_route_and_mobile():
         await s.close()
 
 
+async def test_chapter_end_leads_to_the_exercises():
+    """Every chapter ends on its exercises as the one primary action, across the column, naming the problems the chapter has
+    made solvable; the sim and the next chapter sit quietly under it. Started: how far. Every level passed: review."""
+    END = r"""() => { const n = document.querySelector('.nextcards'), a = [...n.children], m = a[0], W = n.getBoundingClientRect().width;
+        return { first: [m.getAttribute('href'), m.matches('.btn-primary.nc-main'), Math.round(m.getBoundingClientRect().width - W)],
+                 rest: a.slice(1).map(x => [x.getAttribute('href'), x.matches('.btn-primary'), x.getBoundingClientRect().top >= m.getBoundingClientRect().bottom]),
+                 primaries: document.querySelectorAll('#view .btn-primary').length, t: m.querySelector('.hr-t').textContent,
+                 s: (m.querySelector('.hr-s') || {}).textContent, sw: document.documentElement.scrollWidth }; }"""
+    for vp in [(1280, 800), (390, 844)]:
+        s = await open_page('home', viewport=vp)
+        try:
+            for mod in ['mech', 'thermo', 'waves', 'estat', 'circuit', 'particle', 'em', 'atom', 'nuclear']:
+                await s.page.evaluate("async (h) => { location.hash = h; await new Promise(f => setTimeout(f, 700)); }", '#' + mod)
+                r = await s.page.evaluate(END)
+                can = await s.page.evaluate("(id) => MODS.find(m => m.id === id).can", mod)
+                assert r['first'] == ['#%s-quiz' % mod, True, 0] and r['primaries'] == 1, (vp, mod, r)
+                assert [h for h, _, _ in r['rest']][0] == '#%s-sim' % mod and not any(p for _, p, _ in r['rest']) and all(b for _, _, b in r['rest']), (vp, mod, r)
+                assert r['t'] == 'ทำแบบฝึกหัด 20 ข้อ' and r['s'] == 'ตอนนี้แก้ได้แล้ว: ' + can and len(can) > 40, (vp, mod, r)
+                assert r['sw'] <= vp[0], (vp, mod, r)
+            assert not s.errors, s.errors
+        finally:
+            await s.close()
+    every = """localStorage.setItem('einstein_practice_mech', JSON.stringify({ v: 1, items: Object.fromEntries(PRACTICE.mech.map(it => [it.id, { s: 'ok', n: 1, t: 1 }])) }));"""
+    s = await open_page('mech')
+    try:
+        await s.page.evaluate(every)
+        await s.page.evaluate("async () => { location.hash = '#home'; await new Promise(f => setTimeout(f, 300)); location.hash = '#mech'; await new Promise(f => setTimeout(f, 700)); }")
+        assert await s.page.inner_text('.nc-main .hr-t') == 'ทบทวนแบบฝึกหัด · ผ่านครบทุกระดับแล้ว'
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
 async def test_lecture_card_and_home_badge():
     script = """localStorage.setItem('einstein_practice_mech', JSON.stringify({ v: 1, items: {
         'mech-1-01': { s: 'ok', n: 1, t: 1 }, 'mech-1-02': { s: 'ok-help', n: 2, t: 1 }, 'mech-1-03': { s: 'wrong', n: 1, t: 1 } } }))"""
     s = await open_page('mech', init_script=script)
     try:
         card = await s.page.inner_text('.nextcards a[href="#mech-quiz"]')
-        assert 'แบบฝึกหัด 20 ข้อ · ทำถูกแล้ว 2' in card, card
+        assert 'ทำแบบฝึกหัดต่อ · ถูกแล้ว 2 จาก 20 ข้อ' in card, card
         await s.page.evaluate("() => { location.hash = '#home'; }")
         await s.page.wait_for_timeout(300)
         badge = await s.page.inner_text('a.pick[href="#mech"] .badge')
@@ -689,6 +722,63 @@ async def test_review_trip_comes_back_to_the_question():
         assert not s.errors, s.errors
     finally:
         await s.close()
+
+
+# Labels of one figure, in viewBox units: two labels that share a line (not two stacked lines, whose em boxes
+# touch by design), a label crossing a part's outline, a label outside the picture.
+FIG_CLASH = """(sel) => { const out = [];
+  document.querySelectorAll(sel).forEach(svg => {
+    const vb = svg.viewBox.baseVal, box = svg.getBoundingClientRect(), k = vb.width / box.width;
+    const R = e => { const r = e.getBoundingClientRect(); return { l: r.left * k, r: r.right * k, t: r.top * k, b: r.bottom * k }; };
+    const ov = (a, b) => [Math.min(a.r, b.r) - Math.max(a.l, b.l), Math.min(a.b, b.b) - Math.max(a.t, b.t)];
+    const inside = (a, b) => a.l >= b.l - 1 && a.r <= b.r + 1 && a.t >= b.t - 1 && a.b <= b.b + 1;
+    const texts = [...svg.querySelectorAll('text')], shapes = [...svg.querySelectorAll('rect.box, circle.pt, rect.dash')], sv = R(svg);
+    texts.forEach((t, i) => { const a = R(t);
+      texts.slice(i + 1).forEach(u => { const [x, y] = ov(a, R(u)); if (x > 1 && y > 8) out.push(['text', t.textContent, u.textContent]); });
+      shapes.forEach(s => { const b = R(s), [x, y] = ov(a, b); if (x > 1 && y > 1 && !inside(a, b)) out.push(['shape', t.textContent]); });
+      if (a.l < sv.l - 0.5 || a.r > sv.r + 0.5 || a.t < sv.t - 0.5 || a.b > sv.b + 0.5) out.push(['outside', t.textContent]); });
+  }); return out; }"""
+
+
+async def test_figures_in_questions():
+    """A question that is read from a picture shows it under the question on a 390 px phone: whole, labels apart and
+    near 12 px; its solution draws the directions it assumes; new numbers redraw it with the question's numbers."""
+    for ch in practice_chapters():
+        s = await open_page(ch + '-quiz', viewport=(390, 844))
+        try:
+            ids = await s.page.evaluate("(ch) => PRACTICE[ch].filter(it => it.fig).map(it => [it.id, !!it.solFig])", ch)
+            for iid, has_sol in ids:
+                await s.page.evaluate(NAV, f'#{ch}-quiz?i={iid}')
+                r = await s.page.evaluate("""() => { const svg = document.querySelector('.px-q + .px-fig svg'); if (!svg) return null;
+                    const b = svg.getBoundingClientRect(), fs = parseFloat(getComputedStyle(svg).fontSize) * b.width / svg.viewBox.baseVal.width;
+                    return { l: b.left, r: b.right, vw: innerWidth, sw: document.documentElement.scrollWidth, px: fs,
+                             hidden: svg.getAttribute('aria-hidden') }; }""")
+                assert r, (iid, 'no figure under the question')
+                assert r['l'] >= 0 and r['r'] <= r['vw'] and r['sw'] <= 390, (iid, r)
+                assert r['px'] >= 11, (iid, 'labels at', r['px'])
+                assert r['hidden'] == 'true', iid                    # the question's words carry it for a screen reader
+                clash = await s.page.evaluate(FIG_CLASH, '.px-q + .px-fig svg')
+                assert not clash, (iid, clash)
+                await s.page.click('.px-solbtn'); await s.page.wait_for_selector('.px-solution:not([hidden])')
+                assert await s.page.locator('.px-solution .px-fig svg').count() == (1 if has_sol else 0), iid
+                if has_sol:
+                    clash = await s.page.evaluate(FIG_CLASH, '.px-solution .px-fig svg')
+                    assert not clash, (iid, 'solution', clash)
+                if iid.split('-')[1] == '2':                           # new numbers: the picture follows the question
+                    before = await s.page.inner_html('.px-q + .px-fig')
+                    for _ in range(4):
+                        await s.page.click('.px-newbtn'); await s.page.wait_for_timeout(150)
+                        if await s.page.inner_html('.px-q + .px-fig') != before:
+                            break
+                    # the question as written: typeset, 1.01×10⁵ reads as the digits 1.01 and 105, which no picture shows
+                    nums = await s.page.evaluate("""() => { const N = /\\d+(?:\\.\\d+)?/g, q = __px.current().q.replace(/<[^>]+>/g, ' ').match(N) || [];
+                        const f = [...document.querySelectorAll('.px-q + .px-fig text')].map(t => [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join(''));
+                        return { q, f: f.flatMap(t => t.match(N) || []) }; }""")
+                    missing = [n for n in nums['f'] if n not in nums['q']]
+                    assert not missing, (iid, missing, nums)
+            assert not s.errors, (ch, s.errors)
+        finally:
+            await s.close()
 
 
 async def test_passing_is_said():

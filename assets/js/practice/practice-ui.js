@@ -70,9 +70,13 @@ var PracticeUI = (function () {
   function tset(el, tok) {
     if (tok == null) tok = token;
     if (tok !== token || !el.isConnected) return;
+    holdTex(el);                                   // never the TeX: a bar the size of the formula until it is drawn
+    if (window.noMathJax) { releaseTex(el); return; }
     if (!(window.MathJax && MathJax.typesetPromise)) { setTimeout(function () { tset(el, tok); }, 150); return; }
     mathJob(function () {
-      if (tok === token && el.isConnected) return MathJax.typesetPromise([el]).then(function () { return fitMath(el); });
+      if (tok === token && el.isConnected) {
+        return MathJax.typesetPromise([el]).catch(function () {}).then(function () { releaseTex(el); return fitMath(el); });
+      }
     });
   }
   /* forget MathJax items of a screen we are about to throw away */
@@ -269,7 +273,7 @@ var PracticeUI = (function () {
   function mcqHTML(inst) {
     var order = inst.options.map(function (_, k) { return k; });
     for (var k = order.length - 1; k > 0; k--) { var j = Math.floor(Math.random() * (k + 1)), t = order[k]; order[k] = order[j]; order[j] = t; }
-    return '<div class="qtext px-q" id="pxq">' + inst.q + '</div><div class="px-opts" role="group" aria-labelledby="pxq">' +
+    return '<div class="qtext px-q" id="pxq">' + inst.q + '</div>' + (inst.fig || '') + '<div class="px-opts" role="group" aria-labelledby="pxq">' +
       order.map(function (oi, k) { return '<button class="opt" aria-pressed="false" data-oi="' + oi + '" data-k="' + LETTERS[k] + '"><span class="k">' + LETTERS[k] + '</span> <span>' + inst.options[oi].t + '</span></button>'; }).join('') +
       '</div><div class="px-fb" aria-live="polite"></div>' +
       '<div class="px-actions"><span class="px-gap px-once">ตอบได้ครั้งเดียวต่อรอบ</span><button class="btn btn-primary px-check" disabled>ตรวจคำตอบ</button>' +
@@ -313,7 +317,7 @@ var PracticeUI = (function () {
   /* ── numeric (levels 2–3): unlimited tries, hints, full solution, new numbers on level 2 ── */
   function numHTML(inst, it) {
     var n = inst.hints.length, text = inst.inputMode === 'text', earned = PC.isRight(statusOf(load(cur.m.id), it.id));
-    return '<div class="qtext px-q" id="pxq">' + inst.q + '</div>' +
+    return '<div class="qtext px-q" id="pxq">' + inst.q + '</div>' + (inst.fig || '') +
       '<div class="px-ans"><input class="px-in mono" aria-describedby="pxq" type="text" inputmode="' + (text ? 'text' : 'decimal') + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="คำตอบ' + (inst.unit ? ' (' + esc(inst.unit) + ')' : '') + '">' +
       (inst.unit ? '<span class="px-unit">' + esc(inst.unit) + '</span>' : '') +
       '<button class="btn btn-primary px-check">ตรวจคำตอบ</button></div>' +
@@ -395,7 +399,7 @@ var PracticeUI = (function () {
     q('.px-solbtn').onclick = function () {
       var sol = q('.px-solution');
       if (!sol.hidden) return;
-      sol.innerHTML = '<span class="px-lab">วิธีทำ</span>' + inst.solution;
+      sol.innerHTML = '<span class="px-lab">วิธีทำ</span>' + (inst.solFig || '') + inst.solution;   // where directions are assumed, the solution draws them
       sol.hidden = false;
       q('.px-solbtn').disabled = true;
       if (st.done) { focusTo(q('.px-next'), true); reveal(sol, q('.px-actions')); }

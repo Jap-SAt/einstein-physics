@@ -47,12 +47,12 @@ function simNuclear(host, U) {
   U.group('พารามิเตอร์');
   U.slider({ label: 'ครึ่งชีวิต T½ (เวลาจำลอง)', min: 1, max: 10, step: 0.5, value: 4, fmt: x => x.toFixed(1) + ' s' }, x => { st.T = x; if (mesh) build(); });
   U.seg({ label: 'จำนวนนิวเคลียสเริ่มต้น N₀', value: '10', options: [['5', '125'], ['8', '512'], ['10', '1000'], ['12', '1728']] }, v => { st.side = +v; if (mesh) build(); });
-  U.slider({ label: 'ความเร็วเวลา', min: 0.25, max: 4, step: 0.25, value: 1, fmt: x => '×' + x.toFixed(2) }, x => { st.speed = x; });
+  U.slider({ label: 'ความเร็วเวลา', more: true, min: 0.25, max: 4, step: 0.25, value: 1, fmt: x => '×' + x.toFixed(2) }, x => { st.speed = x; });
   const rbtn = U.html('<button class="btn btn-ghost btn-sm" style="margin-top:4px">↺ เริ่มใหม่</button>'); rbtn.onclick = () => build();
   U.group('จำนวนนิวเคลียสที่เหลือ เทียบกับทฤษฎี');
   const cv = U.html('<canvas class="chart"></canvas>');
-  U.html('<div class="legend"><span><i style="background:#2b8a4e"></i>ผลการจำลอง</span><span><i style="background:#a19d94"></i>N₀(½)^(t/T½)</span></div>');
-  const RO = U.readouts('ค่าขณะนี้', [['t', 'เวลา t'], ['h', 'จำนวนครึ่งชีวิต t/T½'], ['N', 'N ที่เหลือ'], ['p', 'N / N₀'], ['th', 'ทฤษฎี N₀(½)^(t/T½)'], ['lam', 'λ = 0.693/T½'], ['A', 'กัมมันตภาพ A = λN']], [['t', 't'], ['N', 'N'], ['A', 'A']]);
+  U.html('<div class="legend"><span><i style="background:#2b8a4e"></i>ผลการจำลอง</span><span><i style="background:#a19d94"></i>N₀(½)<sup>t/T½</sup></span></div>');
+  const RO = U.readouts('ค่าขณะนี้', [['t', 'เวลา t'], ['N', 'N ที่เหลือ'], ['p', 'N / N₀'], ['A', 'กัมมันตภาพ A = λN'], ['h', 'จำนวนครึ่งชีวิต t/T½', 'more'], ['th', 'ทฤษฎี N₀(½)<sup>t/T½</sup>', 'more'], ['lam', 'λ = 0.693/T½', 'more']], [['t', 't'], ['N', 'N'], ['A', 'A']]);
   U.note('การสลายของแต่ละนิวเคลียสสุ่มทั้งหมด แต่เมื่อมีจำนวนมาก กราฟจะเกาะเส้นทฤษฎี ลองเลือก N₀ = 125 แล้วเทียบกับ 1728 ว่าความผันผวนต่างกันแค่ไหน');
 
   function refresh() {

@@ -1,5 +1,6 @@
 /* ════════════════ modules ════════════════
    group: 'matter' = การเคลื่อนที่ ความร้อน คลื่น · 'field' = ไฟฟ้าและแม่เหล็ก · 'modern' = ฟิสิกส์ยุคใหม่ (อะตอมและนิวเคลียส)
+   can: what the chapter's exercises ask, named at the chapter's end ("ตอนนี้แก้ได้แล้ว")
    acc / soft: CSS variables for the chapter accent colour (light + dark themes in style.css) */
 const ICONS = {
   mech: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 20c2.5-11 8-15 13-9.5 1.6 1.8 3 4.7 5 9.5" stroke-dasharray="2.2 2.4"/><circle cx="9.6" cy="8.4" r="1.9" fill="currentColor" stroke="none"/><path d="M2 20.5h20" stroke-opacity=".35"/></svg>',
@@ -13,15 +14,15 @@ const ICONS = {
   nuclear: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="10" cy="10" r="3"/><circle cx="14.5" cy="10.5" r="3" fill-opacity=".45"/><circle cx="12" cy="14.5" r="3" fill-opacity=".7"/><circle cx="9" cy="14" r="3" fill-opacity=".35"/></svg>'
 };
 const MODS = [
-  { id: 'mech', no: '01', group: 'matter', short: 'กลศาสตร์', en: 'The Foundation & Mechanics', title: 'รากฐานและกลศาสตร์', sub: 'หน่วยและเวกเตอร์ · โพรเจกไทล์ · กฎของนิวตัน · พลังงาน · วงโคจร', acc: 'var(--a5)', soft: 'var(--a5s)' },
-  { id: 'thermo', no: '02', group: 'matter', short: 'อุณหพลศาสตร์', en: 'Matter & Thermodynamics', title: 'สสารและอุณหพลศาสตร์', sub: 'แบบจำลองอนุภาค · ความร้อน · ทฤษฎีจลน์ของแก๊ส · กฎอุณหพลศาสตร์', acc: 'var(--a6)', soft: 'var(--a6s)' },
-  { id: 'waves', no: '03', group: 'matter', short: 'คลื่นและแสง', en: 'Waves & Optics', title: 'คลื่นและทัศนศาสตร์', sub: 'สมบัติคลื่น · การแทรกสอด · การหักเห · สลิตคู่ · เลนส์', acc: 'var(--a7)', soft: 'var(--a7s)' },
-  { id: 'estat', no: '04', group: 'field', short: 'ไฟฟ้าสถิต', en: 'Electrostatics', title: 'ไฟฟ้าสถิต', sub: 'ประจุ · กฎของคูลอมบ์ · สนามและศักย์ · ตัวเก็บประจุ', acc: 'var(--a8)', soft: 'var(--a8s)' },
-  { id: 'circuit', no: '05', group: 'field', short: 'ไฟฟ้ากระแส', en: 'Current Electricity', title: 'ไฟฟ้ากระแสและวงจร', sub: 'กระแส · กฎของโอห์ม · อนุกรมและขนาน · เคอร์ชอฟฟ์ · วงจร RC', acc: 'var(--a9)', soft: 'var(--a9s)' },
-  { id: 'particle', no: '06', group: 'field', short: 'อนุภาค', en: 'Charged Particles', title: 'อนุภาคในสนามแม่เหล็ก', sub: 'แรงลอเรนซ์ · วงกลม · เกลียว · ตัวเลือกความเร็ว', acc: 'var(--a1)', soft: 'var(--a1s)' },
-  { id: 'em', no: '07', group: 'field', short: 'คลื่น EM', en: 'Electromagnetic Waves', title: 'คลื่นแม่เหล็กไฟฟ้า', sub: 'การเกิดคลื่น · สเปกตรัม · โพลาไรเซชัน', acc: 'var(--a2)', soft: 'var(--a2s)' },
-  { id: 'atom', no: '08', group: 'modern', short: 'อะตอม', en: 'Atomic Physics', title: 'ฟิสิกส์อะตอม', sub: 'แบบจำลองโบร์ · สเปกตรัมไฮโดรเจน · โฟโตอิเล็กทริก', acc: 'var(--a3)', soft: 'var(--a3s)' },
-  { id: 'nuclear', no: '09', group: 'modern', short: 'นิวเคลียร์', en: 'Nuclear Physics', title: 'ฟิสิกส์นิวเคลียร์', sub: 'กัมมันตภาพรังสี · ครึ่งชีวิต · พลังงานยึดเหนี่ยว', acc: 'var(--a4)', soft: 'var(--a4s)' }
+  { id: 'mech', no: '01', group: 'matter', short: 'กลศาสตร์', en: 'The Foundation & Mechanics', title: 'รากฐานและกลศาสตร์', sub: 'หน่วยและเวกเตอร์ · โพรเจกไทล์ · กฎของนิวตัน · พลังงาน · วงโคจร', can: 'ก้อนหินที่ขว้างจากหน้าผา กล่องที่ลากด้วยเชือกบนพื้นฝืด การชนแล้วติดกัน และคาบโคจรของสถานีอวกาศ', acc: 'var(--a5)', soft: 'var(--a5s)' },
+  { id: 'thermo', no: '02', group: 'matter', short: 'อุณหพลศาสตร์', en: 'Matter & Thermodynamics', title: 'สสารและอุณหพลศาสตร์', sub: 'แบบจำลองอนุภาค · ความร้อน · ทฤษฎีจลน์ของแก๊ส · กฎอุณหพลศาสตร์', can: 'ฟองอากาศที่ลอยจากก้นทะเลสาบ น้ำแข็งที่ละลายในชา แก๊สในกระบอกสูบ และเครื่องยนต์ความร้อน', acc: 'var(--a6)', soft: 'var(--a6s)' },
+  { id: 'waves', no: '03', group: 'matter', short: 'คลื่นและแสง', en: 'Waves & Optics', title: 'คลื่นและทัศนศาสตร์', sub: 'สมบัติคลื่น · การแทรกสอด · การหักเห · สลิตคู่ · เลนส์', can: 'ความตึงของสายกีตาร์ เสียงจากลำโพงสองตัว สลิตคู่ที่จุ่มในน้ำ และภาพคลื่นที่ฉายผ่านเลนส์', acc: 'var(--a7)', soft: 'var(--a7s)' },
+  { id: 'estat', no: '04', group: 'field', short: 'ไฟฟ้าสถิต', en: 'Electrostatics', title: 'ไฟฟ้าสถิต', sub: 'ประจุ · กฎของคูลอมบ์ · สนามและศักย์ · ตัวเก็บประจุ', can: 'ทรงกลมที่แตะกันแล้วแยก จุดที่สนามจากสองประจุหักล้างกัน ตัวเก็บประจุต่อผสม และหยดน้ำมันของมิลลิแกน', acc: 'var(--a8)', soft: 'var(--a8s)' },
+  { id: 'circuit', no: '05', group: 'field', short: 'ไฟฟ้ากระแส', en: 'Current Electricity', title: 'ไฟฟ้ากระแสและวงจร', sub: 'กระแส · กฎของโอห์ม · อนุกรมและขนาน · เคอร์ชอฟฟ์ · วงจร RC', can: 'วงจรผสมที่แบตเตอรี่มีความต้านทานภายใน วงจรสองแหล่งจ่าย การชาร์จตัวเก็บประจุ และการชาร์จรถยนต์ไฟฟ้า', acc: 'var(--a9)', soft: 'var(--a9s)' },
+  { id: 'particle', no: '06', group: 'field', short: 'อนุภาค', en: 'Charged Particles', title: 'อนุภาคในสนามแม่เหล็ก', sub: 'แรงลอเรนซ์ · วงกลม · เกลียว · ตัวเลือกความเร็ว', can: 'ทิศและรัศมีที่ประจุเลี้ยว ระยะพิตช์ของเกลียว ตัวเลือกความเร็ว และการแยกไอโซโทปของนีออน', acc: 'var(--a1)', soft: 'var(--a1s)' },
+  { id: 'em', no: '07', group: 'field', short: 'คลื่น EM', en: 'Electromagnetic Waves', title: 'คลื่นแม่เหล็กไฟฟ้า', sub: 'การเกิดคลื่น · สเปกตรัม · โพลาไรเซชัน', can: 'แสงที่ผ่านแผ่นโพลารอยด์หลายแผ่น จำนวนโฟตอนจากปากกาเลเซอร์ และคลื่นวิทยุจากสถานี FM', acc: 'var(--a2)', soft: 'var(--a2s)' },
+  { id: 'atom', no: '08', group: 'modern', short: 'อะตอม', en: 'Atomic Physics', title: 'ฟิสิกส์อะตอม', sub: 'แบบจำลองโบร์ · สเปกตรัมไฮโดรเจน · โฟโตอิเล็กทริก', can: 'โฟตอนที่ไฮโดรเจนดูดกลืนและปล่อย อิเล็กตรอนที่แสงตีหลุดจากโลหะ และความยาวคลื่นของอิเล็กตรอน', acc: 'var(--a3)', soft: 'var(--a3s)' },
+  { id: 'nuclear', no: '09', group: 'modern', short: 'นิวเคลียร์', en: 'Nuclear Physics', title: 'ฟิสิกส์นิวเคลียร์', sub: 'กัมมันตภาพรังสี · ครึ่งชีวิต · พลังงานยึดเหนี่ยว', can: 'อายุของหินจากยูเรเนียมที่เหลือ พลังงานจากฟิชชันและฟิวชัน และสารรังสีที่ใช้ถ่ายภาพทางการแพทย์', acc: 'var(--a4)', soft: 'var(--a4s)' }
 ];
 const GROUPS = [
   { id: 'matter', title: 'การเคลื่อนที่ ความร้อน และคลื่น', en: 'Motion, Heat & Waves' },

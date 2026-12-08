@@ -47,6 +47,153 @@
   /* em-2-07: ร้อยละที่ผ่าน; ตัด 19–35% เพราะคำตอบผิดสองแบบชนกันหรือชนคำตอบใกล้ 25% (θ = 45°) */
   var PCTS = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46];
 
+  /* ── รูปประกอบโจทย์ (PracticeFig): วาดจากตัวเลขชุดเดียวกับคำถาม สิ่งที่ให้มาเป็นสีหมึก สิ่งที่ถามเป็นสีเน้นพร้อม "?"
+     แผ่นโพลารอยด์ เสาอากาศ และคลื่น วาดแบบเดียวกับรูปในบทเรียน รูปในวิธีทำให้ความกว้างของลำแสงเป็นสัดส่วนกับความเข้ม ── */
+  var PF = PracticeFig;
+  function sup(p) { return String(p).replace(/-/g, '⁻').replace(/\d/g, function (d) { return '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]; }); }
+  /* เส้นยาว 2h ผ่าน (x, y) เอียง a องศาจากแนวดิ่ง ยอดเอียงไปทางซ้าย (แบบรูปในบทเรียน) */
+  function tilt(f, x, y, a, h, cls, w) { f.line([[x - sin(a) * h, y - cos(a) * h], [x + sin(a) * h, y + cos(a) * h]], cls, w); }
+  /* แผ่นโพลารอยด์มองเฉียงที่ x แกนของแผ่นเอียง a องศาจากแนวดิ่ง */
+  function polaroid(f, x, a, cls) {
+    f.add('<ellipse cx="' + x + '" cy="90" rx="16" ry="44" class="box"/>');
+    tilt(f, x, 90, a, Math.min(30, 20 / Math.max(Math.abs(sin(a)), 0.01)), cls, 2.4);
+  }
+  /* แสงผ่านแผ่นโพลารอยด์ทีละแผ่นจากซ้ายไปขวา
+     plates[i] = [x, มุมของแกนจากแนวดิ่ง, ชื่อแผ่น, คำอธิบาย, 'acc' เมื่อสิ่งที่ถามอยู่ที่แผ่นนี้, ตัวคูณความเข้มที่แผ่นนี้ (วิธีทำ)]
+     cols[i] = ช่วงก่อนแผ่นแรก ระหว่างแผ่น และหลังแผ่นสุดท้าย: [ทิศของสนามไฟฟ้า ('u' ไม่โพลาไรซ์ หรือมุมจากแนวดิ่ง), บรรทัดบน, บรรทัดล่าง, class]
+     beams = ความกว้างของลำแสงแต่ละช่วง (รูปในวิธีทำ: ตัวคูณอยู่ใต้แผ่น ความเข้มอยู่ใต้ลำแสงถัดลงไป)
+     รูปโจทย์ไม่บอกว่าแสงเหลือเท่าใด จึงวาดเพียงลูกศรบอกทางแสง */
+  function polarFig(plates, cols, beams) {
+    var f = PF.make(), xs = [12].concat(plates.map(function (p) { return p[0]; }), [336]), y = beams ? 178 : 156;
+    if (beams) beams.forEach(function (w, i) {
+      f.add('<rect x="' + xs[i] + '" y="' + (90 - w / 2) + '" width="' + (xs[i + 1] - xs[i]) + '" height="' + w + '" class="beam"/>');
+    });
+    else f.arrow(12, 90, 336, 90, 'guide2', 1.2);
+    plates.forEach(function (p) {
+      polaroid(f, p[0], p[1], p[4] || 'comp');
+      f.text(p[0], 14, p[2], 'middle', 'lab');
+      if (p[3]) f.text(p[0], 32, p[3], 'middle', p[4] ? 'accl' : '');
+      if (p[5]) f.text(p[0], 154, p[5]);
+    });
+    cols.forEach(function (c, i) {
+      var x = (xs[i] + xs[i + 1]) / 2;
+      if (c[0] === 'u') [0, 30, 60, 90, 120, 150].forEach(function (a) { tilt(f, x, 90, a, 10, 'comp', 1.4); });
+      else if (c[0] != null) tilt(f, x, 90, c[0], 13, 'comp', 1.8);
+      if (c[1]) f.text(x, y, c[1], 'middle', c[3] || '');
+      if (c[2]) f.text(x, y + 20, c[2], 'middle', c[3] || '');
+    });
+    return f.svg(0, -4, 345, y + 30);
+  }
+  /* 2-04: แสงไม่โพลาไรซ์ผ่านสองแผ่น; วิธีทำบอกความเข้มหลังแต่ละแผ่น */
+  function figTwo(v, sol) {
+    var plates = [[120, 0, 'แผ่นแรก', '', '', sol && '× ½'], [230, v.th, 'แผ่นที่สอง', 'แกนทำมุม ' + v.th + '°', '', sol && '× cos² ' + v.th + '°']];
+    if (!sol) return polarFig(plates, [['u', v.I0 + ' W/m²', 'ไม่โพลาไรซ์'], [null], [null, '? W/m²', '', 'accl']]);
+    var c2 = cos(v.th) * cos(v.th), I1 = v.I0 / 2;
+    return polarFig(plates, [['u', v.I0 + ' W/m²', 'ไม่โพลาไรซ์'], [0, tex(I1) + ' W/m²'], [v.th, '≈ ' + tex(I1 * c2) + ' W/m²', '', 'accl']],
+      [24, 12, Math.max(12 * c2, 1.5)]);
+  }
+  /* 2-07: ถามมุมระหว่างแกน จึงวาดแผ่นที่สองเอียง 45° พอให้เห็นว่าเป็นมุม ไม่ใช่มุมจริง */
+  function figTwoAngle(v) {
+    return polarFig([[120, 0, 'แผ่นแรก'], [230, 45, 'แผ่นที่สอง', 'มุมระหว่างแกน = ?', 'acc']],
+      [['u', 'I_0', 'ไม่โพลาไรซ์'], [null], [null, v.p + '% ของ I_0']]);
+  }
+  /* 3-01: สอดแผ่น B ระหว่าง A กับ C ที่แกนตั้งฉากกัน; วิธีทำบอกความเข้มทีละแผ่น */
+  function figThree(sol) {
+    var plates = [[96, 0, 'A', 'แนวดิ่ง', '', sol && '× ½'], [172, 30, 'B', '30° จาก A', '', sol && '× cos² 30°'], [252, 90, 'C', 'แนวระดับ', '', sol && '× cos² 60°']];
+    if (!sol) return polarFig(plates, [['u', '600 W/m²', 'ไม่โพลาไรซ์'], [null], [null], [null, 'E_0 = ?', '', 'accl']]);
+    return polarFig(plates, [['u', '600 W/m²', 'ไม่โพลาไรซ์'], [0, '300 W/m²'], [30, '225 W/m²'], [90, '56.25 W/m²', '', 'accl']], [24, 12, 9, 2.25]);
+  }
+  /* 3-06: แสงโพลาไรซ์แนวดิ่งผ่านแผ่นที่แกนเอียง 40° */
+  function figTilted() {
+    return polarFig([[180, 40, 'แผ่นโพลารอยด์', '40° จากแนวดิ่ง']], [[0, 'E_0 = 900 V/m', 'สั่นแนวดิ่ง'], [null, 'B_0 = ?', '', 'accl']]);
+  }
+  /* 3-06 วิธีทำ: มองตามทางแสง แผ่นปล่อยผ่านเฉพาะส่วนของสนามไฟฟ้าที่ขนานกับแกน */
+  function figProject() {
+    var f = PF.make(), ox = 196, oy = 176, L = 124, ux = -sin(40), uy = -cos(40), p = L * cos(40);
+    f.line([[ox - ux * 36, oy - uy * 36], [ox + ux * 150, oy + uy * 150]], 'guide dash', 1.2);
+    f.line([[ox + ux * p, oy + uy * p], [ox, oy - L]], 'guide dash', 1.2);
+    f.vec(ox, oy, 0, -L, '', 'comp', 2.4).vec(ox, oy, ux * p, uy * p, '', 'acc', 2.6);
+    f.angle(ox, oy, 36, 90, 130, '40°', 178, 131, 'middle');
+    f.text(ox + ux * 150 - 4, oy + uy * 150 - 5, 'แกนของแผ่น', 'end', 'lab');
+    f.text(ox + 8, oy - L + 6, 'E_0 = 900 V/m', 'start').text(152, 66, 'ถูกกั้น', 'end', 'lab');
+    f.text(150, 146, 'E_0 cos 40°', 'end', 'accl').text(150, 164, '= 689.4 V/m', 'end', 'accl');
+    f.text(336, 200, 'มองตามทางแสง', 'end', 'lab');
+    return f.svg(0, 30, 345, 184);
+  }
+  /* เสาอากาศที่ x บนพื้นระดับ g แบบรูปในบทเรียน; e = อิเล็กตรอนบนเสาสั่นขึ้นลง */
+  function mast(f, x, g, e) {
+    f.line([[x, g], [x, g - 96]], 'guide2', 4);
+    if (e) f.charge(x, g - 70, 7, '−').arrow(x + 13, g - 80, x + 13, g - 60, 'comp', 1.4).arrow(x + 13, g - 60, x + 13, g - 80, 'comp', 1.4);
+  }
+  /* 2-06: สัญญาณวิทยุไปและกลับระหว่างโลกกับยานบนดาวอังคาร (ไม่ตามมาตราส่วน) */
+  function figMars(v) {
+    var f = PF.make(), y = 90;
+    f.circle(52, y, 20, 'box').circle(296, y, 11, 'box');
+    f.arrow(80, y - 12, 280, y - 12, 'comp', 2).arrow(280, y + 12, 80, y + 12, 'comp', 2);
+    f.text(176, y - 22, 'คำสั่ง').text(176, y + 36, 'สัญญาณตอบกลับ');
+    f.text(52, y + 36, 'โลก').text(296, y + 36, 'ดาวอังคาร');
+    f.dim(52, 146, 296, 146, v.d.toFixed(2) + ' × 10' + sup(11) + ' m', 174, 166);
+    f.text(176, 36, 'เวลาที่รอ = ?', 'middle', 'accl');
+    return f.svg(0, 16, 345, 160);
+  }
+  /* 3-03: คลื่นจากเสาส่งมาถึงแผงที่หันหน้ารับคลื่นตรง ๆ */
+  function figPanel() {
+    var f = PF.make(), g = 160;
+    f.line([[16, g], [336, g]], '', 1.6);
+    mast(f, 44, g);
+    [34, 54, 74].forEach(function (r) { f.angle(44, 70, r, -40, 40, '', 0, 0, '', 'guide dash'); });
+    f.arrow(130, 104, 244, 104, 'comp', 2.4).text(187, 92, 'B_0 = 50 nT').text(187, 130, 'กำลังที่แผงรับ = ?', 'middle', 'accl');
+    f.add('<path d="M256 52L278 40V140L256 152Z" class="box"/>');
+    f.line([[267, 147], [267, g]], '', 2);
+    f.text(286, 84, 'แผง', 'start', 'lab').text(286, 104, '0.80 m²', 'start');
+    return f.svg(0, 20, 345, 152);
+  }
+  /* 3-04: คลื่นเคลื่อนที่ผ่านจุด P วาดสนามไฟฟ้าตามแนวทางคลื่นขณะ t = 0 ซึ่ง P อยู่ที่ยอด */
+  function figAtP() {
+    var f = PF.make(), y = 100, A = 40, lam = 120, xP = 110, d = '';
+    for (var x = 24; x <= 316; x += 4) d += (d ? 'L' : 'M') + x + ' ' + (y - A * Math.cos(2 * Math.PI * (x - xP) / lam)).toFixed(1);
+    f.arrow(16, y, 336, y, 'guide2', 1.2).text(336, y - 8, 'ทิศของคลื่น', 'end', 'lab');
+    f.path(d, 'comp', 2);
+    f.vec(xP, y, 0, -A + 3, '', 'comp', 2.2).dot(xP, y, 'P', 0, 20);
+    f.line([[xP, 60], [xP, 36]], 'guide dash', 1).line([[xP + lam, 60], [xP + lam, 36]], 'guide dash', 1);
+    f.dim(xP, 44, xP + lam, 44, 'λ = ?', xP + lam / 2, 36, 'middle', true);
+    f.text(24, 170, 't = 0: สนามไฟฟ้าที่ P สูงสุด', 'start');
+    f.text(24, 190, 'สนามแม่เหล็กที่ P เป็นศูนย์ครั้งแรก: t = 0.625 ns', 'start');
+    return f.svg(0, 18, 345, 180);
+  }
+  /* 3-04 วิธีทำ: สนามที่ P ตามเวลา E และ B เฟสตรงกัน จึงเป็นศูนย์พร้อมกันเมื่อผ่านไป T/4 */
+  function figPhase() {
+    var f = PF.make(), ox = 40, y = 104, k = 100, T = 2.5, dE = '', dB = '';
+    for (var t = 0; t <= 2.8001; t += 0.04) {
+      var x = (ox + k * t).toFixed(1), c = Math.cos(2 * Math.PI * t / T);
+      dE += (dE ? 'L' : 'M') + x + ' ' + (y - 50 * c).toFixed(1);
+      dB += (dB ? 'L' : 'M') + x + ' ' + (y - 28 * c).toFixed(1);
+    }
+    var xq = ox + k * T / 4, xT = ox + k * T;
+    f.line([[ox, 36], [ox, 176]], 'guide dash', 1).line([[xq, 36], [xq, y]], 'guide dash', 1).line([[xT, y], [xT, 176]], 'guide dash', 1);
+    f.arrow(ox, y, 336, y, 'guide2', 1.2).text(336, y - 8, 't', 'end');
+    f.path(dE, 'comp', 2).path(dB, 'acc', 2);
+    f.text(ox - 8, y - 46, 'E', 'end').text(ox - 8, y - 24, 'B', 'end', 'accl');
+    f.dot(xq, y);
+    f.text(xq + 8, y - 10, 'เป็นศูนย์พร้อมกัน', 'start');
+    f.dim(ox, 44, xq, 44, 'T/4 = 0.625 ns', xq + 8, 48, 'start');
+    f.dim(ox, 168, xT, 168, 'T = 2.5 ns', (ox + xT) / 2, 188);
+    return f.svg(0, 22, 345, 176);
+  }
+  /* 3-05: อิเล็กตรอนในเสาอากาศสั่น คลื่นเดินทางไปถึงบ้าน (ไม่ตามมาตราส่วน) */
+  function figFM() {
+    var f = PF.make(), g = 150, y = 120, d = '';
+    for (var x = 64; x <= 268; x += 2) d += (d ? 'L' : 'M') + x + ' ' + (y - 9 * Math.sin(2 * Math.PI * (x - 64) / 25.5)).toFixed(1);
+    f.line([[16, g], [336, g]], '', 1.6);
+    mast(f, 44, g, true);
+    f.arrow(60, y, 276, y, 'guide2', 1.1).path(d, 'comp', 1.6);
+    f.add('<path d="M280 150V122L296 106L312 122V150Z" class="box"/>');
+    f.text(296, 96, 'บ้าน', 'middle', 'lab');
+    f.text(66, 64, '91.5 MHz', 'start').text(66, 86, 'สั่นกี่รอบ = ?', 'start', 'accl');
+    f.dim(44, 168, 296, 168, '36.0 km', 170, 188);
+    return f.svg(0, 36, 345, 160);
+  }
+
   PRACTICE.em = [
 
   /* ─────────────── ระดับ 1 · เข้าใจแนวคิด ─────────────── */
@@ -203,6 +350,8 @@
 
   { id: 'em-2-04', level: 2, type: 'num', topic: 's4', unit: 'W/m²', range: [11, 540],
     gen: function (rng) { return { I0: pick(rng, 200, 1200, 20), th: ANGLES[pick(rng, 0, ANGLES.length - 1, 1)] }; },
+    fig: function (v) { return figTwo(v); },
+    solFig: function (v) { return figTwo(v, true); },
     q: function (v) {
       return 'แสงไม่โพลาไรซ์ความเข้ม ' + n(v.I0) + ' W/m² ส่องผ่านแผ่นโพลารอยด์ 2 แผ่นที่วางซ้อนกัน โดยแกนของสองแผ่นทำมุมกัน ' + n(v.th + '°') +
         ' ความเข้มของแสงที่ผ่านแผ่นที่สองออกมาเป็นกี่ W/m²';
@@ -252,6 +401,7 @@
 
   { id: 'em-2-06', level: 2, type: 'num', topic: 's1', unit: 'นาที', range: [6, 45],
     gen: function (rng) { return { d: pick(rng, 0.55, 4.00, 0.05) }; },
+    fig: function (v) { return figMars(v); },
     q: function (v) {
       return 'ขณะหนึ่งดาวอังคารอยู่ห่างจากโลก ' + sx(v.d.toFixed(2), 11) + ' m ทีมควบคุมบนโลกส่งคำสั่งทางคลื่นวิทยุไปยังยานสำรวจบนดาวอังคาร และยานส่งสัญญาณตอบกลับทันทีที่ได้รับ ทีมต้องรอนานกี่นาทีนับจากที่ส่งจนได้รับสัญญาณตอบกลับ (' + K_C + ' ระหว่างทางเป็นอวกาศซึ่งเกือบเป็นสุญญากาศ)';
     },
@@ -276,6 +426,7 @@
 
   { id: 'em-2-07', level: 2, type: 'num', topic: 's4', unit: '°', range: [16, 72],
     gen: function (rng) { return { p: PCTS[pick(rng, 0, PCTS.length - 1, 1)] }; },
+    fig: function (v) { return figTwoAngle(v); },
     q: function (v) {
       return 'แสงไม่โพลาไรซ์ส่องผ่านแผ่นโพลารอยด์ 2 แผ่นที่วางซ้อนกัน ความเข้มของแสงที่ผ่านแผ่นที่สองออกมาเป็น ' + n(v.p + '%') +
         ' ของความเข้มที่ตกกระทบแผ่นแรก แกนของสองแผ่นทำมุมกันกี่องศา (ตอบมุมระหว่าง 0° ถึง 90°)';
@@ -303,6 +454,7 @@
   (function () {
     var I0 = 600, I1 = I0 / 2, I2 = I1 * cos(30) * cos(30), I3 = I2 * cos(60) * cos(60), ans = Math.sqrt(2 * I3 / CE);
     return { id: 'em-3-01', level: 3, type: 'num', topics: ['s4', 's5'], unit: 'V/m',
+      fig: figThree(), solFig: figThree(true),
       q: String.raw`แผ่นโพลารอยด์ A และ C วางซ้อนกันโดยแกนตั้งฉากกัน (A แกนแนวดิ่ง C แกนแนวระดับ) แสงไม่โพลาไรซ์ความเข้ม 600 W/m² ส่องผ่าน A แล้ว C จึงไม่มีแสงผ่านออกมาเลย ต่อมาสอดแผ่น B เข้าไประหว่าง A กับ C โดยแกนของ B ทำมุม 30° กับแกนของ A แสงที่ผ่าน C ออกมามีแอมพลิจูดของสนามไฟฟ้ากี่ V/m (` + K_CE + ')',
       answer: ans,
       mistakes: [
@@ -351,6 +503,7 @@
   (function () {
     var B0 = 50e-9, E0 = C * B0, I = 0.5 * CE * E0 * E0, A = 0.80, P = I * A, ans = P * 1e3;
     return { id: 'em-3-03', level: 3, type: 'num', topics: ['s2', 's5'], unit: 'mW',
+      fig: figPanel(),
       q: String.raw`ใกล้สถานีส่งวิทยุแห่งหนึ่ง เครื่องวัดพบว่าคลื่นวิทยุมีแอมพลิจูดของสนามแม่เหล็ก 50 nT แผงรับสัญญาณพื้นที่ 0.80 m² หันหน้ารับคลื่นตรง ๆ (ระนาบของแผงตั้งฉากกับทิศของคลื่น) แผงนี้ได้รับกำลังจากคลื่นกี่มิลลิวัตต์ (mW) (\(1\ \text{nT} = 10^{-9}\ \text{T}\), ` + K_CE + ')',
       answer: ans,
       mistakes: [
@@ -375,6 +528,7 @@
   (function () {
     var t = 0.625e-9, T = 4 * t, fq = 1 / T, ans = C * T * 100;
     return { id: 'em-3-04', level: 3, type: 'num', topics: ['s2', 's3'], unit: 'cm',
+      fig: figAtP(), solFig: figPhase(),
       q: String.raw`คลื่นแม่เหล็กไฟฟ้าความถี่เดียวเคลื่อนที่ผ่านจุด P ในสุญญากาศ ที่เวลา \(t = 0\) สนาม<b>ไฟฟ้า</b>ที่ P มีค่าสูงสุด เครื่องวัดพบว่าหลังจากนั้นสนาม<b>แม่เหล็ก</b>ที่ P เป็นศูนย์ครั้งแรกที่ \(t = 0.625\ \text{ns}\) คลื่นนี้มีความยาวคลื่นกี่เซนติเมตร (` + K_C + String.raw`, \(1\ \text{ns} = 10^{-9}\ \text{s}\))`,
       answer: ans,
       mistakes: [
@@ -398,6 +552,7 @@
   (function () {
     var fq = 91.5e6, d = 36.0e3, t = d / C, ans = fq * t;
     return { id: 'em-3-05', level: 3, type: 'num', topics: ['s1', 's3'], unit: 'รอบ',
+      fig: figFM(),
       q: String.raw`อิเล็กตรอนในเสาอากาศของสถานีวิทยุ FM สั่นขึ้นลงด้วยความถี่ 91.5 MHz จึงแผ่คลื่นวิทยุความถี่เดียวกันนี้ออกมา บ้านหลังหนึ่งอยู่ห่างจากสถานี 36.0 km ระหว่างที่ยอดคลื่นยอดหนึ่งเดินทางจากเสาอากาศไปถึงบ้านหลังนั้น อิเล็กตรอนในเสาอากาศสั่นครบกี่รอบ (` + K_C + ')',
       answer: ans,
       mistakes: [
@@ -421,6 +576,7 @@
   (function () {
     var E0 = 900, th = 40, E1 = E0 * cos(th), B1 = E1 / C, ans = B1 * 1e6;
     return { id: 'em-3-06', level: 3, type: 'num', topics: ['s2', 's4', 's5'], unit: 'µT',
+      fig: figTilted(), solFig: figProject(),
       q: String.raw`แสงโพลาไรซ์ที่สนามไฟฟ้าสั่นในแนวดิ่ง มีแอมพลิจูดของสนามไฟฟ้า 900 V/m ส่องผ่านแผ่นโพลารอยด์ที่แกนทำมุม 40° กับแนวดิ่ง แสงที่ผ่านออกมามีแอมพลิจูดของสนามแม่เหล็กกี่ไมโครเทสลา (µT) (` + K_C + ')',
       answer: ans,
       mistakes: [

@@ -69,6 +69,197 @@
   /* estat-2-07: พลังงานสะสม (µJ) ของ C₁, C₂ ต่ออนุกรม */
   function seriesC(v) { return v.C1 * v.C2 / (v.C1 + v.C2); }
 
+  /* ── รูปประกอบโจทย์ (PracticeFig): วาดจากตัวเลขชุดเดียวกับคำถาม สิ่งที่ให้มาเป็นสีหมึก สิ่งที่ถามเป็นสีเน้นพร้อม "?"
+     ประจุสีตามบทเรียน: บวกสีแดง ลบสีน้ำเงิน เป็นกลางหรือยังไม่รู้เป็นวงโปร่ง ── */
+  var PF = PracticeFig;
+  function sup(p) { return String(p).replace(/-/g, '⁻').replace(/\d/g, function (d) { return '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]; }); }
+  function axisX(f, y) { f.arrow(18, y, 334, y, 'guide2', 1.2); f.text(334, y + 20, 'x', 'end'); }
+  /* two balls brought together: an arc over their tops with a head at each end, named above */
+  function touch(f, x1, x2, y, label) {
+    var mx = (x1 + x2) / 2, h = 30, a = Math.atan2(h, mx - x1), c = Math.cos(a) * 10, d = Math.sin(a) * 10;
+    f.path('M' + x1 + ' ' + y + 'Q' + mx + ' ' + (y - h) + ' ' + x2 + ' ' + y, 'guide2', 1.2);
+    f.arrow(x1 + c, y - d, x1, y, 'guide2', 1.2).arrow(x2 - c, y - d, x2, y, 'guide2', 1.2);
+    f.text(mx, y - h / 2 - 8, label);
+  }
+  /* a ball on an insulating stand */
+  function stand(f, x, y, r, sign) {
+    f.add('<rect x="' + (x - 3) + '" y="' + (y + r) + '" width="6" height="' + (y + 54 - y - r) + '" class="rod"/>');
+    f.line([[x - 18, y + 54], [x + 18, y + 54]], '', 2);
+    f.charge(x, y, r, sign);
+  }
+
+  /* 2-01: ทรงกลม A, B, C บนขาฉนวน แตะกันทีละคู่ */
+  function figTouch(v) {
+    var f = PF.make(), y = 84, R = 18, xs = [72, 174, 276];
+    var vals = ['A: ' + sg(v.a, 1) + ' µC', 'B: ' + sg(-v.b, 1) + ' µC', 'C: เป็นกลาง'], signs = ['+', '−', ''];
+    xs.forEach(function (x, i) { stand(f, x, y, R, signs[i]); f.text(x, y + 76, vals[i]); });
+    touch(f, xs[0] + 8, xs[1] - 8, y - R - 2, 'แตะครั้งแรก');
+    touch(f, xs[1] + 8, xs[2] - 8, y - R - 2, 'แตะครั้งที่สอง');
+    f.text(xs[2], y + 96, 'ประจุสุดท้าย = ?', 'middle', 'accl');
+    return f.svg(0, 22, 345, 166);
+  }
+  /* 2-02: ประจุสามตัวบนแกน x (ระยะตามจริง เว้นแต่ประจุจะชิดกันจนป้ายทับ) วิธีทำวาดแรงดูดสองแรงบน q₂ ยาวตามขนาด */
+  function figLine(v, sol) {
+    var f = PF.make(), y = 104, x1 = 52, x3 = 296, fr = Math.min(0.72, Math.max(0.28, v.r1 / (v.r1 + v.r2))), x2 = x1 + (x3 - x1) * fr;
+    axisX(f, y);
+    [[x1, '+', 'q_1', sg(v.A, 1), '0'], [x2, '−', 'q_2', sg(-v.B, 1), v.r1 + ' cm'], [x3, '+', 'q_3', sg(v.C, 1), (v.r1 + v.r2) + ' cm']].forEach(function (c) {
+      f.charge(c[0], y, 12, c[1]);
+      f.text(c[0], 46, c[2], 'middle', 'lab').text(c[0], 66, c[3] + ' µC').text(c[0], 134, c[4]);
+    });
+    if (sol) {
+      var r = lineForce(v), big = Math.max(r.F1, r.F3), L1 = Math.max(12, 36 * r.F1 / big), L3 = Math.max(12, 36 * r.F3 / big);
+      f.arrow(x2 - 13, y, x2 - 13 - L1, y, 'acc', 2.2).arrow(x2 + 13, y, x2 + 13 + L3, y, 'acc', 2.2);
+      f.text(x2 - 13 - L1 / 2, y - 10, 'F_1', 'middle', 'accl').text(x2 + 13 + L3 / 2, y - 10, 'F_3', 'middle', 'accl');
+    } else f.text(x2, 160, 'แรงลัพธ์บน q_2 = ?', 'middle', 'accl');
+    return f.svg(0, 28, 345, sol ? 116 : 140);
+  }
+  /* 2-03: ประจุชนิดเดียวกันสองตัว วิธีทำวาดจุด P ที่สนามหักล้างกัน (ตำแหน่งจริง) และสนามสองตัวที่ชี้สวนกัน */
+  function figZero(v, sol) {
+    var f = PF.make(), y = 100, x1 = 56, x2 = 290, sgn = v.s ? -1 : 1, sign = v.s ? '−' : '+';
+    axisX(f, y);
+    f.charge(x1, y, 12, sign).charge(x2, y, 12, sign);
+    f.text(x1, 44, 'q_1', 'middle', 'lab').text(x1, 64, sg(sgn * v.A, 1) + ' µC');
+    f.text(x2, 44, 'q_2', 'middle', 'lab').text(x2, 64, sg(sgn * v.B, 1) + ' µC');
+    var yd = sol ? 160 : 128;
+    f.dim(x1, yd, x2, yd, v.d + ' cm', (x1 + x2) / 2, yd + 18);
+    if (sol) {
+      var z = zeroPoint(v), xp = x1 + (x2 - x1) * z.x / v.d, L = Math.min(34, Math.min(xp - x1, x2 - xp) - 26), o = v.s ? -1 : 1;
+      f.circle(xp, y, 3.2, 'pt').text(xp, y - 26, 'P', 'middle', 'lab');
+      f.arrow(xp, y, xp + o * L, y, 'acc', 2.2).arrow(xp, y, xp - o * L, y, 'acc', 2.2);           // E₁ away from q₁ when +, toward it when −
+      var t = Math.max(L / 2, L - 6);                                                             // names near the heads, apart even when P is near a charge
+      f.text(xp + o * t, y - 10, 'E_1', 'middle', 'accl').text(xp - o * t, y - 10, 'E_2', 'middle', 'accl');
+      f.dim(x1, 128, xp, 128, 'x = ' + tex(z.x) + ' cm', (x1 + xp) / 2, 146, 'middle', true);
+    } else f.text((x1 + x2) / 2, 172, 'จุดที่ E = 0 ห่างจาก q_1 = ?', 'middle', 'accl');
+    return f.svg(0, 26, 345, sol ? 160 : 156);
+  }
+  /* 2-05: อนุภาคเริ่มจากหยุดนิ่งที่แผ่นหนึ่ง ถูกเร่งไปอีกแผ่นแล้วลอดรูออกไป */
+  function figGun(v) {
+    var f = PF.make(), P = PARTS[v.p], e = v.p === 0, xl = 96, xr = 216, top = 52, bot = 152, y = 102, sl = e ? '−' : '+', sr = e ? '+' : '−';
+    f.plate(xl - 8, top, 8, bot - top, sl);
+    f.plate(xr, top, 8, y - 9 - top, sr).plate(xr, y + 9, 8, bot - y - 9, sr);                  // a hole for the beam to leave by
+    f.text(xl - 4, top - 10, sl + (e ? ' (ศักย์ต่ำ)' : ' (ศักย์สูง)')).text(xr + 4, top - 10, sr + (e ? ' (ศักย์สูง)' : ' (ศักย์ต่ำ)'));
+    f.line([[xl + 18, y], [xr - 4, y]], 'guide dash', 1.2);
+    f.charge(xl + 9, y, 8, sl);
+    f.text(xl + 3, top + 16, P.name, 'start').text(xl + 3, y + 28, 'หยุดนิ่ง', 'start');
+    f.vec(xr + 16, y, 56, 0, '', 'comp'); f.text(xr + 16, y + 24, v.v.toFixed(1) + ' × 10' + sup(P.p) + ' m/s', 'start');
+    f.path('M' + (xl - 4) + ' ' + (bot + 6) + 'v6H' + (xr + 4) + 'v-6', 'guide', 1);
+    f.text((xl + xr) / 2, bot + 30, 'ความต่างศักย์ = ?', 'middle', 'accl');
+    return f.svg(0, 26, 345, 164);
+  }
+  /* 2-06: ตัวเก็บประจุแผ่นขนาน (มองด้านข้าง ระยะห่างแผ่นขยายให้เห็น) ต่อกับแหล่งจ่าย */
+  function figCap(v) {
+    var f = PF.make(), bx = 64, x0 = 120, x1 = 254, yt = 70, yb = 120;
+    f.seg(bx, yb + 3, bx, yt + 3, [{ k: 'cell', at: 0.5, plus: 'u', val: v.V + ' V', side: -1 }]);
+    f.wire([bx, yt + 3], [x0, yt + 3]); f.wire([bx, yb + 3], [x0, yb + 3]);
+    f.plate(x0, yt, x1 - x0, 6, '+').plate(x0, yb, x1 - x0, 6, '−');
+    f.dim(x1 + 12, yt + 6, x1 + 12, yb, v.d.toFixed(1) + ' mm', x1 + 20, (yt + yb) / 2 + 8, 'start');
+    f.dim(x0, yb + 24, x1, yb + 24, 'แผ่นจัตุรัสด้านละ ' + v.L + ' cm', (x0 + x1) / 2, yb + 44);
+    f.text((x0 + x1) / 2, yt - 14, 'ประจุบนแผ่นบวก = ?', 'middle', 'accl');
+    return f.svg(0, 38, 345, 136);
+  }
+  /* 2-07: ตัวเก็บประจุสองตัวต่ออนุกรมกับแหล่งจ่าย */
+  function figSeries(v) {
+    var f = PF.make();
+    f.seg(60, 150, 60, 50, [{ k: 'cell', at: 0.5, plus: 'u', val: v.V + ' V', side: -1 }]);
+    f.seg(60, 50, 290, 50, [{ k: 'cap', at: 0.36, val: v.C1.toFixed(1) + ' µF', side: -1 }, { k: 'cap', at: 0.68, val: v.C2.toFixed(1) + ' µF', side: -1 }]);
+    f.wire([290, 50], [290, 150], [60, 150]);
+    f.text(175, 106, 'พลังงานรวม = ?', 'middle', 'accl');
+    return f.svg(0, 12, 345, 150);
+  }
+
+  /* 3-01: ก่อนแตะ (ดูดกัน) กับหลังแตะ วางห่างเท่าเดิม; วิธีทำบอกประจุหลังแตะและแรงผลัก */
+  function figPair(sol) {
+    var f = PF.make(), xa = 96, xb = 250, y1 = 74, y2 = 180, R = 16;
+    f.text(14, 32, 'ก่อนแตะ', 'start', 'lab').text(14, 146, 'หลังแตะ วางห่างเท่าเดิม', 'start', 'lab');
+    f.dim(xa, 44, xb, 44, '20 cm', (xa + xb) / 2, 38);
+    f.charge(xa, y1, R, '+').charge(xb, y1, R, '−');
+    f.vec(xa + 20, y1, 30, 0, '', 'comp').vec(xb - 20, y1, -30, 0, '', 'comp');
+    f.text(xa, y1 + 38, 'A: +7.0 µC').text(xb, y1 + 38, 'B: −3.0 µC');
+    if (sol) {
+      f.charge(xa, y2, R, '+').charge(xb, y2, R, '+');
+      f.vec(xa - 20, y2, -30, 0, '', 'acc').vec(xb + 20, y2, 30, 0, '', 'acc');
+      f.text(xa, y2 + 38, 'A: +2.0 µC').text(xb, y2 + 38, 'B: +2.0 µC').text((xa + xb) / 2, y2 + 5, 'ผลักกัน', 'middle', 'accl');
+    } else {
+      f.charge(xa, y2, R, '').charge(xb, y2, R, '');
+      f.text(xa, y2 + 5, '?', 'middle', 'accl').text(xb, y2 + 5, '?', 'middle', 'accl');
+      f.text(xa, y2 + 38, 'A').text(xb, y2 + 38, 'B').text((xa + xb) / 2, y2 + 5, 'แรง = ?', 'middle', 'accl');
+    }
+    return f.svg(0, 12, 345, 220);
+  }
+  /* 3-02: q₁ = +8.0 µC ที่ 0, q₂ = −2.0 µC ที่ 10 cm (ตามมาตราส่วน) วิธีทำวาดจุดที่สนามหักล้างกันที่ 20 cm */
+  function figOutside(sol) {
+    var f = PF.make(), y = 100, s = 11, x1 = 60, x2 = x1 + 10 * s, xp = x1 + 20 * s;
+    axisX(f, y);
+    f.charge(x1, y, 12, '+').charge(x2, y, 12, '−');
+    f.text(x1, 44, 'q_1', 'middle', 'lab').text(x1, 64, '+8.0 µC').text(x2, 44, 'q_2', 'middle', 'lab').text(x2, 64, '−2.0 µC');
+    f.text(x1, 130, '0').text(x2, 130, '10 cm');
+    if (sol) {
+      f.circle(xp, y, 3.2, 'pt').text(xp, 76, 'P', 'middle', 'lab').text(xp, 130, '20 cm', 'middle', 'accl');
+      f.arrow(xp, y, xp + 30, y, 'acc', 2.2).arrow(xp, y, xp - 30, y, 'acc', 2.2);
+      f.text(xp + 15, y - 10, 'E_1', 'middle', 'accl').text(xp - 15, y - 10, 'E_2', 'middle', 'accl');
+    } else f.text(175, 160, 'ศักย์ ณ จุดที่สนามเป็นศูนย์ = ?', 'middle', 'accl');
+    return f.svg(0, 26, 345, sol ? 112 : 142);
+  }
+  /* 3-03: อิเล็กตรอนวิ่งเข้ากลางช่องระหว่างแผ่นขนานแนวระดับ (มาตราส่วนตามจริง 40 px/cm) วิธีทำวาดทางเบนขึ้น (ขยายให้เห็น) */
+  function figDeflect(sol) {
+    var f = PF.make(), x0 = 110, x1 = 270, yt = 56, yb = 142, y = 102, i, pts = [];
+    f.plate(x0, yt, x1 - x0, 6, '+').plate(x0, yb, x1 - x0, 6, '−');
+    f.text(x0 - 8, yt + 8, '+60 V', 'end').text(x0 - 8, yb + 8, '−30 V', 'end');
+    f.dim(x0, 40, x1, 40, '4.0 cm', (x0 + x1) / 2, 32);
+    f.dim(x1 + 14, yt + 6, x1 + 14, yb, '2.0 cm', x1 + 22, (yt + yb) / 2 + 9, 'start');
+    f.charge(36, y, 7, '−');
+    f.vec(46, y, 46, 0, '', 'comp'); f.text(30, y - 16, '1.0 × 10⁷ m/s', 'start');
+    f.line([[92, y], [x1 + 6, y]], 'guide dash', 1.2);
+    if (sol) {
+      for (i = 0; i <= 32; i++) { var x = x0 + (x1 - x0) * i / 32; pts.push([x, y - 30 * Math.pow(i / 32, 2)]); }
+      f.line(pts, 'acc', 2);
+      f.arrow(126, 112, 126, 136, 'comp', 1.4).arrow(146, 112, 146, 136, 'comp', 1.4); f.text(154, 130, 'E', 'start');
+      f.arrow(214, 90, 214, 70, 'acc', 2); f.text(222, 82, 'F', 'start', 'accl');
+      f.text((x0 + x1) / 2, yb + 30, 'เบนขึ้นไปทางแผ่นศักย์สูง (ขยายให้เห็น)', 'middle', 'accl');
+    } else f.text((x0 + x1) / 2, yb + 30, 'ระยะเบนจากแนวเดิมเมื่อออกจากแผ่น = ?', 'middle', 'accl');
+    return f.svg(0, 16, 345, 166);
+  }
+  /* 3-04: แผ่นขนานที่ชาร์จแล้วถอดออก อิเล็กตรอนเริ่มจากหยุดนิ่งที่แผ่นลบ (ระยะห่างแผ่นขยายให้เห็น) */
+  function figRelease() {
+    var f = PF.make(), xl = 140, xr = 220, top = 52, bot = 148, y = 100;
+    f.plate(xl, top, 8, bot - top, '−').plate(xr, top, 8, bot - top, '+');
+    f.text(xl + 4, top - 10, '−4.0 nC').text(xr + 4, top - 10, '+4.0 nC');
+    f.text(xl - 10, y - 4, 'แผ่นขนาด', 'end').text(xl - 10, y + 14, '10 cm × 10 cm', 'end');
+    f.charge(xl + 16, y, 7, '−'); f.text(xl + 12, y + 26, 'หยุดนิ่ง', 'start');
+    f.arrow(xl + 26, y, xr - 6, y, 'guide2', 1.3);
+    f.text(xr + 16, y + 5, 'v = ?', 'start', 'accl');
+    f.dim(xl + 8, bot + 14, xr, bot + 14, '1.0 mm', (xl + xr + 8) / 2, bot + 32);
+    return f.svg(0, 26, 345, 160);
+  }
+  /* 3-05: C₁ อนุกรมกับชุดขนาน C₂, C₃ ต่อกับ 18 V */
+  function figNetwork() {
+    var f = PF.make();
+    f.seg(48, 160, 48, 50, [{ k: 'cell', at: 0.5, plus: 'u', val: '18 V', side: -1 }]);
+    f.seg(48, 50, 272, 50, [{ k: 'cap', at: 0.3, lab: 'C_1', val: '3.0 µF', stack: true, side: -1 }]);
+    f.seg(196, 50, 196, 160, [{ k: 'cap', at: 0.5, lab: 'C_2', val: '2.0 µF', stack: true, side: -1 }]);
+    f.seg(272, 50, 272, 160, [{ k: 'cap', at: 0.5, lab: 'C_3', val: '4.0 µF', stack: true, side: 1 }]);   // each name on its own outer side
+    f.wire([272, 160], [48, 160]);
+    f.dot(196, 50).dot(196, 160);
+    f.text(179, 134.5, 'แผ่นห่าง 0.50 mm', 'end');
+    f.text(160, 186, 'สนามระหว่างแผ่นของ C_2 = ?', 'middle', 'accl');
+    return f.svg(-6, -8, 351, 202);
+  }
+  /* 3-06: มิลลิแกน หยดน้ำมันลอยนิ่งระหว่างแผ่นแนวระดับ แผ่นบนศักย์สูงกว่า; วิธีทำวาดแรงสองแรงที่สมดุลกัน */
+  function figMillikan(sol) {
+    var f = PF.make(), bx = 60, x0 = 106, x1 = 262, yt = 60, yb = 140, xd = 150, y = 100;
+    f.seg(bx, yb + 3, bx, yt + 3, [{ k: 'cell', at: 0.5, plus: 'u', val: '240 V', side: -1 }]);
+    f.wire([bx, yt + 3], [x0, yt + 3]); f.wire([bx, yb + 3], [x0, yb + 3]);
+    f.plate(x0, yt, x1 - x0, 6, '+').plate(x0, yb, x1 - x0, 6, '−');
+    f.dim(x1 + 12, yt + 6, x1 + 12, yb, '0.80 cm', x1 + 20, (yt + yb) / 2 + 8, 'start');
+    f.charge(xd, y, 8, sol ? '−' : '');
+    f.text(xd + 16, y - 4, 'หยดน้ำมันลอยนิ่ง', 'start').text(xd + 16, y + 14, '1.96 × 10⁻¹⁵ kg', 'start');
+    if (sol) {
+      f.arrow(xd, y - 10, xd, y - 32, 'acc', 2).arrow(xd, y + 10, xd, y + 32, 'comp', 2);
+      f.text(xd - 8, y - 18, 'qE', 'end', 'accl').text(xd - 8, y + 28, 'mg', 'end');
+    } else f.text((x0 + x1) / 2, yb + 30, 'อิเล็กตรอนเกิน = ? ตัว', 'middle', 'accl');
+    return f.svg(0, 34, 345, sol ? 124 : 148);
+  }
+
   PRACTICE.estat = [
 
   /* ─────────────── ระดับ 1 · เข้าใจแนวคิด ─────────────── */
@@ -153,6 +344,7 @@
       }
       return { a: a, b: b };
     },
+    fig: function (v) { return figTouch(v); },
     q: function (v) {
       return 'ทรงกลมโลหะเล็ก A, B และ C เหมือนกันทุกประการ A มีประจุ ' + n(sg(v.a, 1)) + ' µC, B มีประจุ ' + n(sg(-v.b, 1)) +
         ' µC และ C เป็นกลาง นำ A แตะ B แล้วแยกออก จากนั้นนำ B แตะ C แล้วแยกออก สุดท้าย C มีประจุกี่ไมโครคูลอมบ์ (ตอบพร้อมเครื่องหมายบวกหรือลบ)';
@@ -192,6 +384,8 @@
       }
       return v;
     },
+    fig: function (v) { return figLine(v); },
+    solFig: function (v) { return figLine(v, true); },
     q: function (v) {
       return String.raw`ประจุจุดสามตัววางบนแกน x: \(q_1\) = ` + n(sg(v.A, 1)) + String.raw` µC ที่ \(x = 0\), \(q_2\) = ` + n(sg(-v.B, 1)) + ' µC ที่ x = ' + n(v.r1) +
         String.raw` cm และ \(q_3\) = ` + n(sg(v.C, 1)) + ' µC ที่ x = ' + n(v.r1 + v.r2) +
@@ -231,6 +425,8 @@
       }
       return v;
     },
+    fig: function (v) { return figZero(v); },
+    solFig: function (v) { return figZero(v, true); },
     q: function (v) {
       var sgn = v.s ? -1 : 1;
       return String.raw`ประจุ \(q_1\) = ` + n(sg(sgn * v.A, 1)) + String.raw` µC อยู่ที่ \(x = 0\) และประจุ \(q_2\) = ` + n(sg(sgn * v.B, 1)) + ' µC อยู่ที่ x = ' + n(v.d) +
@@ -297,6 +493,7 @@
   { id: 'estat-2-05', level: 2, type: 'num', topic: 's4', unit: 'V', range: [2.8, 4300],
     /* อิเล็กตรอน v = 1.0–9.0 ×10⁶ m/s หรือโปรตอน v = 1.0–9.0 ×10⁵ m/s; หาความต่างศักย์ที่ใช้เร่งจากหยุดนิ่ง */
     gen: function (rng) { return { p: pick(rng, 0, 1, 1), v: pick(rng, 1.0, 9.0, 0.5) }; },
+    fig: function (v) { return figGun(v); },
     q: function (v) {
       var P = PARTS[v.p];
       return P.name + 'เริ่มจากหยุดนิ่ง ต้องถูกเร่งผ่านความต่างศักย์ขนาดกี่โวลต์ จึงจะมีอัตราเร็ว ' + sx(v.v.toFixed(1), P.p) + ' m/s (' + P.cst + ')';
@@ -330,6 +527,7 @@
       }
       return v;
     },
+    fig: function (v) { return figCap(v); },
     q: function (v) {
       return 'ตัวเก็บประจุแผ่นขนานในอากาศ แต่ละแผ่นเป็นสี่เหลี่ยมจัตุรัสยาวด้านละ ' + n(v.L) + ' cm วางห่างกัน ' + n(v.d.toFixed(1)) + ' mm ต่อกับความต่างศักย์ ' + n(v.V) +
         ' V จนชาร์จเต็ม แผ่นบวกมีประจุกี่นาโนคูลอมบ์ (' + CONST_EPS + ')';
@@ -364,6 +562,7 @@
       }
       return v;
     },
+    fig: function (v) { return figSeries(v); },
     q: function (v) {
       return 'ตัวเก็บประจุ ' + n(v.C1.toFixed(1)) + ' µF และ ' + n(v.C2.toFixed(1)) + ' µF ต่ออนุกรมกัน แล้วต่อกับความต่างศักย์ ' + n(v.V) +
         ' V จนชาร์จเต็ม พลังงานที่สะสมในตัวเก็บประจุทั้งสองรวมกันเป็นกี่ไมโครจูล';
@@ -392,6 +591,7 @@
     var qa = 7.0e-6, qb = -3.0e-6, r = 0.20, q1 = (qa + qb) / 2, ans = K * q1 * q1 / (r * r),
       F0 = K * Math.abs(qa * qb) / (r * r), qm = (Math.abs(qa) + Math.abs(qb)) / 2, ne = (q1 - qb) / QE;
     return { id: 'estat-3-01', level: 3, type: 'num', topics: ['s1', 's2'], unit: 'N',
+      fig: figPair(), solFig: figPair(true),
       q: String.raw`ทรงกลมโลหะเล็กสองลูกเหมือนกันทุกประการ A มีประจุ \(+7.0\ \mu\text{C}\) B มีประจุ \(-3.0\ \mu\text{C}\) วางห่างกัน 20 cm (วัดระหว่างจุดศูนย์กลาง) จึงดูดกัน นำทรงกลมทั้งสองมาแตะกันแล้วนำกลับไปวางห่างกันเท่าเดิม แรงระหว่างทรงกลมทั้งสองหลังแตะกันมีขนาดกี่นิวตัน (ถือว่าเป็นประจุจุด, ` + CONST_K + ')',
       answer: ans,
       mistakes: [
@@ -418,6 +618,7 @@
       V = K * q1 / x + K * q2 / (x - d), ans = V / 1000, Vmag = (K * q1 / x - K * q2 / (x - d)) / 1000,
       xb = rho * d / (rho + 1), e1 = K * q1 / (x * x);
     return { id: 'estat-3-02', level: 3, type: 'num', signed: true, topics: ['s3', 's4'], unit: 'kV',
+      fig: figOutside(), solFig: figOutside(true),
       q: String.raw`ประจุ \(q_1 = +8.0\ \mu\text{C}\) อยู่ที่ \(x = 0\) และประจุ \(q_2 = -2.0\ \mu\text{C}\) อยู่ที่ \(x = 10\ \text{cm}\) บนแกน x มีจุดหนึ่ง (ไม่นับที่ไกลมาก) ที่สนามไฟฟ้ารวมเป็นศูนย์ ศักย์ไฟฟ้าที่จุดนั้นเป็นกี่กิโลโวลต์ (ศักย์ที่ไกลมากเป็นศูนย์, ` + CONST_K + ')',
       answer: ans,
       mistakes: [
@@ -443,6 +644,7 @@
     var Vt = 60, Vb = -30, d = 0.020, L = 0.040, v0 = 1.0e7, E = (Vt - Vb) / d, a = QE * E / ME, t = L / v0,
       y = 0.5 * a * t * t, ans = y * 1000;
     return { id: 'estat-3-03', level: 3, type: 'num', signed: true, topics: ['s3', 's4'], unit: 'mm',
+      fig: figDeflect(), solFig: figDeflect(true),
       q: String.raw`แผ่นโลหะขนานสองแผ่นวางในแนวระดับ ห่างกัน 2.0 cm และยาว 4.0 cm แผ่นบนมีศักย์ \(+60\ \text{V}\) แผ่นล่างมีศักย์ \(-30\ \text{V}\) ทำให้ระหว่างแผ่นมีสนามสม่ำเสมอ อิเล็กตรอนวิ่งในแนวระดับด้วยอัตราเร็ว \(1.0\times10^{7}\ \text{m/s}\) เข้าตรงกลางช่องระหว่างแผ่น เมื่อออกจากแผ่น อิเล็กตรอนอยู่สูงหรือต่ำกว่าแนวเดิมกี่มิลลิเมตร ตอบพร้อมเครื่องหมาย (บวก = สูงกว่าแนวเดิม, ลบ = ต่ำกว่า) ตัดแรงโน้มถ่วงได้ (` + CONST_E + ')',
       answer: ans,
       mistakes: [
@@ -467,6 +669,7 @@
   (function () {
     var A = 0.10 * 0.10, d = 1.0e-3, Q = 4.0e-9, C = EPS0 * A / d, V = Q / C, v = Math.sqrt(2 * QE * V / ME), ans = v / 1e6;
     return { id: 'estat-3-04', level: 3, type: 'num', topics: ['s4', 's5'], unit: '×10⁶ m/s',
+      fig: figRelease(),
       q: String.raw`ตัวเก็บประจุแผ่นขนานในสุญญากาศ แต่ละแผ่นขนาด 10 cm × 10 cm วางห่างกัน 1.0 mm ถูกชาร์จจนแผ่นทั้งสองมีประจุ \(+4.0\ \text{nC}\) และ \(-4.0\ \text{nC}\) แล้วถอดออกจากแหล่งจ่าย ปล่อยอิเล็กตรอนจากหยุดนิ่งที่ผิวแผ่นลบ เมื่อถึงแผ่นบวก อิเล็กตรอนมีอัตราเร็วเท่าใด ตอบในหน่วย \(10^{6}\ \text{m/s}\) (` + CONST_EPS + ', ' + CONST_E + ')',
       answer: ans,
       mistakes: [
@@ -493,6 +696,7 @@
     var C1 = 3.0, C2 = 2.0, C3 = 4.0, V = 18, d = 0.50e-3, Cp = C2 + C3, Cs = C1 * Cp / (C1 + Cp), Q = Cs * V,
       V1 = Q / C1, Vp = Q / Cp, E = Vp / d, ans = E / 1000;
     return { id: 'estat-3-05', level: 3, type: 'num', topics: ['s4', 's5'], unit: 'kV/m',
+      fig: figNetwork(),
       q: String.raw`ตัวเก็บประจุ \(C_2 = 2.0\ \mu\text{F}\) และ \(C_3 = 4.0\ \mu\text{F}\) ต่อขนานกัน แล้วชุดนี้ต่ออนุกรมกับ \(C_1 = 3.0\ \mu\text{F}\) จากนั้นต่อทั้งหมดกับความต่างศักย์ 18 V จนชาร์จเต็ม ถ้า \(C_2\) เป็นตัวเก็บประจุแผ่นขนานที่แผ่นห่างกัน 0.50 mm สนามไฟฟ้าระหว่างแผ่นของ \(C_2\) มีขนาดกี่กิโลโวลต์ต่อเมตร`,
       answer: ans,
       mistakes: [
@@ -517,6 +721,7 @@
   (function () {
     var m = 1.96e-15, d = 0.0080, V = 240, E = V / d, q = m * G / E, ans = q / QE;
     return { id: 'estat-3-06', level: 3, type: 'num', topics: ['s1', 's3', 's4'], unit: 'ตัว',
+      fig: figMillikan(), solFig: figMillikan(true),
       q: String.raw`การทดลองแบบมิลลิแกน: หยดน้ำมันมวล \(1.96\times10^{-15}\ \text{kg}\) อยู่ระหว่างแผ่นโลหะขนานแนวระดับที่ห่างกัน 0.80 cm เมื่อให้แผ่นบนมีศักย์สูงกว่าแผ่นล่าง 240 V หยดน้ำมันลอยนิ่งอยู่กับที่ หยดน้ำมันนี้มีอิเล็กตรอนเกินอยู่กี่ตัว (\(g = 9.8\ \text{m/s}^2\), \(e = 1.6\times10^{-19}\ \text{C}\), ไม่คิดแรงลอยตัวของอากาศ)`,
       answer: ans,
       mistakes: [

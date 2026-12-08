@@ -91,6 +91,30 @@ async def test_figure_labels_stay_inside_their_frame():
             await s.close()
 
 
+async def test_drawings_stay_inside_their_frame():
+    """Figures draw with overflow: visible, so a line, arrow or curve past the viewBox runs over the text beside it, or off a
+    phone screen: every shape, stroke included, stays within 3 units of the frame. A curve meant to run on past the edge
+    (alpha paths, field lines, ripples) is cut at the frame with a clip-path."""
+    s = await open_page('home', viewport=(390, 844))
+    try:
+        for ch in FIGURED:
+            await s.page.evaluate("async (h) => { location.hash = h; await new Promise(f => setTimeout(f, 1200)); }", '#' + ch)
+            bad = await s.page.evaluate("""() => { const out = [];
+                document.querySelectorAll('#lec .fig > svg').forEach((svg, i) => { const vb = svg.viewBox.baseVal;
+                    svg.querySelectorAll('*').forEach(e => {
+                        if (e.closest('[clip-path], clipPath, defs, mask, marker, pattern, symbol') || !e.getBBox || ['g', 'tspan'].includes(e.tagName)) return;
+                        let b; try { b = e.getBBox(); } catch (x) { return; }
+                        if (!b.width && !b.height) return;
+                        const h = e.tagName === 'text' ? 0 : (parseFloat(getComputedStyle(e).strokeWidth) || 0) / 2;
+                        const d = Math.max(vb.x - b.x + h, b.x + b.width + h - vb.x - vb.width, vb.y - b.y + h, b.y + b.height + h - vb.y - vb.height);
+                        if (d > 3) out.push([i, e.tagName, Math.round(d), e.outerHTML.slice(0, 90)]); }); });
+                return out; }""")
+            assert not bad, (ch, bad)
+        assert not s.errors, s.errors
+    finally:
+        await s.close()
+
+
 async def test_formula_sets_wrap_on_phones():
     """A set of formulas wraps onto rows on a phone instead of running off; one still wider than the box scrolls inside
     it with its start visible, never cut off on the left."""

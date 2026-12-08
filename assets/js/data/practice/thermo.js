@@ -27,6 +27,133 @@
     { name: 'คาร์บอนไดออกไซด์ (CO₂)', M: 44 }
   ];
 
+  /* ── รูปประกอบโจทย์ (PracticeFig): วาดจากตัวเลขชุดเดียวกับคำถาม สิ่งที่ให้มาเป็นสีหมึก สิ่งที่ถามเป็นสีเน้นพร้อม "?"
+     น้ำระบายแบบเดียวกับรูปในบทเรียน (band2) ── */
+  var PF = PracticeFig;
+  function sup(p) { return String(p).replace(/-/g, '⁻').replace(/\d/g, function (d) { return '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]; }); }
+  var P0 = 'P_0 = 1.01 × 10' + sup(5) + ' Pa';
+  /* a cylinder standing upright, open at the top: walls from (x, top) down to the floor at y = bot, width w */
+  function cylinder(f, x, w, top, bot) { f.path('M' + x + ' ' + top + 'V' + bot + 'H' + (x + w) + 'V' + top, '', 2); }
+  /* a piston across the cylinder at height y, with its rod up to y − rod */
+  function piston(f, x, w, y, rod) { f.line([[x + w / 2, y], [x + w / 2, y - rod]], '', 3); f.block(x + 2, y, w - 4, 10); }
+
+  /* 2-01: นักดำน้ำอยู่ใต้ผิวน้ำ (ไม่ตามมาตราส่วน) */
+  function figDepth(v) {
+    var f = PF.make(), top = 56, y = 140;
+    f.add('<rect x="20" y="' + top + '" width="310" height="' + (178 - top) + '" class="band2"/>');
+    f.line([[20, top], [330, top]], '', 1.6);
+    f.text(24, top - 12, 'อากาศ ' + P0, 'start').text(326, top + 20, 'น้ำจืด', 'end', 'lab');
+    f.dim(150, top, 150, y, v.h + ' m', 142, (top + y) / 2 + 5, 'end');
+    f.circle(176, y, 6, 'pt');
+    f.text(190, y - 4, 'นักดำน้ำ', 'start').text(190, y + 14, 'ความดันรวม = ?', 'start', 'accl');
+    return f.svg(0, 26, 345, 156);
+  }
+  /* 2-03: กราฟอุณหภูมิกับความร้อนที่ให้ (ไม่ตามมาตราส่วน): ช่วงราบคือการหลอมเหลวที่ 0 °C แล้วจึงร้อนขึ้น */
+  function figMelt(v) {
+    var f = PF.make(), ox = 62, by = 164, y0 = 134, yt = 64, xm = 170, xe = 296;
+    f.arrow(ox, by, ox, 30, 'guide2', 1.2).arrow(ox, by, 330, by, 'guide2', 1.2);
+    f.text(ox + 8, 36, 'T (°C)', 'start').text(330, by + 20, 'Q', 'end');
+    f.text(ox - 8, y0 + 5, '0', 'end').text(ox - 8, yt + 5, String(v.t), 'end');
+    f.line([[ox, yt], [xe, yt]], 'guide dash', 1);
+    f.line([[ox, y0], [xm, y0], [xe, yt]], '', 2.4);
+    f.text((ox + xm) / 2, y0 - 10, 'ละลาย');
+    f.text(xm + 50, y0 - 46, 'น้ำร้อนขึ้น', 'end');
+    f.text(326, 28, 'น้ำแข็ง ' + v.m + ' g', 'end').text(326, 46, 'ความร้อนรวม = ?', 'end', 'accl');
+    return f.svg(0, 4, 345, 188);
+  }
+  /* 2-06: อัดแก๊สในกระบอกสูบ งานเข้าทางลูกสูบ ความร้อนออกทางผนัง */
+  function figPiston(v) {
+    var f = PF.make(), x0 = 60, x1 = 230, top = 58, bot = 124, px = 196, y = (top + bot) / 2;
+    f.add('<rect x="' + (x0 + 2) + '" y="' + (top + 2) + '" width="' + (px - x0 - 2) + '" height="' + (bot - top - 4) + '" class="band"/>');
+    f.path('M' + x1 + ' ' + top + 'H' + x0 + 'V' + bot + 'H' + x1, '', 2);
+    f.block(px, top + 2, 12, bot - top - 4);
+    f.line([[px + 12, y], [300, y]], '', 3);
+    f.vec(334, y, -32, 0, '', 'comp', 2.6);                                  // pushes on the rod's end
+    f.text(336, top - 16, 'ลูกสูบทำงานต่อแก๊ส ' + v.W + ' J', 'end');
+    [96, 128, 160].forEach(function (x) { f.arrow(x, bot + 4, x, bot + 28, 'comp', 2); });
+    f.text(128, bot + 48, 'แก๊สคายความร้อน ' + v.Q + ' J');
+    f.text((x0 + px) / 2, y - 8, 'แก๊ส', 'middle', 'lab').text((x0 + px) / 2, y + 14, 'ΔU = ?', 'middle', 'accl');
+    return f.svg(0, 26, 345, 156);
+  }
+  /* 2-07, 3-04: แผนภาพพลังงานของเครื่องยนต์ความร้อน แบบเดียวกับในบทเรียน */
+  function figEngine(o) {
+    var f = PF.make(), cx = 120, cy = 124;
+    f.block(36, 14, 168, 32, 'แหล่งร้อน ' + o.hot).block(36, 218, 168, 32, 'แหล่งเย็น ' + o.cold);
+    f.circle(cx, cy, 42, 'box'); f.text(cx, cy + 5, 'เครื่องยนต์');
+    f.arrow(cx, 46, cx, 80, 'comp', 3).arrow(cx, 166, cx, 216, 'comp', 3).arrow(cx + 42, cy, cx + 100, cy, o.wAsk ? 'acc' : 'comp', 3);
+    f.text(cx - 10, 72, o.qh, 'end').text(cx - 10, 194, 'Q_C', 'end');
+    f.text(cx + 106, cy + 5, o.w, 'start', o.wAsk ? 'accl' : '');
+    (o.notes || []).forEach(function (t, i) { f.text(cx + 14, 174 + 18 * i, t[0], 'start', t[1]); });
+    if (o.wNote) f.text(cx + 106, cy + 23, o.wNote, 'start');
+    return f.svg(0, 2, 345, 254);
+  }
+
+  /* 3-01: ฟองอากาศจากความลึก 25 m ลอยขึ้นถึงผิวน้ำ (ไม่ตามมาตราส่วน) */
+  function figBubble() {
+    var f = PF.make(), top = 56, yb = 172, xb = 176;
+    f.add('<rect x="20" y="' + top + '" width="310" height="' + (196 - top) + '" class="band2"/>');
+    f.line([[20, top], [330, top]], '', 1.6);
+    f.text(24, top - 12, 'อากาศ ' + P0, 'start');
+    f.dim(118, top, 118, yb, '25 m', 110, (top + yb) / 2 + 5, 'end');
+    f.arrow(xb, yb - 12, xb, top + 30, 'guide2', 1.3);
+    f.circle(xb, top + 14, 11, 'pt').circle(xb, yb, 6, 'pt');
+    f.text(xb + 20, top + 20, 'น้ำที่ผิว 27 °C', 'start').text(xb + 20, top + 38, 'ปริมาตรฟอง = ?', 'start', 'accl');
+    f.text(xb + 16, yb - 4, 'ฟอง 2.0 cm³', 'start').text(xb + 16, yb + 14, 'น้ำ 7 °C', 'start');
+    return f.svg(0, 26, 345, 174);
+  }
+  /* 3-02: น้ำเดือดเป็นไอในกระบอกสูบที่ความดันคงที่ (ปริมาตรไม่ตามมาตราส่วน) */
+  function figBoil() {
+    var f = PF.make(), w = 90, xa = 40, xb = 214, bot = 176;
+    f.text(172, 30, 'ความดันคงที่ 1.01 × 10' + sup(5) + ' Pa');
+    f.add('<rect x="' + xa + '" y="' + (bot - 20) + '" width="' + w + '" height="20" class="band2"/>');
+    cylinder(f, xa, w, 50, bot); piston(f, xa, w, bot - 30, 24);
+    f.add('<rect x="' + xb + '" y="' + 82 + '" width="' + w + '" height="' + (bot - 82) + '" class="band"/>');
+    cylinder(f, xb, w, 50, bot); piston(f, xb, w, 72, 16);
+    f.vec(xa + w + 14, 120, xb - xa - w - 28, 0, '', 'comp', 2.4); f.text((xa + w + xb) / 2, 110, 'เดือด');
+    f.text(xa + w / 2, bot + 20, 'น้ำ 1.0 kg, 100 °C').text(xa + w / 2, bot + 38, '1.0 × 10' + sup(-3) + ' m³');
+    f.text(xb + w / 2, bot + 20, 'ไอน้ำ 100 °C').text(xb + w / 2, bot + 38, '1.67 m³');
+    f.text(172, bot + 64, 'พลังงานภายในเพิ่มขึ้น = ?', 'middle', 'accl');
+    return f.svg(0, 12, 345, 236);
+  }
+  /* 3-03: ฮีเลียมในกระบอกสูบที่ลูกสูบเลื่อนได้อิสระ ได้รับความร้อนจากด้านล่าง */
+  function figHeatGas() {
+    var f = PF.make(), x = 110, w = 100, bot = 160, py = 84;
+    f.add('<rect x="' + (x + 2) + '" y="' + (py + 10) + '" width="' + (w - 4) + '" height="' + (bot - py - 12) + '" class="band"/>');
+    cylinder(f, x, w, 44, bot); piston(f, x, w, py, 30);
+    f.text(x + w / 2, 122, 'He 2.0 mol');
+    [x + 22, x + w / 2, x + w - 22].forEach(function (xx) { f.arrow(xx, bot + 34, xx, bot + 6, 'acc', 2.2); });
+    f.text(x + w + 14, 66, 'ลูกสูบเลื่อนได้อิสระ', 'start', 'lab');
+    f.text(x + w + 14, 118, '27 °C → 127 °C', 'start');
+    f.text(x + w + 14, bot + 26, 'ความร้อน = ?', 'start', 'accl');
+    return f.svg(0, 28, 345, 180);
+  }
+  /* 3-05: น้ำแข็งในชาในแก้วสองชั้น (หุ้มฉนวน) */
+  function figIceTea() {
+    var f = PF.make();
+    f.add('<path d="M134 72L146 178H214L226 72Z" class="band2"/>');
+    f.path('M120 44L136 190H224L240 44', '', 2).path('M128 44L142 184H218L232 44', 'guide', 1.2);
+    f.add('<rect x="158" y="60" width="28" height="24" rx="3" class="box" transform="rotate(-12 172 72)"/>');
+    f.line([[156, 70], [110, 70]], 'guide', 1).line([[204, 140], [252, 140]], 'guide', 1);
+    f.text(104, 66, 'น้ำแข็ง ' + '50 g', 'end').text(104, 84, '0 °C', 'end');
+    f.text(258, 136, 'ชา 300 g', 'start').text(258, 154, '30 °C', 'start');
+    f.text(180, 210, 'แก้วหุ้มฉนวน', 'middle', 'lab');
+    f.text(180, 232, 'อุณหภูมิสุดท้าย = ?', 'middle', 'accl');
+    return f.svg(0, 26, 345, 214);
+  }
+  /* 3-06: บอลลูนอากาศร้อน ปากเปิด */
+  function figBalloon() {
+    var f = PF.make(), d = 'M136 150C112 132 94 112 94 82A56 56 0 1 1 206 82C206 112 188 132 164 150Z';
+    f.add('<path d="' + d + '" class="band2"/>').path(d, '', 1.8);
+    f.line([[138, 151], [142, 176]], '', 1.2).line([[162, 151], [158, 176]], '', 1.2);
+    f.block(136, 176, 28, 20);
+    f.text(150, 78, 'อากาศร้อน').text(150, 96, '87 °C');
+    f.text(84, 62, 'ปริมาตร', 'end').text(84, 80, '2000 m³', 'end');
+    f.text(222, 46, 'อากาศภายนอก', 'start').text(222, 64, '27 °C', 'start').text(222, 82, '1.0 × 10' + sup(5) + ' Pa', 'start');
+    f.text(176, 156, 'ปากเปิด', 'start', 'lab');
+    f.text(176, 192, 'ยกมวลได้มากที่สุด = ?', 'start', 'accl');
+    return f.svg(0, 14, 345, 190);
+  }
+
   PRACTICE.thermo = [
 
   /* ─────────────── ระดับ 1 · เข้าใจแนวคิด ─────────────── */
@@ -103,6 +230,7 @@
   /* ─────────────── ระดับ 2 · คำนวณ (ตัวเลขสุ่ม) ─────────────── */
   { id: 'thermo-2-01', level: 2, type: 'num', topic: 's1', unit: 'kPa', range: [125, 500],
     gen: function (rng) { return { h: pick(rng, 3, 40, 1) }; },
+    fig: function (v) { return figDepth(v); },
     q: function (v) { return 'นักดำน้ำดำลงไปในทะเลสาบน้ำจืดถึงความลึก ' + n(v.h) + String.raw` m ความดันสัมบูรณ์ (ความดันรวม) ที่ความลึกนั้นเป็นกี่กิโลพาสคัล (ความหนาแน่นของน้ำ 1000 kg/m³, \(g = 9.8\ \text{m/s}^2\), ความดันบรรยากาศที่ผิวน้ำ \(P_0 = 1.01\times10^5\ \text{Pa}\))`; },
     answer: function (v) { return (1.01e5 + 1000 * G * v.h) / 1000; },
     mistakes: [
@@ -147,6 +275,7 @@
 
   { id: 'thermo-2-03', level: 2, type: 'num', topic: 's2', unit: 'kJ', range: [18, 255],
     gen: function (rng) { return { m: pick(rng, 50, 500, 10), t: pick(rng, 10, 40, 1) }; },
+    fig: function (v) { return figMelt(v); },
     q: function (v) { return 'น้ำแข็ง ' + n(v.m) + ' g ที่ 0 °C ถูกทำให้ละลายจนหมด แล้วอุ่นต่อจนกลายเป็นน้ำที่ ' + n(v.t + ' °C') + String.raw` ต้องใช้ความร้อนรวมกี่กิโลจูล (\(c\) ของน้ำ \(= 4200\ \text{J/(kg·K)}\) ความร้อนแฝงของการหลอมเหลวของน้ำแข็ง \(L_f = 3.34\times10^5\ \text{J/kg}\))`; },
     answer: function (v) { return v.m / 1000 * (L_F + C_W * v.t) / 1000; },
     mistakes: [
@@ -222,6 +351,7 @@
       var W = pick(rng, 200, 900, 50);
       return { W: W, Q: pick(rng, 50, W - 100, 10) };
     },
+    fig: function (v) { return figPiston(v); },
     q: function (v) { return 'อัดแก๊สในกระบอกสูบ ระหว่างอัด ลูกสูบทำงานต่อแก๊ส ' + n(v.W) + ' J และแก๊สคายความร้อนออกทางผนังกระบอกสูบ ' + n(v.Q) + ' J พลังงานภายในของแก๊สเปลี่ยนไปกี่จูล (ตอบเป็นค่าบวกถ้าเพิ่มขึ้น ค่าลบถ้าลดลง)'; },
     answer: function (v) { return v.W - v.Q; },
     mistakes: [
@@ -244,6 +374,7 @@
 
   { id: 'thermo-2-07', level: 2, type: 'num', topic: 's5', unit: 'kJ', range: [50, 740],
     gen: function (rng) { return { QH: pick(rng, 100, 1000, 50), tH: pick(rng, 400, 800, 10), tC: pick(rng, 10, 40, 1) }; },
+    fig: function (v) { return figEngine({ hot: v.tH + ' °C', cold: v.tC + ' °C', qh: 'Q_H = ' + v.QH + ' kJ', w: 'งานมากที่สุด = ?', wAsk: true }); },
     q: function (v) { return 'เครื่องยนต์ความร้อนรับความร้อน ' + n(v.QH) + ' kJ จากแหล่งร้อนอุณหภูมิ ' + n(v.tH + ' °C') + ' และทิ้งความร้อนให้แหล่งเย็นอุณหภูมิ ' + n(v.tC + ' °C') + ' ตามทฤษฎี เครื่องยนต์นี้ทำงานได้มากที่สุดกี่กิโลจูล'; },
     answer: function (v) { return v.QH * (1 - K(v.tC) / K(v.tH)); },
     mistakes: [
@@ -267,6 +398,7 @@
   (function () {
     var P0 = 1.01e5, P1 = P0 + 1000 * G * 25, T1 = K(7), T2 = K(27), ans = 2.0 * (P1 / P0) * (T2 / T1);
     return { id: 'thermo-3-01', level: 3, type: 'num', topics: ['s1', 's3'], unit: 'cm³',
+      fig: figBubble(),
       q: String.raw`นักดำน้ำอยู่ที่ความลึก 25 m ในทะเลสาบน้ำจืด ปล่อยฟองอากาศปริมาตร 2.0 cm³ ออกมา น้ำที่ความลึกนั้นมีอุณหภูมิ 7 °C ฟองลอยขึ้นถึงผิวน้ำซึ่งมีอุณหภูมิ 27 °C ที่ผิวน้ำฟองมีปริมาตรกี่ลูกบาศก์เซนติเมตร (ความหนาแน่นของน้ำ 1000 kg/m³, \(g = 9.8\ \text{m/s}^2\), ความดันบรรยากาศ \(P_0 = 1.01\times10^5\ \text{Pa}\) ถืออากาศในฟองเป็นแก๊สอุดมคติที่จำนวนโมลคงที่ และมีอุณหภูมิเท่ากับน้ำรอบ ๆ)`,
       answer: ans,
       mistakes: [
@@ -291,6 +423,7 @@
   (function () {
     var Q = 1.0 * 2.26e6, W = 1.01e5 * (1.67 - 1.0e-3), ans = (Q - W) / 1000;
     return { id: 'thermo-3-02', level: 3, type: 'num', topics: ['s2', 's4'], unit: 'kJ',
+      fig: figBoil(),
       q: String.raw`น้ำ 1.0 kg ที่ 100 °C เดือดกลายเป็นไอน้ำ 100 °C ทั้งหมดที่ความดันคงที่ \(1.01\times10^5\ \text{Pa}\) ระหว่างนั้นปริมาตรเพิ่มจาก \(1.0\times10^{-3}\ \text{m}^3\) (น้ำ) เป็น \(1.67\ \text{m}^3\) (ไอน้ำ) พลังงานภายในของน้ำเพิ่มขึ้นกี่กิโลจูล (ความร้อนแฝงของการกลายเป็นไอ \(L_v = 2.26\times10^6\ \text{J/kg}\))`,
       answer: ans,
       mistakes: [
@@ -315,6 +448,7 @@
   (function () {
     var nm = 2.0, dT = 100, dU = 1.5 * nm * R * dT, W = nm * R * dT, ans = dU + W;
     return { id: 'thermo-3-03', level: 3, type: 'num', topics: ['s3', 's4'], unit: 'J',
+      fig: figHeatGas(),
       q: String.raw`แก๊สฮีเลียม (แก๊สอะตอมเดี่ยว) 2.0 mol อยู่ในกระบอกสูบที่มีลูกสูบเลื่อนได้อย่างอิสระ ความดันของแก๊สจึงคงที่ตลอด ให้ความร้อนจนอุณหภูมิเพิ่มจาก 27 °C เป็น 127 °C ต้องให้ความร้อนแก่แก๊สกี่จูล (\(R = 8.314\ \text{J/(mol·K)}\))`,
       answer: ans,
       mistakes: [
@@ -341,6 +475,7 @@
       ans = QC * 1000 / (10 * C_W);
     var eCc = 1 - 27 / 427;
     return { id: 'thermo-3-04', level: 3, type: 'num', topics: ['s2', 's5'], unit: '°C',
+      fig: figEngine({ hot: '427 °C', cold: '27 °C', qh: 'Q_H', w: 'W = 60 kJ', wNote: 'ทุก 1 นาที', notes: [['ความร้อนที่ทิ้ง', ''], ['ไปกับน้ำหล่อเย็น 10 kg', ''], ['น้ำร้อนขึ้น = ?', 'accl']] }),
       q: String.raw`เครื่องยนต์ความร้อนทำงานระหว่างแหล่งร้อน 427 °C กับแหล่งเย็น 27 °C มีประสิทธิภาพจริงเพียงครึ่งหนึ่งของประสิทธิภาพสูงสุดตามทฤษฎี ทุก ๆ 1 นาที เครื่องยนต์ทำงานได้ 60 kJ และความร้อนที่ทิ้งทั้งหมดถูกพาไปโดยน้ำหล่อเย็น 10 kg ที่ไหลผ่านในเวลานั้น น้ำหล่อเย็นร้อนขึ้นกี่องศาเซลเซียส (\(c\) ของน้ำ \(= 4200\ \text{J/(kg·K)}\))`,
       answer: ans,
       mistakes: [
@@ -365,6 +500,7 @@
     var mi = 0.05, mw = 0.30, tw = 30, qMelt = mi * L_F, qAvail = mw * C_W * tw,
       ans = (qAvail - qMelt) / ((mi + mw) * C_W);
     return { id: 'thermo-3-05', level: 3, type: 'num', topics: ['s2', 's4'], unit: '°C',
+      fig: figIceTea(),
       q: String.raw`ใส่น้ำแข็ง 50 g ที่ 0 °C ลงในชา 300 g ที่ 30 °C ในแก้วเก็บความเย็นที่หุ้มฉนวนอย่างดี (ถือว่าชาคือน้ำ และไม่คิดความร้อนที่ตัวแก้วรับ) เมื่อเข้าสู่สมดุล อุณหภูมิสุดท้ายเป็นกี่องศาเซลเซียส (\(c\) ของน้ำ \(= 4200\ \text{J/(kg·K)}\), \(L_f = 3.34\times10^5\ \text{J/kg}\))`,
       answer: ans,
       mistakes: [
@@ -388,6 +524,7 @@
     var P = 1.0e5, M = 0.029, V = 2000, To = K(27), Ti = K(87),
       ro = P * M / (R * To), ri = P * M / (R * Ti), ans = (ro - ri) * V;
     return { id: 'thermo-3-06', level: 3, type: 'num', topics: ['s1', 's3'], unit: 'kg',
+      fig: figBalloon(),
       q: String.raw`บอลลูนอากาศร้อนมีปริมาตร 2000 m³ ปากบอลลูนเปิด ความดันอากาศข้างในจึงเท่ากับข้างนอก \(1.0\times10^5\ \text{Pa}\) อากาศภายนอกมีอุณหภูมิ 27 °C อากาศภายในถูกทำให้ร้อนถึง 87 °C บอลลูนนี้ยกมวลรวมของผ้าบอลลูน ตะกร้า และผู้โดยสาร (ไม่นับอากาศร้อนข้างใน) ได้มากที่สุดกี่กิโลกรัม (ถืออากาศเป็นแก๊สอุดมคติ มวลโมเลกุล \(M = 0.029\ \text{kg/mol}\), \(R = 8.314\ \text{J/(mol·K)}\))`,
       answer: ans,
       mistakes: [

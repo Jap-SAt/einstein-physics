@@ -79,6 +79,131 @@
       lin: v.eps * v.t / tau, dis: v.eps * Math.exp(-v.t / tau) };
   }
 
+
+  /* ── รูปวงจรของโจทย์ (PracticeFig): วาดจากตัวเลขชุดเดียวกับคำถาม ── */
+  var PF = PracticeFig;
+  function o1(x) { return x.toFixed(1); }
+  /* แบตเตอรี่ (ε, r) บนลวดแนวตั้งที่ x จากล่าง y1 ขึ้นบน y0 ขั้วบวกชี้ขึ้น ป้ายอยู่ด้าน side */
+  function source(f, x, y0, y1, eps, r, side, stack, epsLab, rLab) {
+    var p = [{ k: 'cell', at: 0.68, plus: 'u', lab: epsLab || 'ε', val: eps, side: side, stack: stack }];
+    if (r !== false) p.unshift({ k: 'r', at: 0.3, lab: rLab || 'r', val: r, side: side, stack: stack, gap: 13 });
+    return f.seg(x, y1, x, y0, p);
+  }
+  /* 2-03: แบตเตอรี่จ่ายกระแสให้ตัวต้านทานภายนอก โวลต์มิเตอร์คร่อมขั้วแบตเตอรี่ */
+  function figTerm(v) {
+    var f = PF.make();
+    f.box(56, 42, 28, 96);
+    source(f, 70, 30, 150, o1(v.eps) + ' V', null, 1);
+    f.wire([70, 30], [250, 30]); f.wire([250, 150], [70, 150]);
+    f.seg(250, 30, 250, 150, [{ k: 'R', at: 0.5, lab: 'R', side: -1 }]);
+    f.wire([70, 30], [20, 30]); f.wire([20, 150], [70, 150]);
+    f.seg(20, 30, 20, 150, [{ k: 'V', at: 0.5, val: termV(v).toFixed(2) + ' V', side: -1 }]);
+    f.dot(70, 30).dot(70, 150);
+    f.current(165, 30, 'r', 'I = ' + o1(v.I) + ' A', -1);
+    return f.svg(-52, 6, 326, 160);
+  }
+  /* 2-04: (R₁ + R₂) ขนานกับ R₃ ต่อกับแบตเตอรี่ (ε, r) */
+  function figMix(v) {
+    var f = PF.make();
+    source(f, 50, 30, 170, o1(v.eps) + ' V', o1(v.r) + ' Ω', 1);
+    f.wire([50, 30], [290, 30]); f.wire([290, 170], [50, 170]);
+    f.seg(180, 30, 180, 170, [{ k: 'R', at: 0.3, lab: 'R_1', val: v.R1 + ' Ω', stack: true }, { k: 'R', at: 0.7, lab: 'R_2', val: v.R2 + ' Ω', stack: true }]);
+    f.seg(290, 30, 290, 170, [{ k: 'R', at: 0.5, lab: 'R_3', val: v.R3 + ' Ω', stack: true }]);
+    f.dot(180, 30).dot(180, 170);
+    return f.svg(0, 16, 345, 168);
+  }
+  /* 2-05: สามสาขาระหว่าง A (บน) กับ B (ล่าง); sol = ทิศที่สมมุติของวิธีทำ */
+  function figLoops(v, sol) {
+    var f = PF.make();
+    f.wire([60, 30], [290, 30]); f.wire([60, 170], [290, 170]);
+    f.seg(60, 170, 60, 30, [{ k: 'R', at: 0.3, lab: 'R_1', val: o1(v.R1) + ' Ω', side: -1, stack: true }, { k: 'cell', at: 0.68, plus: 'u', lab: 'ε_1', val: o1(v.e1) + ' V', side: -1, stack: true }]);
+    f.seg(180, 30, 180, 170, [{ k: 'R', at: 0.5, lab: 'R_3', val: o1(v.R3) + ' Ω', stack: true }]);
+    f.seg(290, 170, 290, 30, [{ k: 'R', at: 0.3, lab: 'R_2', val: o1(v.R2) + ' Ω', stack: true }, { k: 'cell', at: 0.68, plus: 'u', lab: 'ε_2', val: o1(v.e2) + ' V', stack: true }]);
+    f.dot(180, 30, 'A', 0, -9).dot(180, 170, 'B', 0, 19);
+    f.current(290, 96, 'u', 'I_2', -1);
+    if (sol) { f.current(60, 96, 'u', 'I_1', 1); f.current(180, 56, 'd', 'I_3', -1); }
+    return f.svg(0, 2, 350, 196);
+  }
+  /* 2-06: ขดลวดความร้อน A และ B ต่ออนุกรมกับแหล่งจ่าย */
+  function figHeat(v) {
+    var f = PF.make(), V0 = heat(v).V0;
+    f.seg(40, 150, 40, 44, [{ k: 'cell', at: 0.5, plus: 'u', val: V0 + ' V' }]);
+    f.seg(40, 44, 280, 44, [{ k: 'R', at: 0.3, lab: 'ขด A', val: V0 + ' V ' + v.P1 + ' W', side: -1, stack: true },
+      { k: 'R', at: 0.72, lab: 'ขด B', val: V0 + ' V ' + v.P2 + ' W', side: -1, stack: true }]);
+    f.wire([280, 44], [280, 150], [40, 150]);
+    return f.svg(0, -6, 300, 170);
+  }
+  /* 2-07, 3-04: ชาร์จตัวเก็บประจุผ่าน R เมื่อปิดสวิตช์ S */
+  function figRC(eps, r, R, C) {
+    var f = PF.make();
+    source(f, 40, 44, 164, eps, r, 1);
+    f.seg(40, 44, 290, 44, [{ k: 'sw', at: 0.36, lab: 'S', side: -1 }, { k: 'R', at: 0.72, lab: 'R', val: R, side: -1 }]);
+    f.seg(290, 44, 290, 164, [{ k: 'cap', at: 0.5, lab: 'C', val: C, stack: true }]);
+    f.wire([290, 164], [40, 164]);
+    return f.svg(0, 4, 358, 174);
+  }
+
+  /* 3-01: R₁ อนุกรมกับชุดขนาน R₂ // (R₃ + R₄) */
+  function figLadder() {
+    var f = PF.make();
+    source(f, 40, 48, 172, '24 V', '2.0 Ω', 1);
+    f.seg(40, 48, 190, 48, [{ k: 'R', at: 0.6, lab: 'R_1', val: '2.0 Ω', side: -1, stack: true }]);
+    f.wire([190, 48], [300, 48]); f.wire([300, 172], [40, 172]);
+    f.seg(190, 48, 190, 172, [{ k: 'R', at: 0.5, lab: 'R_2', val: '6.0 Ω', stack: true }]);
+    f.seg(300, 48, 300, 172, [{ k: 'R', at: 0.28, lab: 'R_3', val: '4.0 Ω', stack: true }, { k: 'R', at: 0.72, lab: 'R_4', val: '8.0 Ω', stack: true }]);
+    f.dot(190, 48).dot(190, 172);
+    return f.svg(0, -4, 354, 190);
+  }
+  /* 3-02: แบตเตอรี่ที่ไม่รู้ ε และ r ต่อกับตัวต้านทานที่เปลี่ยนค่าได้ โวลต์มิเตอร์วัดที่ขั้ว และผลวัดสองครั้ง */
+  function figTwoLoads() {
+    var f = PF.make();
+    f.box(26, 42, 28, 86);
+    source(f, 40, 30, 140, null, null, 1);
+    f.wire([40, 30], [175, 30]); f.wire([175, 140], [40, 140]);
+    f.seg(115, 30, 115, 140, [{ k: 'R', at: 0.5, vary: true, lab: 'R', gap: 12 }]);
+    f.seg(175, 30, 175, 140, [{ k: 'V', at: 0.5 }]);
+    f.dot(115, 30).dot(115, 140);
+    f.text(268, 52, 'R', 'middle', 'lab').text(318, 52, 'V ที่ขั้ว', 'middle', 'lab');
+    f.line([[228, 62], [345, 62]], 'guide');
+    f.text(268, 84, '2.0 Ω').text(318, 84, '10 V');
+    f.text(268, 108, '5.0 Ω').text(318, 108, '12.5 V');
+    return f.svg(0, 16, 350, 140);
+  }
+  /* 3-03: แหล่งจ่ายสองตัวขนานกันจ่ายให้หลอดไฟ */
+  function figTwoSources(sol) {
+    var f = PF.make();
+    f.wire([60, 30], [300, 30]); f.wire([60, 170], [300, 170]);
+    source(f, 60, 30, 170, '14 V', '0.50 Ω', -1, true, 'ε_1', 'r_1');
+    source(f, 180, 30, 170, '12 V', '0.25 Ω', 1, true, 'ε_2', 'r_2');
+    f.seg(300, 30, 300, 170, [{ k: 'lamp', at: 0.5, lab: 'หลอดไฟ', val: '1.5 Ω', stack: true }]);
+    f.dot(180, 30, 'A', 0, -9).dot(180, 170, 'B', 0, 19);
+    f.current(180, 97, 'u', 'I_2', -1);
+    if (sol) { f.current(60, 97, 'u', 'I_1', 1); f.current(300, 56, 'd', 'I_3', -1); }
+    return f.svg(-8, 2, 382, 196);
+  }
+  /* 3-05: C₁ และ C₂ อนุกรมกัน ชาร์จผ่าน R เมื่อปิดสวิตช์ */
+  function figTwoCaps() {
+    var f = PF.make();
+    f.seg(40, 164, 40, 44, [{ k: 'cell', at: 0.5, plus: 'u', val: '12 V' }]);
+    f.seg(40, 44, 290, 44, [{ k: 'sw', at: 0.32, lab: 'S', side: -1 }, { k: 'R', at: 0.7, val: '5.0 kΩ', side: -1 }]);
+    f.seg(290, 44, 290, 164, [{ k: 'cap', at: 0.3, lab: 'C_1', val: '30 μF', stack: true }, { k: 'cap', at: 0.7, lab: 'C_2', val: '60 μF', stack: true }]);
+    f.wire([290, 164], [40, 164]);
+    return f.svg(0, 4, 358, 174);
+  }
+  /* 3-06: เครื่องชาร์จดันกระแสเข้าขั้วบวกของแบตเตอรี่รถ */
+  function figCharge() {
+    var f = PF.make();
+    f.add('<rect x="22" y="68" width="56" height="54" rx="6" class="box"/>');
+    f.text(50, 92, 'เครื่อง').text(50, 108, 'ชาร์จ');
+    f.text(64, 62, '+');
+    f.wire([50, 68], [50, 40], [250, 40]); f.wire([250, 150], [50, 150], [50, 122]);
+    f.box(236, 52, 28, 86);
+    source(f, 250, 40, 150, '380 V', '0.40 Ω', -1);
+    f.text(250, 168, 'แบตเตอรี่รถ', 'middle', 'lab');
+    f.current(150, 40, 'r', 'I = 50 A', -1);
+    return f.svg(0, 14, 300, 162);
+  }
+
   PRACTICE.circuit = [
 
   /* ─────────────── ระดับ 1 · เข้าใจแนวคิด ─────────────── */
@@ -236,6 +361,7 @@
       }
       return v;
     },
+    fig: function (v) { return figTerm(v); },
     q: function (v) {
       return 'แบตเตอรี่มีแรงเคลื่อนไฟฟ้า ' + n(v.eps.toFixed(1)) + ' V ขณะจ่ายกระแส ' + n(v.I.toFixed(1)) +
         ' A ให้ตัวต้านทานภายนอก โวลต์มิเตอร์ที่ต่อคร่อมขั้วของแบตเตอรี่อ่านได้ ' + n(termV(v).toFixed(2)) + ' V แบตเตอรี่นี้มีความต้านทานภายในกี่โอห์ม';
@@ -270,6 +396,7 @@
       }
       return v;
     },
+    fig: function (v) { return figMix(v); },
     q: function (v) {
       return String.raw`ตัวต้านทาน \(R_1\) = ` + n(v.R1) + String.raw` Ω และ \(R_2\) = ` + n(v.R2) + String.raw` Ω ต่ออนุกรมกันเป็นสาขาหนึ่ง สาขานี้ต่อขนานกับตัวต้านทาน \(R_3\) = ` + n(v.R3) +
         ' Ω แล้วต่อทั้งชุดกับแบตเตอรี่ที่มีแรงเคลื่อนไฟฟ้า ' + n(v.eps.toFixed(1)) + ' V และความต้านทานภายใน ' + n(v.r.toFixed(1)) + String.raw` Ω กระแสผ่าน \(R_3\) เป็นกี่แอมแปร์`;
@@ -306,6 +433,8 @@
       }
       return v;
     },
+    fig: function (v) { return figLoops(v); },
+    solFig: function (v) { return figLoops(v, true); },
     q: function (v) {
       return 'จุด A (ด้านบน) และจุด B (ด้านล่าง) ต่อกันด้วยสามสาขา: สาขาซ้ายมีแบตเตอรี่ ' + String.raw`\(\varepsilon_1\) = ` + n(v.e1.toFixed(1)) + String.raw` V อนุกรมกับ \(R_1\) = ` + n(v.R1.toFixed(1)) +
         String.raw` Ω · สาขากลางมี \(R_3\) = ` + n(v.R3.toFixed(1)) + String.raw` Ω · สาขาขวามีแบตเตอรี่ \(\varepsilon_2\) = ` + n(v.e2.toFixed(1)) + String.raw` V อนุกรมกับ \(R_2\) = ` + n(v.R2.toFixed(1)) +
@@ -349,6 +478,7 @@
       }
       return v;
     },
+    fig: function (v) { return figHeat(v); },
     q: function (v) {
       var V0 = heat(v).V0;
       return 'ขดลวดความร้อน A มีป้าย ' + n(V0) + ' V ' + n(v.P1) + ' W และขดลวดความร้อน B มีป้าย ' + n(V0) + ' V ' + n(v.P2) +
@@ -386,6 +516,7 @@
       }
       return v;
     },
+    fig: function (v) { return figRC(o1(v.eps) + ' V', o1(v.r) + ' Ω', v.R + ' Ω', o1(v.C) + ' mF'); },
     q: function (v) {
       return 'แบตเตอรี่มีแรงเคลื่อนไฟฟ้า ' + n(v.eps.toFixed(1)) + ' V และความต้านทานภายใน ' + n(v.r.toFixed(1)) + ' Ω ชาร์จตัวเก็บประจุ ' + n(v.C.toFixed(1)) +
         ' mF ซึ่งเดิมว่าง ผ่านตัวต้านทาน ' + n(v.R) + ' Ω ที่เวลา ' + n(v.t) + String.raw` ms หลังปิดสวิตช์ (ต่อวงจร) ความต่างศักย์คร่อมตัวเก็บประจุเป็นกี่โวลต์ (ค่าคงตัวเวลาของการชาร์จ \(\tau = (R + r)C\), ตัวเก็บประจุแบบอุดมคติ)`;
@@ -416,6 +547,7 @@
       I = eps / (R1 + Rp + r), Vp = I * Rp, I34 = Vp / R34, ans = I34 * I34 * R4,
       I0 = eps / (R1 + Rp), noR = Math.pow(I0 * Rp / R34, 2) * R4, Is = eps / (R1 + R2 + R34 + r), ser = Is * Is * R4;
     return { id: 'circuit-3-01', level: 3, type: 'num', topics: ['s1', 's3', 's5'], unit: 'W',
+      fig: figLadder(),
       q: String.raw`แบตเตอรี่มีแรงเคลื่อนไฟฟ้า 24 V และความต้านทานภายใน 2.0 Ω ต่อกับตัวต้านทาน \(R_1 = 2.0\ \Omega\) ซึ่งต่ออนุกรมกับชุดขนานสองสาขา: สาขาแรกมี \(R_2 = 6.0\ \Omega\) สาขาที่สองมี \(R_3 = 4.0\ \Omega\) ต่ออนุกรมกับ \(R_4 = 8.0\ \Omega\) ตัวต้านทาน \(R_4\) ได้รับกำลังกี่วัตต์`,
       answer: ans,
       mistakes: [
@@ -441,6 +573,7 @@
     var Ra = 2.0, Va = 10, Rb = 5.0, Vb = 12.5, Ia = Va / Ra, Ib = Vb / Rb, r = (Vb - Va) / (Ia - Ib), eps = Va + Ia * r,
       ans = eps * eps / (4 * r);
     return { id: 'circuit-3-02', level: 3, type: 'num', topics: ['s1', 's2', 's5'], unit: 'W',
+      fig: figTwoLoads(),
       q: 'นำแบตเตอรี่ก้อนหนึ่งไปต่อกับตัวต้านทาน 2.0 Ω พบว่าความต่างศักย์ระหว่างขั้วเป็น 10 V เมื่อเปลี่ยนเป็นตัวต้านทาน 5.0 Ω ความต่างศักย์ระหว่างขั้วเป็น 12.5 V ถ้าเลือกตัวต้านทานภายนอกให้ได้รับกำลังมากที่สุด ตัวต้านทานนั้นจะได้รับกำลังกี่วัตต์',
       answer: ans,
       mistakes: [
@@ -464,6 +597,8 @@
   (function () {
     var v = { e1: 14, R1: 0.50, e2: 12, R2: 0.25, R3: 1.5 }, s = loops(v), ans = s.I2, VA = v.R3 * s.I3;
     return { id: 'circuit-3-03', level: 3, type: 'num', signed: true, topics: ['s1', 's4'], unit: 'A',
+      fig: figTwoSources(),
+      solFig: figTwoSources(true),
       q: String.raw`แหล่งจ่าย \(\varepsilon_1 = 14\ \text{V}\) (ความต้านทานภายใน 0.50 Ω) และแบตเตอรี่ \(\varepsilon_2 = 12\ \text{V}\) (ความต้านทานภายใน 0.25 Ω) ต่อขั้วบวกทั้งสองเข้าที่จุด A และขั้วลบทั้งสองเข้าที่จุด B แล้วต่อหลอดไฟความต้านทาน 1.5 Ω (ถือว่าคงที่) คร่อม A กับ B กระแสผ่านแบตเตอรี่ \(\varepsilon_2\) เป็นกี่แอมแปร์ ตอบพร้อมเครื่องหมาย (บวก = ไหลออกจากขั้วบวกของ \(\varepsilon_2\) คือแบตเตอรี่จ่ายกระแส, ลบ = ไหลเข้าขั้วบวก คือแบตเตอรี่ถูกอัดประจุ)`,
       answer: ans,
       mistakes: [
@@ -489,6 +624,7 @@
   (function () {
     var eps = 12, r = 2.0, R = 8.0, C = 2.5, tau = (R + r) * C, ans = tau * Math.log(4);
     return { id: 'circuit-3-04', level: 3, type: 'num', topics: ['s1', 's5'], unit: 'ms',
+      fig: figRC('12 V', '2.0 Ω', '8.0 Ω', '2.5 mF'),
       q: String.raw`แบตเตอรี่มีแรงเคลื่อนไฟฟ้า 12 V และความต้านทานภายใน 2.0 Ω ชาร์จตัวเก็บประจุ 2.5 mF ซึ่งเดิมว่าง ผ่านตัวต้านทาน 8.0 Ω หลังปิดสวิตช์ (ต่อวงจร) นานกี่มิลลิวินาที ความต่างศักย์คร่อมตัวเก็บประจุจึงถึง 9.0 V (ค่าคงตัวเวลาของการชาร์จ \(\tau = (R + r)C\), ตัวเก็บประจุแบบอุดมคติ)`,
       answer: ans,
       mistakes: [
@@ -514,6 +650,7 @@
     var eps = 12, R = 5.0e3, C1 = 30e-6, C2 = 60e-6, t = 0.20, Cs = C1 * C2 / (C1 + C2), tau = R * Cs,
       q = Cs * eps * (1 - Math.exp(-t / tau)), ans = q / C1, Cp = C1 + C2, tauP = R * Cp;
     return { id: 'circuit-3-05', level: 3, type: 'num', topics: ['s3', 's5'], unit: 'V',
+      fig: figTwoCaps(),
       q: String.raw`ตัวเก็บประจุ \(C_1 = 30\ \mu\text{F}\) และ \(C_2 = 60\ \mu\text{F}\) ซึ่งเดิมว่างทั้งคู่ ต่ออนุกรมกัน แล้วต่ออนุกรมกับตัวต้านทาน \(5.0\ \text{k}\Omega\) และแบตเตอรี่ 12 V (ไม่คิดความต้านทานภายใน) ที่เวลา 0.20 s หลังปิดสวิตช์ (ต่อวงจร) ความต่างศักย์คร่อม \(C_1\) เป็นกี่โวลต์ (ตัวเก็บประจุแบบอุดมคติ)`,
       answer: ans,
       mistakes: [
@@ -537,6 +674,7 @@
   (function () {
     var eps = 380, r = 0.40, I = 50, h = 1.5, price = 4.0, V = eps + I * r, E = V * I * h / 1000, ans = E * price;
     return { id: 'circuit-3-06', level: 3, type: 'num', topics: ['s1', 's4', 's5'], unit: 'บาท',
+      fig: figCharge(),
       q: 'ชาร์จแบตเตอรี่รถยนต์ไฟฟ้าด้วยเครื่องชาร์จที่จ่ายกระแสตรง 50 A คงที่ นาน 1.5 ชั่วโมง แบตเตอรี่มีแรงเคลื่อนไฟฟ้า 380 V และความต้านทานภายใน 0.40 Ω (ถือว่าคงที่ตลอดการชาร์จ) ค่าไฟหน่วยละ 4.0 บาท ค่าไฟของการชาร์จครั้งนี้เป็นกี่บาท (คิดเฉพาะพลังงานที่เครื่องชาร์จส่งเข้าขั้วของแบตเตอรี่)',
       answer: ans,
       mistakes: [

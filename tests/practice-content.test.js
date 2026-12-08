@@ -10,6 +10,7 @@ const ROOT = path.join(__dirname, '..');
 const DATA_DIR = path.join(ROOT, 'assets/js/data/practice');
 const REF_DIR = path.join(__dirname, 'practice-ref');
 const CORE_SRC = fs.readFileSync(path.join(ROOT, 'assets/js/practice/practice-core.js'), 'utf8');
+const FIGS_SRC = fs.readFileSync(path.join(ROOT, 'assets/js/practice/practice-figs.js'), 'utf8');
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 
 const DRAWS = 500;
@@ -25,6 +26,7 @@ const chapters = fs.existsSync(DATA_DIR)
 function load(id) {
   const ctx = vm.createContext({ console });
   vm.runInContext(CORE_SRC, ctx, { filename: 'practice-core.js' });
+  vm.runInContext(FIGS_SRC, ctx, { filename: 'practice-figs.js' });
   vm.runInContext(fs.readFileSync(path.join(DATA_DIR, id + '.js'), 'utf8'), ctx, { filename: id + '.js' });
   return { items: ctx.PRACTICE[id], PC: ctx.PracticeCore };
 }
@@ -102,8 +104,10 @@ for (const id of chapters) {
   test(`${id}: index.html loads practice-core and this data file`, () => {
     const core = INDEX.indexOf('src="assets/js/practice/practice-core.js"');
     const data = INDEX.indexOf(`src="assets/js/data/practice/${id}.js"`);
+    const figs = INDEX.indexOf('src="assets/js/practice/practice-figs.js"');
     assert.ok(core > 0, 'practice-core.js script tag missing');
     assert.ok(data > core, `data/practice/${id}.js script tag missing or before practice-core.js`);
+    assert.ok(figs > core && figs < data, 'practice-figs.js must load after practice-core.js and before the data');
   });
 
   test(`${id}: counts`, () => {
@@ -356,6 +360,38 @@ for (const id of chapters) {
     const all = (body.match(/<div class="wx">/g) || []).length;
     const counted = secs.reduce((k, s) => k + workedBlocks(s.html).length, 0);
     assert.equal(counted, all, `lec-${id}: a .wx block does not match the markup contract`);
+  });
+}
+
+// Figures (practice-figs.js): an item may carry fig, and solFig for the solution's own drawing.
+// A figure is drawn from the item's own numbers, so every number the question's figure shows is one the question
+// states: it can repeat the question, never contradict it or add to it. The solution's figure may also show what
+// the solution works out. R<sub>1</sub>'s 1 is a name, not a value.
+const NUM = /\d+(?:\.\d+)?/g;
+const figNumbers = svg => [...svg.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)]
+  .map(m => m[1].replace(/<tspan[^>]*>[^<]*<\/tspan>/g, '').replace(/<[^>]+>/g, ''))
+  .flatMap(t => t.match(NUM) || []);
+for (const id of chapters) {
+  test(`${id}: figures show only the question's own numbers`, () => {
+    const { items, PC } = load(id);
+    for (const it of items.filter(x => x.fig || x.solFig)) {
+      assert.ok(it.fig, `${it.id}: solFig without fig`);
+      assert.ok(it.level > 1, `${it.id}: figures are for worked items (L2/L3)`);
+      const rng = PC.makeRng(99);
+      for (let i = 0; i < (it.level === 2 ? 200 : 1); i++) {
+        const x = PC.instantiate(it, rng), nums = s => s.replace(/<[^>]+>/g, ' ').match(NUM) || [];
+        const stated = new Set(nums(x.q)), worked = new Set([...stated, ...nums(x.solution)]);
+        for (const [k, svg] of [['fig', x.fig], ['solFig', x.solFig]]) {
+          if (svg == null) continue;
+          const tag = `${it.id} ${k} vars=${JSON.stringify(x.vars)}`;
+          assert.equal(typeof svg, 'string', tag);
+          assert.match(svg, /^<figure class="fig px-fig"><svg viewBox="-?[\d.]+ -?[\d.]+ [\d.]+ [\d.]+" aria-hidden="true" focusable="false">/, tag);
+          assert.ok(svg.endsWith('</svg></figure>'), tag);
+          assert.doesNotMatch(svg, /undefined|NaN|null|Infinity/, tag);
+          for (const n of figNumbers(svg)) assert.ok((k === 'fig' ? stated : worked).has(n), `${tag}: shows ${n}, which the ${k === 'fig' ? 'question' : 'solution'} does not state`);
+        }
+      }
+    }
   });
 }
 

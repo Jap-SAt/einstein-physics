@@ -16,6 +16,183 @@
   }
   var deg = Math.PI / 180;
 
+  /* ── รูปประกอบโจทย์ (PracticeFig): วาดจากตัวเลขชุดเดียวกับคำถาม สิ่งที่ให้มาเป็นสีหมึก สิ่งที่ถามเป็นสีเน้นพร้อม "?" ── */
+  var PF = PracticeFig;
+  /* 2-01: เดินไปทางตะวันออกแล้วเลี้ยวไปทางเหนือ (ย่อส่วนเท่ากันทั้งสองแนว) ลูกศรการกระจัดคือสิ่งที่ถาม */
+  function figWalk(v) {
+    var f = PF.make(), s = Math.min(180 / v.a, 112 / v.b), A = v.a * s, B = v.b * s, y0 = 156;
+    var x0 = B / Math.hypot(A, B) > 0.45 ? Math.max(70, 128 - A / 2) : 70, x1 = x0 + A, y1 = y0 - B;   // room for the label left of a steep arrow
+    f.arrow(x0, y0, x1, y0, 'comp', 2).arrow(x1, y0, x1, y1, 'comp', 2).arrow(x0, y0, x1, y1, 'acc', 2.4);
+    f.circle(x0, y0, 4, 'pt').circle(x1, y1, 4, 'pt');
+    f.text(x0 - 10, y0 + 5, 'เริ่ม', 'end').text(x1, y1 - 11, 'ถึง');
+    f.text((x0 + x1) / 2, y0 + 23, 'ตะวันออก ' + v.a + ' m');
+    f.text(x1 + 10, (y0 + y1) / 2 + 5, 'เหนือ ' + v.b + ' m', 'start');
+    var L = Math.hypot(x1 - x0, y0 - y1), nx = -(y0 - y1) / L, ny = -(x1 - x0) / L;    // away from the two legs: up and left
+    f.text((x0 + x1) / 2 + nx * 18, (y0 + y1) / 2 + ny * 18 + 4, 'การกระจัด = ?', nx < -0.45 ? 'end' : 'middle', 'accl');
+    return f.svg(0, 14, 345, 178);
+  }
+  /* 2-03: สไลเดอร์ จุดเริ่มสูงกว่าปลาย h (รูปร่างไม่มีผลต่อคำตอบ) */
+  function figSlide(v) {
+    var f = PF.make();
+    f.ground(14, 336, 166);
+    f.line([[90, 166], [90, 44]], 'guide', 1.4);                                    // the ladder's post
+    f.path('M48 44H96C150 44 172 150 236 150H276', '', 2.4);                          // the slide
+    f.circle(76, 36, 7, 'pt');                                                        // the child
+    f.text(90, 22, 'เริ่มจากหยุดนิ่ง', 'start');
+    f.line([[8, 44], [48, 44]], 'guide dash').line([[8, 150], [236, 150]], 'guide dash');
+    f.dim(16, 44, 16, 150, v.h + ' m', 22, 102, 'start');
+    f.vec(280, 150, 40, 0, '', 'acc');
+    f.text(300, 140, 'v = ?', 'middle', 'accl');
+    return f.svg(0, 0, 345, 182);
+  }
+  /* 2-04: เตะลูกบอลจากพื้น ทางเดินวาดจากมุมจริง ความสูงสูงสุด H คือสิ่งที่ถาม */
+  function figKick(v) {
+    var f = PF.make(), c = Math.cos(v.th * deg), s = Math.sin(v.th * deg), t = s / c, x0 = 64, y0 = 160;
+    var Rg = Math.min(262, 4 * 108 / t), H = Rg * t / 4, xp = x0 + Rg / 2;
+    f.ground(14, 340, y0);
+    f.path('M' + x0 + ' ' + y0 + 'Q' + xp.toFixed(1) + ' ' + (y0 - 2 * H).toFixed(1) + ' ' + (x0 + Rg).toFixed(1) + ' ' + y0, 'guide dash', 1.4);
+    f.arrow(x0, y0, x0 + 62 * c, y0 - 62 * s, 'comp', 2);
+    f.text(x0 + 31 * c - 14 * s, y0 - 31 * s - 14 * c + 4, v.u + ' m/s', 'end');
+    f.angle(x0, y0, 30, 0, v.th, v.th + '°', x0 + (v.th < 40 ? 50 : 36), y0 - 4);
+    f.circle(x0, y0 - 5, 5, 'pt');
+    f.dim(xp, y0, xp, y0 - H, 'H = ?', xp + 8, y0 - H / 2 + 5, 'start', true);
+    return f.svg(0, 30, 350, 150);
+  }
+  /* 2-05: ผลักกล่องบนพื้นที่มีแรงเสียดทาน; วิธีทำวาดแรงทั้งหมดที่กระทำต่อกล่อง */
+  function figPush(v, sol) {
+    var f = PF.make(), bx = 136, by = 84, bw = 84, bh = 56, cx = bx + bw / 2;
+    f.ground(24, 326, by + bh);
+    f.block(bx, by, bw, bh, v.m + ' kg');
+    if (!sol) {
+      f.arrow(70, by + 28, bx, by + 28, 'comp', 2);
+      f.text(103, by + 18, v.F + ' N');
+      f.text(318, by + bh + 28, 'μ_k = ' + v.mu, 'end');
+      return f.svg(0, 62, 345, 122);
+    }
+    f.arrow(84, by + 20, bx, by + 20, 'comp', 2); f.text(110, by + 11, 'F');
+    f.vec(bx, by + bh - 14, -44, 0, 'f_k', 'comp');
+    f.vec(cx, by, 0, -40, 'N', 'comp').vec(cx, by + bh, 0, 40, 'mg', 'comp');
+    f.vec(bx + bw + 10, by + 12, 34, 0, 'a', 'acc', 1.6);
+    return f.svg(0, 12, 345, 200);
+  }
+  /* 2-07: มองจากด้านบน รถเลี้ยวโค้งราบ; วิธีทำวาดแรงเสียดทานที่ชี้เข้าหาศูนย์กลาง */
+  function figCurve(v, sol) {
+    var f = PF.make(), ox = 64, oy = 168, rho = 128, ph = 52 * deg, ux = Math.cos(ph), uy = -Math.sin(ph);
+    var cx = ox + rho * ux, cy = oy + rho * uy, tx = -uy, ty = ux;              // moving clockwise: along (sin φ, cos φ)
+    var arc = function (r) {
+      var a = 88 * deg, b = 12 * deg;
+      return 'M' + (ox + r * Math.cos(a)).toFixed(1) + ' ' + (oy - r * Math.sin(a)).toFixed(1) + 'A' + r + ' ' + r + ' 0 0 1 ' +
+        (ox + r * Math.cos(b)).toFixed(1) + ' ' + (oy - r * Math.sin(b)).toFixed(1);
+    };
+    f.path(arc(114), 'guide', 1.4).path(arc(142), 'guide', 1.4);                 // the road's edges
+    f.line([[ox, oy], [cx, cy]], 'guide dash');
+    f.dot(ox, oy).text(ox, oy + 20, 'ศูนย์กลางโค้ง');
+    var mx = (ox + cx) / 2, my = (oy + cy) / 2;
+    f.text(mx - 14 * tx, my - 14 * ty + 4, v.r + ' m', 'end');
+    f.add('<rect x="' + (cx - 15).toFixed(1) + '" y="' + (cy - 8).toFixed(1) + '" width="30" height="16" rx="4" class="box" transform="rotate(' +
+      (Math.atan2(ty, tx) / deg).toFixed(1) + ' ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ')"/>');
+    f.vec(cx + 18 * tx, cy + 18 * ty, 44 * tx, 44 * ty, v.V + ' km/h', 'comp');
+    if (sol) {
+      f.arrow(cx - 10 * ux, cy - 10 * uy, cx - 54 * ux, cy - 54 * uy, 'acc', 2.2);
+      f.text(cx - 32 * ux + 12 * tx, cy - 32 * uy + 12 * ty + 4, 'f', 'start', 'accl');
+    }
+    return f.svg(0, 18, 300, 182);
+  }
+
+  /* 3-01: รถเร่งออกตัว แรงขับไปข้างหน้า (ที่ถาม) แรงต้านไปข้างหลัง */
+  function figDrive() {
+    var f = PF.make();
+    f.ground(14, 336, 146);
+    f.add('<path d="M128 132V108Q128 100 136 100H154L168 82H202L216 100H224Q232 100 232 108V132Z" class="box"/>');
+    f.circle(152, 136, 10, 'pt').circle(208, 136, 10, 'pt');
+    f.text(180, 122, '1200 kg');
+    f.arrow(236, 116, 302, 116, 'acc', 2.2); f.text(238, 104, 'แรงขับ = ?', 'start', 'accl');
+    f.arrow(124, 116, 58, 116, 'comp', 2); f.text(122, 104, 'แรงต้าน 600 N', 'end');
+    f.text(180, 62, 'จากหยุดนิ่ง → 72 km/h ใน 10 s');
+    return f.svg(0, 44, 345, 122);
+  }
+  /* 3-02: ขว้างก้อนหินในแนวระดับจากหน้าผา ทางเดินวาดตามสัดส่วนจริง (ตกลง 20 m ไปได้ไกลราว 30 m) */
+  function figCliff() {
+    var f = PF.make(), x0 = 84, y0 = 48, h = 120, X = 182, ex = x0 + X, ey = y0 + h;
+    f.add('<rect x="14" y="' + y0 + '" width="' + (x0 - 14) + '" height="' + (h + 12) + '" class="band"/>');
+    f.path('M14 ' + y0 + 'H' + x0 + 'V' + (ey + 12));                                    // the cliff's top and face
+    f.line([[x0, ey], [336, ey]], '', 1.6); f.text(334, ey + 20, 'ผิวน้ำ', 'end');
+    f.path('M' + x0 + ' ' + (y0 - 6) + 'Q' + (x0 + X / 2) + ' ' + (y0 - 6) + ' ' + ex + ' ' + ey, 'guide dash', 1.4);
+    f.circle(x0, y0 - 6, 5, 'pt');
+    f.vec(x0 + 7, y0 - 6, 46, 0, '15 m/s', 'comp');
+    f.dim(x0 + 14, y0, x0 + 14, ey, '20 m', x0 + 20, y0 + h / 2 + 5, 'start');
+    var L = Math.hypot(X / 2, h + 6), ux = X / 2 / L, uy = (h + 6) / L;
+    f.arrow(ex - 44 * ux, ey - 44 * uy, ex, ey, 'acc', 2.2);
+    f.text(ex - 22 * ux + 12 * uy, ey - 22 * uy - 12 * ux + 4, 'v = ?', 'start', 'accl');
+    return f.svg(0, 26, 345, 166);
+  }
+  /* 3-03: ลากกล่องด้วยเชือกเฉียงขึ้น 30°; วิธีทำแตกแรงดึงเป็นสององค์ประกอบ */
+  function figPull(sol) {
+    var f = PF.make(), bx = 104, by = 90, bw = 84, bh = 56, ax = bx + bw, ay = by + 18, c = Math.cos(30 * deg), s = Math.sin(30 * deg), L = 96;
+    f.ground(20, 326, by + bh);
+    f.block(bx, by, bw, bh, '20 kg');
+    f.line([[ax, ay], [ax + 76, ay]], 'guide dash');
+    f.angle(ax, ay, 30, 0, 30, '30°', ax + 40, ay - 4);
+    if (!sol) {
+      f.vec(ax, ay, L * c, -L * s, '100 N', 'comp', 2.2);
+      f.text(318, by + bh + 28, 'μ_k = 0.30', 'end');
+      return f.svg(0, 40, 345, 148);
+    }
+    f.arrow(ax, ay, ax + L * c, ay, 'acc', 1.6).arrow(ax + L * c, ay, ax + L * c, ay - L * s, 'acc', 1.6);
+    f.text(ax + L * c / 2 + 8, ay + 18, 'F_x', 'middle', 'accl').text(ax + L * c + 8, ay - L * s / 2 + 5, 'F_y', 'start', 'accl');
+    f.vec(ax, ay, L * c, -L * s, 'F', 'comp', 2.2);
+    f.vec(bx, by + bh - 14, -44, 0, 'f_k', 'comp');
+    f.vec(bx + bw / 2, by, 0, -42, 'N', 'comp').vec(bx + bw / 2, by + bh, 0, 42, 'mg', 'comp');
+    return f.svg(0, 12, 345, 204);
+  }
+  /* 3-04: ดินน้ำมันชนแล้วติดไปกับกล่อง กล่องไถลไปไกล d (ที่ถาม) จึงหยุด */
+  function figClay() {
+    var f = PF.make(), gy = 146;
+    f.ground(14, 336, gy);
+    f.block(130, gy - 44, 60, 44, '2.5 kg');
+    f.circle(76, gy - 22, 8, 'pt'); f.text(62, gy - 17, '0.50 kg', 'end');
+    f.arrow(88, gy - 22, 124, gy - 22, 'comp', 2); f.text(102, gy - 38, '6.0 m/s');
+    f.add('<rect x="250" y="' + (gy - 44) + '" width="60" height="44" rx="3" class="guide dash" fill="none"/>');
+    f.line([[130, gy - 50], [130, gy - 74]], 'guide', 1).line([[250, gy - 50], [250, gy - 74]], 'guide', 1);
+    f.dim(130, gy - 62, 250, gy - 62, 'd = ?', 190, gy - 70, 'middle', true);
+    f.text(318, gy + 28, 'μ_k = 0.20', 'end');
+    return f.svg(0, 50, 345, 140);
+  }
+  /* 3-05: รถรางลงจากที่สูง 20 m ผ่านก้นแอ่งที่เป็นส่วนโค้งของวงกลมรัศมี 15 m; วิธีทำวาดแรงที่ก้นแอ่ง */
+  function figDip(sol) {
+    var f = PF.make(), cx = 200, cy = 96, rho = 62, a = 50 * deg, sa = Math.sin(a), ca = Math.cos(a), k = 46;
+    var lx = cx - rho * sa, ly = cy + rho * ca, rx = cx + rho * sa, by = cy + rho;
+    f.path('M34 40H62C104 40 ' + (lx - k * ca).toFixed(1) + ' ' + (ly - k * sa).toFixed(1) + ' ' + lx.toFixed(1) + ' ' + ly.toFixed(1) +
+      'A' + rho + ' ' + rho + ' 0 0 0 ' + rx.toFixed(1) + ' ' + ly.toFixed(1) +
+      'C' + (rx + k * ca).toFixed(1) + ' ' + (ly - k * sa).toFixed(1) + ' 300 62 336 62', '', 2.4);
+    f.circle(48, 33, 7, 'pt'); f.text(62, 20, 'เริ่มจากหยุดนิ่ง', 'start');
+    f.line([[8, 40], [34, 40]], 'guide dash').line([[8, by], [cx - 4, by]], 'guide dash');
+    f.dim(14, 40, 14, by, '20 m', 20, 104, 'start');
+    f.line([[cx, cy], [cx, by]], 'guide dash').dot(cx, cy);
+    f.text(cx + 6, cy + 32, '15 m', 'start');
+    if (!sol) {
+      f.circle(cx, by - 6, 5, 'pt'); f.text(cx, by + 22, 'จุดต่ำสุด');
+      return f.svg(0, 4, 345, 182);
+    }
+    f.circle(cx, by - 6, 5, 'pt');
+    f.vec(cx, by - 12, 0, -44, '', 'acc', 2.2); f.text(cx - 8, by - 34, 'N', 'end', 'accl');
+    f.vec(cx, by, 0, 38, '', 'comp'); f.text(cx + 8, by + 30, 'mg', 'start');
+    return f.svg(0, 4, 345, 206);
+  }
+  /* 3-06: สถานีอวกาศโคจรรอบโลก รัศมีวงโคจรวัดจากศูนย์กลางโลก (รูปไม่ตามมาตราส่วน) */
+  function figOrbit() {
+    var f = PF.make(), cx = 124, cy = 126, re = 56, ro = 120;
+    f.circle(cx, cy, ro, 'guide dash', 1.2).circle(cx, cy, re, 'box');
+    f.line([[cx, cy], [cx + re, cy]], '', 1.3).dot(cx, cy);
+    f.text(cx + 24, cy - 8, '6370 km');                                               // R above the line, h below it
+    f.dim(cx + re, cy, cx + ro, cy, '400 km', cx + (re + ro) / 2, cy + 20, 'middle');
+    f.add('<rect x="' + (cx + ro - 7) + '" y="' + (cy - 5) + '" width="14" height="10" rx="2" class="box"/>');
+    f.text(cx + ro + 14, cy + 5, 'สถานีอวกาศ', 'start');
+    f.text(cx - 16, cy + 30, 'โลก', 'middle', 'lab');
+    f.text(338, 244, 'ไม่ตามมาตราส่วน', 'end', 'lab');
+    return f.svg(0, 0, 345, 252);
+  }
+
   PRACTICE.mech = [
 
   /* ─────────────── ระดับ 1 · เข้าใจแนวคิด ─────────────── */
@@ -92,6 +269,7 @@
   /* ─────────────── ระดับ 2 · คำนวณ (ตัวเลขสุ่ม) ─────────────── */
   { id: 'mech-2-01', level: 2, type: 'num', topic: 's1', unit: 'm', range: [40, 290],
     gen: function (rng) { return { a: pick(rng, 30, 200, 10), b: pick(rng, 30, 200, 10) }; },
+    fig: function (v) { return figWalk(v); },
     q: function (v) { return 'เดินไปทางทิศตะวันออก ' + n(v.a) + ' m แล้วเลี้ยวไปทางทิศเหนืออีก ' + n(v.b) + ' m การกระจัดจากจุดเริ่มต้นมีขนาดกี่เมตร'; },
     answer: function (v) { return Math.sqrt(v.a * v.a + v.b * v.b); },
     mistakes: [
@@ -133,6 +311,7 @@
 
   { id: 'mech-2-03', level: 2, type: 'num', topic: 's5', unit: 'm/s', range: [6, 16],
     gen: function (rng) { return { m: pick(rng, 20, 60, 5), h: pick(rng, 2, 12, 0.5) }; },
+    fig: function (v) { return figSlide(v); },
     q: function (v) { return 'เด็กมวล ' + n(v.m) + ' kg ไถลลงสไลเดอร์ในสวนน้ำจากหยุดนิ่ง จุดเริ่มอยู่สูงกว่าปลายสไลเดอร์ ' + n(v.h) + String.raw` m ถ้าไม่คิดแรงเสียดทานและแรงต้านอากาศ เด็กมีอัตราเร็วเท่าใดที่ปลายสไลเดอร์ (\(g = 9.8\ \text{m/s}^2\))`; },
     answer: function (v) { return Math.sqrt(2 * G * v.h); },
     mistakes: [
@@ -158,6 +337,7 @@
       var ANG = [20, 25, 40, 50, 55, 60, 65];
       return { u: pick(rng, 10, 30, 1), th: ANG[pick(rng, 0, ANG.length - 1, 1)] };
     },
+    fig: function (v) { return figKick(v); },
     q: function (v) { return 'เตะลูกบอลจากพื้นด้วยอัตราเร็ว ' + n(v.u) + ' m/s ทำมุม ' + n(v.th + '°') + String.raw` กับแนวระดับ ลูกบอลขึ้นได้สูงสุดกี่เมตร (ไม่คิดแรงต้านอากาศ, \(g = 9.8\ \text{m/s}^2\))`; },
     answer: function (v) { var uy = v.u * Math.sin(v.th * deg); return uy * uy / (2 * G); },
     mistakes: [
@@ -185,6 +365,8 @@
       /* แรงผลักปัดเป็นเลขกลม ๆ (ทีละ 5 N) ความเร่งจริงจึงอยู่ราว 0.25–2.75 m/s² */
       return { m: m, mu: mu, F: Math.round((mu * m * G + m * a0) / 5) * 5 };
     },
+    fig: function (v) { return figPush(v); },
+    solFig: function (v) { return figPush(v, true); },
     q: function (v) { return 'ออกแรง ' + n(v.F) + ' N ผลักกล่องมวล ' + n(v.m) + ' kg ในแนวระดับบนพื้นราบ ขณะกล่องไถลไปบนพื้น สัมประสิทธิ์ความเสียดทานจลน์ระหว่างกล่องกับพื้นเท่ากับ ' + n(v.mu) + String.raw` กล่องมีความเร่งเท่าใด (\(g = 9.8\ \text{m/s}^2\))`; },
     answer: function (v) { return (v.F - v.mu * v.m * G) / v.m; },
     mistakes: [
@@ -235,6 +417,8 @@
 
   { id: 'mech-2-07', level: 2, type: 'num', topic: 's6', unit: 'N', range: [450, 9500],
     gen: function (rng) { return { m: pick(rng, 1000, 1800, 100), V: pick(rng, 36, 72, 9), r: pick(rng, 80, 200, 10) }; },
+    fig: function (v) { return figCurve(v); },
+    solFig: function (v) { return figCurve(v, true); },
     q: function (v) { return 'รถยนต์มวล ' + n(v.m) + ' kg เลี้ยวโค้งราบรัศมี ' + n(v.r) + ' m ด้วยอัตราเร็วคงตัว ' + n(v.V) + ' km/h แรงเสียดทานระหว่างยางกับถนนซึ่งทำหน้าที่เป็นแรงสู่ศูนย์กลางต้องมีขนาดกี่นิวตัน'; },
     answer: function (v) { var s = v.V / 3.6; return v.m * s * s / v.r; },
     mistakes: [
@@ -258,6 +442,7 @@
   (function () {
     var a = (72 / 3.6) / 10, ans = 1200 * a + 600;
     return { id: 'mech-3-01', level: 3, type: 'num', topics: ['s2', 's4'], unit: 'N',
+      fig: figDrive(),
       q: 'รถยนต์มวล 1200 kg เร่งอย่างสม่ำเสมอจากหยุดนิ่งเป็น 72 km/h ในเวลา 10 s ตลอดช่วงนี้มีแรงต้าน (แรงต้านอากาศรวมกับความฝืดของถนน) คงตัว 600 N แรงขับเคลื่อนที่ดันรถไปข้างหน้ามีขนาดกี่นิวตัน',
       answer: ans,
       mistakes: [
@@ -280,6 +465,7 @@
   (function () {
     var vy2 = 2 * G * 20, ans = Math.sqrt(15 * 15 + vy2);
     return { id: 'mech-3-02', level: 3, type: 'num', topics: ['s1', 's3'], unit: 'm/s',
+      fig: figCliff(),
       q: String.raw`ขว้างก้อนหินออกไปในแนวระดับด้วยอัตราเร็ว 15 m/s จากหน้าผาที่สูง 20 m เหนือผิวน้ำ ก้อนหินกระทบผิวน้ำด้วยอัตราเร็วเท่าใด (ไม่คิดแรงต้านอากาศ, \(g = 9.8\ \text{m/s}^2\))`,
       answer: ans,
       mistakes: [
@@ -304,6 +490,7 @@
     var m = 20, F = 100, mu = 0.3, th = 30 * deg;
     var Fx = F * Math.cos(th), Fy = F * Math.sin(th), N = m * G - Fy, fk = mu * N, ans = (Fx - fk) / m;
     return { id: 'mech-3-03', level: 3, type: 'num', topics: ['s1', 's4'], unit: 'm/s²',
+      fig: figPull(), solFig: figPull(true),
       q: String.raw`ลากกล่องมวล 20 kg บนพื้นราบด้วยเชือกที่ทำมุม 30° กับแนวระดับ (เชือกชี้เฉียงขึ้น) แรงตึงเชือก 100 N สัมประสิทธิ์ความเสียดทานจลน์ระหว่างกล่องกับพื้นเท่ากับ 0.30 กล่องมีความเร่งเท่าใด (\(g = 9.8\ \text{m/s}^2\))`,
       answer: ans,
       mistakes: [
@@ -328,6 +515,7 @@
   (function () {
     var m1 = 0.5, u1 = 6, M = 2.5, mu = 0.2, v = m1 * u1 / (m1 + M), ans = v * v / (2 * mu * G);
     return { id: 'mech-3-04', level: 3, type: 'num', topics: ['s4', 's5'], unit: 'm',
+      fig: figClay(),
       q: String.raw`ก้อนดินน้ำมันมวล 0.50 kg เคลื่อนที่ในแนวระดับด้วยความเร็ว 6.0 m/s พุ่งชนและติดไปกับกล่องไม้มวล 2.5 kg ที่วางนิ่งบนพื้นราบ สัมประสิทธิ์ความเสียดทานจลน์ระหว่างกล่องกับพื้นเท่ากับ 0.20 กล่อง (พร้อมดินน้ำมัน) ไถลไปได้ไกลกี่เมตรจึงหยุด (\(g = 9.8\ \text{m/s}^2\) ถือว่าการชนเกิดขึ้นในเวลาสั้นมาก)`,
       answer: ans,
       mistakes: [
@@ -351,6 +539,7 @@
   (function () {
     var m = 60, h = 20, r = 15, v2 = 2 * G * h, ac = v2 / r, ans = m * (G + ac);
     return { id: 'mech-3-05', level: 3, type: 'num', topics: ['s4', 's5', 's6'], unit: 'N',
+      fig: figDip(), solFig: figDip(true),
       q: String.raw`รถรางเครื่องเล่นเริ่มเคลื่อนที่จากหยุดนิ่งที่จุดซึ่งสูงกว่าก้นแอ่ง 20 m แล้ววิ่งลงไปผ่านก้นแอ่งซึ่งเป็นส่วนโค้งของวงกลมรัศมี 15 m (ไม่คิดแรงเสียดทาน) ผู้เล่นมวล 60 kg ถูกเบาะดันขึ้นด้วยแรงกี่นิวตันขณะผ่านจุดต่ำสุดของแอ่ง (\(g = 9.8\ \text{m/s}^2\))`,
       answer: ans,
       mistakes: [
@@ -377,6 +566,7 @@
     var v = Math.sqrt(GG * M / r), Ts = 2 * Math.PI * r / v, ans = Ts / 60;
     var Th = 2 * Math.PI * h / Math.sqrt(GG * M / h);
     return { id: 'mech-3-06', level: 3, type: 'num', topics: ['s4', 's6'], unit: 'min',
+      fig: figOrbit(),
       q: String.raw`สถานีอวกาศนานาชาติโคจรเป็นวงกลมที่ความสูง 400 km เหนือผิวโลก คาบการโคจรรอบโลกหนึ่งรอบเป็นกี่นาที (\(G = 6.674\times10^{-11}\ \text{N·m}^2/\text{kg}^2\), มวลโลก \(5.97\times10^{24}\ \text{kg}\), รัศมีโลก 6370 km)`,
       answer: ans,
       mistakes: [

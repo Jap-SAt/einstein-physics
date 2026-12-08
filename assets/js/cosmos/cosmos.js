@@ -27,8 +27,14 @@ const Cosmos = (() => {
   function primeAudio() { if (typeof CosmosAudio !== 'undefined') CosmosAudio.prime(); }
 
   /* ── session lifecycle ── */
-  function open(options = {}) {
-    if (S) return;
+  let coming = false;
+  function open(options = {}, waited = false) {
+    if (S || coming) return;
+    if (!waited && typeof need3D === 'function' && !ready3D()) {   // three.js comes only to pages that draw in 3D (helpers.js): wait for it once
+      coming = true;
+      need3D(true).catch(() => {}).then(() => { coming = false; open(options, true); });   // not there after all: the film says why
+      return;
+    }
     const s = {
       onClose: typeof options.onClose === 'function' ? options.onClose : () => { if (typeof route === 'function') route(true); },
       prevFocus: document.activeElement,
@@ -69,7 +75,7 @@ const Cosmos = (() => {
       });
     } catch (err) {
       console.warn('Cosmos: WebGL is not available', err);
-      showFailure(s);
+      showFailure(s, !window.THREE);
       return;
     }
     try { s.engine = CosmosAudio.create(); s.engine.start(); } catch (err) { s.engine = null; }
@@ -123,19 +129,42 @@ const Cosmos = (() => {
     void f.offsetWidth;
     f.style.transition = 'opacity 1.8s ease-out'; f.style.opacity = '0';
   }
+  /* the film ends on where it leads: the two chapters that explain its first nuclei and its first atoms, each under the
+     film's own words for that moment (the clock in the corner has nothing left to say, so they take its place) */
+  const NEXT = [['atom', 'อิเล็กตรอนถูกนิวเคลียสจับไว้เป็นอะตอมแรก'], ['nuclear', 'นิวเคลียสฮีเลียมเกิดในไม่กี่นาทีแรก']];
   function buildEnd(s) {
     const box = el('div', 'cc-end');
+    const next = el('nav', 'cc-next'); next.setAttribute('aria-label', 'อ่านต่อจากหนัง');
+    NEXT.forEach(([id, said]) => {
+      const m = typeof MODS !== 'undefined' && MODS.find(x => x.id === id); if (!m) return;
+      const a = el('a', 'cc-ch'); a.href = '#' + id; a.style.setProperty('--ca', m.acc);
+      a.innerHTML = `<span class="cc-ch-ic" aria-hidden="true">${typeof ICONS !== 'undefined' ? ICONS[id] : ''}</span>
+        <span class="cc-ch-b"><span class="cc-ch-t">บทที่ ${m.no} <span class="ib">${m.title}</span></span><span class="cc-ch-s">${said}</span></span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
+      a.addEventListener('click', e => { if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); leaveFor(s, '#' + id); });
+      next.appendChild(a);
+    });
+    const acts = el('div', 'cc-end-acts');
     const again = el('button', 'cc-btn', 'เล่นอีกครั้ง'), back = el('button', 'cc-btn', 'กลับสู่บทเรียน');
     again.type = back.type = 'button';
     again.addEventListener('click', () => restart(s));
     back.addEventListener('click', close);
-    box.append(again, back);
+    acts.append(again, back);
+    if (next.children.length) box.append(next);
+    box.append(acts);
     return box;
   }
-  function showFailure(s) {
+  // close the film, then go: the page behind redraws once, as the chapter
+  function leaveFor(s, hash) {
+    if (S !== s) return;
+    s.onClose = () => { if (location.hash === hash) route(true); else location.hash = hash; };
+    close();
+  }
+  function showFailure(s, offline) {
     s.ui.root.classList.add('cc-failed', 'on');
     const box = el('div', 'cc-error');
-    box.appendChild(el('p', '', 'อุปกรณ์หรือเบราว์เซอร์นี้เปิด WebGL ไม่ได้ จึงแสดงแอนิเมชันกำเนิดจักรวาลไม่ได้ ลองเปิดการเร่งกราฟิก (hardware acceleration) หรือใช้เบราว์เซอร์อื่น'));
+    box.appendChild(el('p', '', offline ? 'โหลดภาพยนตร์กำเนิดจักรวาลไม่สำเร็จ ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง'
+      : 'อุปกรณ์หรือเบราว์เซอร์นี้เปิด WebGL ไม่ได้ จึงแสดงแอนิเมชันกำเนิดจักรวาลไม่ได้ ลองเปิดการเร่งกราฟิก (hardware acceleration) หรือใช้เบราว์เซอร์อื่น'));
     const b = el('button', 'cc-btn', 'ปิด'); b.type = 'button'; b.addEventListener('click', close);
     box.appendChild(b);
     s.ui.root.appendChild(box);
@@ -162,6 +191,7 @@ const Cosmos = (() => {
       if (s.vis) s.vis.resetCamera();                 // a dragged camera holds only until the next era
     }
     s.end.classList.toggle('on', s.ended);
+    s.ui.root.classList.toggle('cc-ended', s.ended);   // the end card takes the corner the clock had
   }
   function advance(s, dt) {
     if (!s.playing || s.scrubbing || s.ended) return;

@@ -82,12 +82,23 @@ function makeHost(stage) {
   return host;
 }
 
+/* the panel a learner meets first holds what the task in front of them needs: the controls it moves and the numbers it asks
+   about. The rest is one tap away in two folds that renderSim puts at the foot of the panel: "ค่าอื่น ๆ" (`more`: other
+   settings and numbers) and "มุมมองและขนาด" (`view`: how the picture is turned, sized and what it draws) */
 function makeUI(panel) {
   let uid = 0; const nid = () => 'u' + (++uid) + Math.random().toString(36).slice(2, 6);
-  return {
+  const fold = (cls, t) => panel.querySelector(':scope > .' + cls)
+    || (panel.insertAdjacentHTML('beforeend', `<details class="${cls}"><summary>${t}</summary></details>`), panel.lastElementChild);
+  const place = (h, where) => {
+    const box = where === 'more' ? U.more() : where === 'view' ? U.view() : panel;
+    box.insertAdjacentHTML('beforeend', h); return box.lastElementChild;
+  };
+  const U = {
+    more() { return fold('p-more', 'ค่าอื่น ๆ'); },
+    view() { return fold('viewfold', 'มุมมองและขนาด'); },
     head(t, s) { panel.insertAdjacentHTML('beforeend', `<h1 class="p-title">${t}</h1>${s ? `<div class="p-sub">${s}</div>` : ''}`); },
     group(t) { panel.insertAdjacentHTML('beforeend', `<h2 class="p-group">${t}</h2>`); },
-    html(h) { panel.insertAdjacentHTML('beforeend', h); return panel.lastElementChild; },
+    html(h, where) { return place(h, where); },
     // note(h, more): h is always shown; optional `more` (details a learner may skip) folds behind "อ่านต่อ"
     note(h, more) {
       panel.insertAdjacentHTML('beforeend', more
@@ -95,9 +106,9 @@ function makeUI(panel) {
         : `<div class="note">${h}</div>`);
       return panel.lastElementChild;
     },
-    slider(o, cb) {
+    slider(o, cb) {   // o.more: in "ค่าอื่น ๆ"
       const id = nid();
-      panel.insertAdjacentHTML('beforeend', `<div class="ctl"><div class="ctl-row"><label for="${id}">${o.label}</label><span class="mono ctl-val" id="${id}v"></span></div><input type="range" id="${id}" min="${o.min}" max="${o.max}" step="${o.step}" value="${o.value}"></div>`);
+      place(`<div class="ctl"><div class="ctl-row"><label for="${id}">${o.label}</label><span class="mono ctl-val" id="${id}v"></span></div><input type="range" id="${id}" min="${o.min}" max="${o.max}" step="${o.step}" value="${o.value}"></div>`, o.more && 'more');
       const el = document.getElementById(id), v = document.getElementById(id + 'v');
       el.show = t => { v.textContent = t; el.setAttribute('aria-valuetext', t); };   // what is heard is what is shown: "530 nm", not −6.275
       const upd = () => { const x = parseFloat(el.value); el.show(o.fmt ? o.fmt(x) : x); cb(x); };
@@ -108,24 +119,27 @@ function makeUI(panel) {
     seg(o, cb) {
       const id = nid();
       const g = [...panel.querySelectorAll('.p-group')].pop();       // without a label of its own, the heading above names it
-      panel.insertAdjacentHTML('beforeend', `<div class="ctl">${o.label ? `<div class="ctl-row"><label>${o.label}</label></div>` : ''}<div class="seg" id="${id}" role="group" aria-label="${o.label || (g ? g.textContent : '')}">${o.options.map(([v, t]) => `<button data-v="${v}" class="${v === o.value ? 'on' : ''}">${t}</button>`).join('')}</div></div>`);
+      place(`<div class="ctl">${o.label ? `<div class="ctl-row"><label>${o.label}</label></div>` : ''}<div class="seg" id="${id}" role="group" aria-label="${o.label || (g ? g.textContent : '')}">${o.options.map(([v, t]) => `<button data-v="${v}" class="${v === o.value ? 'on' : ''}">${t}</button>`).join('')}</div></div>`, o.more && 'more');
       const box = document.getElementById(id);
       box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v); });
       cb(o.value); return box;
     },
-    check(label, val, cb) {
+    check(label, val, cb) {   // a switch for what the picture draws: it lives with the view
       const id = nid();
-      panel.insertAdjacentHTML('beforeend', `<label class="chk"><input type="checkbox" id="${id}" ${val ? 'checked' : ''}><span>${label}</span></label>`);
+      place(`<label class="chk"><input type="checkbox" id="${id}" ${val ? 'checked' : ''}><span>${label}</span></label>`, 'view');
       const el = document.getElementById(id); el.addEventListener('change', () => cb(el.checked)); cb(val); return el;
     },
-    // readouts(title, items, strip): the first box (.ro-key) holds the sim's key numbers. `strip` ([[key, short label], …])
-    // mirrors a few of them into a bar that stays in view (heading the panel on desktop, under the sticky scene on phones),
-    // so the box itself scrolls with the panel instead of covering it; a sim without a strip keeps a sticky box instead
+    // readouts(title, items, strip): items are [key, label] or [key, label, 'more'] (that row waits in "ค่าอื่น ๆ", under the
+    // same title). The first box in view (.ro-key) holds the sim's key numbers. `strip` ([[key, short label], …]) mirrors a
+    // few of them into a bar that stays in view (heading the panel on desktop, under the sticky scene on phones), so the box
+    // itself scrolls with the panel instead of covering it; a sim without a strip keeps a sticky box instead
     readouts(title, items, strip) {
-      const key = !panel.querySelector('.ro-key');
-      panel.insertAdjacentHTML('beforeend', `<div class="ro-box${key ? ' ro-key' : ''}"><h2 class="ro-title">${title}</h2>${items.map(([k, l]) => `<div class="ro"><span>${l}</span><span class="mono" data-k="${k}">—</span></div>`).join('')}</div>`);
-      const box = panel.lastElementChild, map = {};
-      items.forEach(([k]) => map[k] = box.querySelector(`[data-k="${k}"]`));
+      const rows = list => list.map(([k, l]) => `<div class="ro"><span>${l}</span><span class="mono" data-k="${k}">—</span></div>`).join('');
+      const shown = items.filter(it => it[2] !== 'more'), extra = items.filter(it => it[2] === 'more'), map = {};
+      const key = shown.length > 0 && !panel.querySelector('.ro-key');
+      const box = shown.length ? place(`<div class="ro-box${key ? ' ro-key' : ''}"><h2 class="ro-title">${title}</h2>${rows(shown)}</div>`) : null;
+      const rest = extra.length ? place(`<div class="ro-box"><h2 class="ro-title">${title}</h2>${rows(extra)}</div>`, 'more') : null;
+      items.forEach(([k]) => map[k] = (box && box.querySelector(`[data-k="${k}"]`)) || rest.querySelector(`[data-k="${k}"]`));
       if (key && strip && this.strip(map, strip)) box.classList.add('has-strip');
       return map;
     },
@@ -134,12 +148,14 @@ function makeUI(panel) {
       const bar = panel.parentElement && panel.parentElement.querySelector('.sim-strip');
       if (bar) {
         const box = map[strip[0][0]].closest('.ro-box');
-        if (bar.mirror) bar.mirror.disconnect();
+        if (bar.mirror) bar.mirror.disconnect();          // the numbers may sit in more than one box (one of them folded)
         bar.innerHTML = strip.map(([k, s]) => `<span class="ss"><span class="ss-k">${s}</span><span class="mono ss-v" data-k="${k}">—</span></span>`).join('');
         const vals = strip.map(([k]) => [map[k], bar.querySelector(`[data-k="${k}"]`)]);
         const sync = () => vals.forEach(([src, dst]) => { if (dst.innerHTML !== src.innerHTML) dst.innerHTML = src.innerHTML; });
-        bar.mirror = new MutationObserver(sync); bar.mirror.observe(box, { subtree: true, childList: true, characterData: true });
-        bar.onclick = () => {   // bring the full box into view: inside the panel on desktop, the page on phones
+        bar.mirror = new MutationObserver(sync);
+        new Set(strip.map(([k]) => map[k].closest('.ro-box'))).forEach(b => bar.mirror.observe(b, { subtree: true, childList: true, characterData: true }));
+        bar.onclick = () => {   // bring the full box into view (opening its fold): inside the panel on desktop, the page on phones
+          const fd = box.closest('details'); if (fd) fd.open = true;
           const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
           if (getComputedStyle(panel).overflowY !== 'visible' && panel.scrollHeight > panel.clientHeight + 1)
             panel.scrollTo({ top: panel.scrollTop + box.getBoundingClientRect().top - panel.getBoundingClientRect().top - 12, behavior });
@@ -150,4 +166,5 @@ function makeUI(panel) {
       return !!bar;
     }
   };
+  return U;
 }

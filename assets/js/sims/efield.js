@@ -480,7 +480,7 @@ function simEField(host, U) {
   const pBox = U.html('<div class="chips ef-presets"><button data-p="dipole">ไดโพล (+ −)</button><button data-p="pp">คู่ + +</button><button data-p="plates">แผ่นขนาน</button><button data-p="clear">ล้างฉาก</button></div>');
   pBox.onclick = e => { const b = e.target.closest('button'); if (b) preset(b.dataset.p); };
 
-  U.group('แสดงผล');
+  U.group('สีและเส้นในภาพ');   // the switches for them live in the view fold at the foot of the panel
   U.check('เส้นสนามไฟฟ้า (หัวลูกศรบอกทิศ E)', st.showLines, v => { st.showLines = v; lines.visible = arrows.visible = v; });
   U.check('พื้นศักย์ (สีและเส้นศักย์เท่า)', st.showFloor, v => { st.showFloor = v; floor.visible = v; if (grid) grid.visible = !v; });
   const legend = U.html('<div class="legend ef-legend"><span><i data-c="w"></i>V บวก</span><span><i data-c="c"></i>V ลบ</span><span><i data-c="n" style="box-shadow:inset 0 0 0 1px var(--line)"></i>V ≈ 0</span><span><i style="background:#1c9a5a"></i>ทิศ E ที่จุดวัด</span><span style="flex-basis:100%"><i style="width:16px;height:0;border-radius:0;border-top:1.5px solid var(--muted);vertical-align:3px"></i>เส้นศักย์เท่า (ห่างกันทีละ ΔV) · เส้นที่ <span class="mono">V = 0</span> (จางกว่า) ก็เป็นเส้นศักย์เท่าเส้นหนึ่ง ไม่ใช่แกนหรือกำแพง · ถ้าประจุเท่ากันและตรงข้าม (ไดโพล) เส้นนี้อยู่กึ่งกลางพอดี</span></div>');

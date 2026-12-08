@@ -440,7 +440,7 @@ function simCircuit(host, U) {
     if (t) msgTimer = setTimeout(() => { msg.textContent = HINT; }, 7000);
   }
 
-  U.group('แสดงผล');
+  // what the scene draws: these switches live in the view fold at the foot of the panel
   U.check('อนุภาคประจุบวก (ความเร็ว ∝ กระแส)', st.showMarkers, v => { st.showMarkers = v; if (uiReady) placeMarkers(0); });
   U.check('ความสูงของสาย = ศักย์ไฟฟ้า', st.showHeight, v => { st.showHeight = v; if (uiReady) applyHeights(); });
 

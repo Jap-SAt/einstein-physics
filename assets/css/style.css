@@ -23,7 +23,8 @@ html.dark{
 html.dark body{transition:background .6s ease,color .6s ease}
 *{box-sizing:border-box}
 html,body{background:var(--bg);color:var(--ink)}
-body{margin:0;font-family:'Inter','IBM Plex Sans Thai',system-ui,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+body{margin:0;font-family:'Inter','IBM Plex Sans Thai',system-ui,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased;text-wrap:pretty}   /* no word left alone on a paragraph's last line */
+.sec-nm{display:inline-block}   /* a section's name moves to the next line whole, and breaks inside only when longer than a line */
 /* browser-drawn surfaces follow the theme: native controls and scrollbars, selection, keyboard focus, the caret */
 :root{color-scheme:light}
 html.dark{color-scheme:dark}
@@ -94,10 +95,10 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 }
 .home-lead{font-size:18px;line-height:32px;max-width:540px;margin:24px 0 0;color:var(--text2)}
 .home-acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
-.home-resume{margin-top:24px;width:100%;gap:14px;padding:14px 16px;text-align:left}
+.home-resume,.nc-main{margin-top:24px;width:100%;gap:14px;padding:14px 16px;text-align:left}   /* the one thing to do next: home's way back in, a chapter's exercises */
 .home-resume+.home-acts{margin-top:16px}
-.home-resume .ic{width:44px;height:44px;border-radius:11px;display:grid;place-items:center;flex:none}
-.home-resume svg{flex:none}
+.home-resume .ic,.nc-main .ic{width:44px;height:44px;border-radius:11px;display:grid;place-items:center;flex:none}
+.home-resume svg,.nc-main svg{flex:none}
 .ib{display:inline-block}   /* a chapter name moves to the next line whole before it breaks inside */
 @media (max-width:640px){.home-acts .btn{padding-inline:16px}.home-acts{gap:10px}.hero .atom-tip{left:auto;right:0;transform:translateY(10px)}}
 @media (max-width:380px){.hero h1{font-size:9.8vw}.hero .atom-btn{width:104px}}   /* keeps the headline on its two lines beside the atom */
@@ -179,6 +180,10 @@ button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;paddin
 .lec .xref a{color:var(--macc);text-decoration:underline;text-underline-offset:3px}
 .lec .lead{font-size:19.5px;color:var(--text2);line-height:1.75}
 .fig{margin:22px 0 26px}
+.px-fig{margin:16px 0 6px}
+.fig.px-fig>svg{max-width:400px;font-size:14px}
+.px-solution .px-fig{margin:6px 0 10px}
+@media (max-width:560px){.px-item .px-fig{margin-left:-14px;margin-right:-14px}}
 .fig>svg{display:block;width:100%;max-width:440px;height:auto;margin:0 auto;color:var(--text2);fill:currentColor;stroke:currentColor;font-size:12.5px;font-family:inherit;overflow:visible}
 .fig>svg text{stroke:none}
 .fig>svg [fill="none"]{fill:none}
@@ -309,23 +314,25 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
 .mission-t{margin:0;font-size:14.5px;line-height:1.6;font-weight:500;color:var(--ink)}
 .mission-back{display:inline-flex;gap:6px;margin-top:8px;font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .mission-back:hover{color:var(--macc)}
-.mission-ans summary,.viewfold summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;font-weight:600}
-.mission-ans summary::-webkit-details-marker,.viewfold summary::-webkit-details-marker{display:none}
-.mission-ans summary::after,.viewfold summary::after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s ease}
-.mission-ans[open] summary::after,.viewfold[open] summary::after{transform:rotate(-135deg) translateY(-1px)}
+.mission-ans summary,.viewfold summary,.p-more summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.mission-ans summary::-webkit-details-marker,.viewfold summary::-webkit-details-marker,.p-more summary::-webkit-details-marker{display:none}
+.mission-ans summary::after,.viewfold summary::after,.p-more summary::after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s ease}
+.mission-ans[open] summary::after,.viewfold[open] summary::after,.p-more[open] summary::after{transform:rotate(-135deg) translateY(-1px)}
 .mission-ans summary{margin-top:6px;font-size:13.5px;color:var(--ink)}
 .starter{position:relative}
 .starter .mission-ans summary{position:absolute;top:0;right:6px;margin:0;padding:10px 8px;font-size:13px}   /* beside the card's name: the question is all the card needs to show */
 .mission-ans p{margin:8px 0 2px;font-size:14px;line-height:1.65;color:var(--text2)}
-.viewfold{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}
-.viewfold summary{font-size:13.5px;color:var(--text2)}
+.viewfold,.p-more{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}
+.p-more+.viewfold{margin-top:12px}   /* the two folds read as one short list at the foot of the panel */
+.viewfold summary,.p-more summary{font-size:13.5px;color:var(--text2)}
 .sumbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 24px;margin-top:56px;scroll-margin-top:90px}
 .sumbox h3{font-weight:650;font-size:18px;margin:0 0 6px}
 .sumbox .row{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid var(--soft);font-size:15px;align-items:center;flex-wrap:wrap}
 .sumbox .row:last-child{border-bottom:0}
 .sumbox .row mjx-container{display:inline-block;margin-block:3px}.sumbox .row mjx-container:not(:last-child){margin-inline-end:8px}   /* two wrapped lines of fractions keep clear of each other */
-.nextcards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
-.nextcards a.nc-next{grid-column:1/-1;background:var(--card);border:1px solid var(--line)}
+.nextcards{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:14px;margin-top:22px}   /* under the exercises: the sim, and the next chapter's longer name */
+.nextcards .nc-main{grid-column:1/-1;margin-top:0;padding-block:16px}
+.nextcards a.nc-next{background:var(--card);border:1px solid var(--line)}
 .nextcards a.nc-next b{color:var(--ca,var(--ink))}
 .nextcards a.nc-next:hover{border-color:var(--line-strong)}
 /* chapter picker in the module header */
@@ -361,9 +368,9 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;
   .chsheet-in{width:100%;max-height:80svh;border-radius:18px 18px 0 0;border-bottom:0;padding:10px 10px calc(14px + env(safe-area-inset-bottom))}
   body.sheet-open{overflow:hidden}
 }
-.nextcards a{display:block;padding:18px 20px;border-radius:14px;background:var(--msoft);text-decoration:none}
-.nextcards a b{display:block;font-size:16px}
-.nextcards a>span{font-size:13.5px;color:var(--muted)}
+.nextcards a:not(.nc-main){display:block;padding:18px 20px;border-radius:14px;background:var(--msoft);text-decoration:none}
+.nextcards a:not(.nc-main) b{display:block;font-size:16px}
+.nextcards a:not(.nc-main)>span{font-size:13.5px;color:var(--muted)}
 
 /* ── simulation ── */
 .sim-wrap{display:grid;grid-template-columns:minmax(0,1fr) 350px;height:calc(100vh - 130px);min-height:540px}
@@ -446,6 +453,7 @@ input[type=range]{width:100%;accent-color:var(--macc);height:18px}
 .chart{width:100%;height:180px;display:block;background:var(--bg);border-radius:12px}
 .eqbox{background:var(--bg);border-radius:12px;padding:8px 12px;overflow-x:auto;font-size:14px;min-height:46px}
 .nogl{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;color:var(--muted)}
+.sim-stage.waiting>:not(.nogl){visibility:hidden}   /* no scene yet: nothing to turn, play or reset */
 
 /* ── quiz ── */
 .quiz{max-width:740px;margin:0 auto;padding:46px 24px 110px}
@@ -592,7 +600,7 @@ body.focus #focusExit{display:inline-flex}
   .sim-panel .ctl{margin:8px 0}
   .sim-panel .ctl-row{margin-bottom:0}
   .sim-panel input[type=range]{height:44px;margin:-4px 0;touch-action:pan-y}
-  .note-more summary,.mission-ans summary,.viewfold summary,.mission-back,.backchip{min-height:44px;align-items:center}
+  .note-more summary,.mission-ans summary,.viewfold summary,.p-more summary,.mission-back,.backchip{min-height:44px;align-items:center}
   .mission-back{margin-top:2px}
   .starter .mission-ans summary{padding-block:0}
   .sim-panel{padding-top:14px}
@@ -602,6 +610,13 @@ body.focus #focusExit{display:inline-flex}
 }
 mjx-container{color:inherit}
 .lec mjx-container[display="true"]{margin:.6em 0 !important}
+/* a formula MathJax has not drawn yet (helpers.js holdTex): a quiet bar its rough size in the text's own ink, never its TeX.
+   The TeX stays inside, unpainted (text-fill, so currentColor is still the text's); the span goes once the formula is drawn */
+.tx{--tx:var(--line);display:inline-block;width:var(--w);max-width:100%;height:.8em;vertical-align:-.06em;border-radius:.4em;background:var(--tx);
+  -webkit-text-fill-color:transparent;overflow:hidden;white-space:nowrap;user-select:none;-webkit-user-select:none}
+.tx-d{display:block;width:min(var(--w),100%);height:var(--h);margin:.6em auto;border-radius:0;background:linear-gradient(var(--tx),var(--tx)) center/100% .9em no-repeat}
+@supports (color:color-mix(in srgb,red 10%,transparent)){.tx{--tx:color-mix(in srgb,currentColor 11%,transparent)}}
+.tx:has(>mjx-container){display:contents;-webkit-text-fill-color:currentColor}   /* drawn, a moment before the span goes */
 
 /* ── theme toggle ── */
 .icon-btn{width:36px;height:36px;border-radius:999px;border:1px solid var(--line);background:var(--card);display:inline-grid;place-items:center;color:var(--ink)}
@@ -612,6 +627,9 @@ mjx-container{color:inherit}
 .hero-head{display:flex;align-items:center;gap:clamp(12px,3vw,36px)}
 .atom-btn{position:relative;flex:none;width:clamp(120px,14vw,190px);aspect-ratio:1;border-radius:50%;outline:none}
 .atom-btn canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+/* the atom's still, drawn the same way (hero-atom.js heroPoster): what the button shows until the 3D code has come and drawn
+   its first frame, and all it shows where there is no WebGL */
+.atom-poster{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .atom-btn:focus-visible{outline:2px solid var(--macc);outline-offset:4px;border-radius:50%}
 .atom-tip{position:absolute;left:50%;top:100%;transform:translate(-50%,10px);white-space:nowrap;font-size:12px;color:var(--muted);pointer-events:none}
 .hero-head{padding-bottom:26px}   /* the cosmos journey is the signature moment: name it, on every device */
@@ -644,7 +662,7 @@ mjx-container > svg{display:inline-block}
 .cc-hud-note{margin-top:4px;max-width:240px;font-size:11px;line-height:1.5;color:#c9a46a}
 .cc-hud-note[hidden]{display:none}
 .cc-hud-era{margin-top:6px;padding-top:6px;border-top:1px solid #ffffff14;color:#efe8da;font-weight:500}
-.cc-cap{position:absolute;left:clamp(18px,4vw,56px);bottom:150px;max-width:min(560px,80vw);pointer-events:none;text-shadow:0 1px 10px #000c}
+.cc-cap{position:absolute;left:clamp(18px,4vw,56px);bottom:150px;max-width:min(560px,80vw,calc(100vw - 360px));pointer-events:none;text-shadow:0 1px 10px #000c}   /* clear of the readouts at the top right, a phone on its side included */
 .cc-cap{transition:opacity .5s;isolation:isolate}
 .cc-cap::before{content:'';position:absolute;z-index:-1;inset:-26px -34px -20px;border-radius:60px;background:#0a0810;opacity:.64;filter:blur(28px)}   /* the first instants and the Sun are brighter than the words: a soft shade goes with them, unseen on a dark sky */
 .cc.flashing .cc-cap{opacity:0;transition:none}
@@ -668,7 +686,8 @@ mjx-container > svg{display:inline-block}
 .cc-seg{display:flex;flex:none;border:1px solid #ffffff1a;border-radius:10px;overflow:hidden}
 .cc-seg-b{border:0;border-radius:0;background:transparent;padding:7px 9px}
 .cc-seg-b[aria-pressed=true]{background:#e8c47a26;color:#f6dfa8}
-.cc-timeline{position:relative;flex:1;min-width:0;padding:4px 0 26px}
+.cc-timeline{position:relative;flex:1;min-width:0;padding:4px 0 26px;container-type:inline-size}
+@container (max-width:400px){.cc-tick-l{display:none}}   /* too narrow for the era names to stand apart: the readouts give the time */
 .cc-range{width:100%;margin:0;accent-color:#e8c47a;cursor:pointer}
 .cc-ticks{position:absolute;left:0;right:0;top:24px;height:18px;pointer-events:none}
 .cc-tick{position:absolute;top:0;width:1px;height:5px;background:#ffffff40}
@@ -692,15 +711,49 @@ mjx-container > svg{display:inline-block}
   .cc-cap-text{font-size:13.5px}
   .cc-expert{font-size:12.5px}
 }
+@media (pointer:coarse){   /* a finger: every control of the film at least 44 px, the time slider a 44 px strip to tap anywhere along */
+  .cc-btn,.cc-seg-b{min-width:44px;min-height:44px}
+  .cc-range[type=range]{height:44px}
+  .cc-ticks{top:38px}
+  .cc-timeline{padding-bottom:14px}
+}
+@media (pointer:coarse) and (max-width:700px){.cc-timeline{padding-bottom:0}.cc-cap{bottom:214px}}
+@media (max-height:500px) and (min-width:701px){   /* a phone on its side: the phone's sizes, the caption just above the dock and wider beside smaller readouts, so the time stays on screen */
+  .cc-hud{top:10px;right:10px;min-width:0;padding:8px 10px;font-size:11.5px}
+  .cc-hud-note{max-width:190px}
+  .cc-cap{bottom:122px;max-width:min(560px,calc(100vw - 290px))}
+  .cc-bigtime{font-size:26px}
+  .cc-cap-title{font-size:18px}
+  .cc-cap-text{font-size:13.5px;line-height:1.55}
+  .cc-expert{margin-top:8px;font-size:12.5px;line-height:1.5}
+}
 @media (prefers-reduced-motion:reduce){.cc,.cc-cap-title,.cc-cap-text,.cc-expert{transition:none}.cc-btn.cc-attn{animation:none}}
 .cc-flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:#fff4dc}   /* uniform: the hot state is everywhere, not a point */
-.cc-end{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);display:none;gap:10px}
-.cc-end.on{display:flex}
-.cc-end .cc-btn{padding:10px 18px;font-size:14px;background:#0b0b14cc;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+/* the end: the chapters that explain the film, then play again or leave, in the corner the clock gives up */
+.cc-end{position:absolute;top:18px;right:22px;width:min(330px,calc(100vw - 44px));display:none;flex-direction:column;gap:10px}
+.cc-end.on{display:flex;animation:ccEndIn .9s cubic-bezier(.16,1,.3,1)}
+@keyframes ccEndIn{from{opacity:0;transform:translateY(-8px)}}
+.cc-ended .cc-hud{display:none}
+.cc-next{display:grid;gap:8px}
+.cc-ch{display:flex;align-items:center;gap:12px;min-height:44px;padding:10px 12px 10px 10px;border-radius:12px;background:#0b0b14cc;border:1px solid #ffffff1f;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#efe8da;text-decoration:none;transition:background .2s,border-color .2s}
+.cc-ch:hover{background:#15152a;border-color:color-mix(in srgb,var(--ca) 55%,transparent)}
+.cc-ch:focus-visible{outline:2px solid #e8c47a;outline-offset:2px}
+.cc-ch-ic{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;color:var(--ca);background:color-mix(in srgb,var(--ca) 15%,transparent)}
+.cc-ch-b{flex:1;min-width:0;display:grid;gap:1px}
+.cc-ch-t{font-size:14.5px;font-weight:600;line-height:1.45;color:#f6eedd}
+.cc-ch-s{font-size:12.5px;line-height:1.5;color:#c4bba9}
+.cc-ch svg{flex:none;color:#a69f92}
+.cc-end-acts{display:flex;justify-content:flex-end;gap:10px}
+.cc-end .cc-btn{min-height:44px;padding:10px 18px;font-size:14px;background:#0b0b14cc;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+@media (prefers-reduced-motion:reduce){.cc-end.on{animation:none}}
 .cc-failed .cc-dock,.cc-failed .cc-hud,.cc-failed .cc-cap,.cc-failed .cc-flash,.cc-failed .cc-end{display:none}
 .cc-error{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 40px));padding:22px 24px;border-radius:16px;background:#0b0b14;border:1px solid #ffffff1a;text-align:center;line-height:1.7}
 .cc-error p{margin:0 0 14px;color:#e6dccb}
-@media (max-width:700px){.cc-end{bottom:auto;top:128px}}   /* below the HUD, clear of the finale captions */
+@media (max-width:700px){.cc-end{top:10px;right:10px;left:10px;width:auto}.cc-end-acts .cc-btn{flex:1}}   /* the whole width the clock had, clear of the finale captions */
+@media (max-height:500px) and (min-width:701px){.cc-end{width:min(330px,calc(100vw - min(560px,80vw) - clamp(18px,4vw,56px) - 40px))}}   /* a phone on its side: the captions reach the top, the card keeps right of them */
+/* short screens: the chapter names alone, so the card stays above the finale captions */
+@media (max-width:700px) and (max-height:740px),(max-height:500px){.cc-ch-s{display:none}.cc-ch{padding-block:5px}.cc-ch-ic{width:32px;height:32px;border-radius:9px}.cc-end{gap:8px}}
+@media (max-width:700px) and (max-height:620px){.cc-ended .cc-cap{visibility:hidden}}   /* a small phone (or one on its side) has no free corner: once it has ended, the last caption gives way */
 /* electric-field lab (estat) */
 .ef-msg{font-size:12.5px;line-height:1.55;color:var(--muted);min-height:2.2em;margin:2px 0 0}
 .ef-msg.warn{color:var(--warn);font-weight:500}

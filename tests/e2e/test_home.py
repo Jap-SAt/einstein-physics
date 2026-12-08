@@ -65,6 +65,12 @@ async def test_sample_question_answers_and_leads_on():
             r = await s.page.evaluate("""() => ({ th: [...document.querySelectorAll('#panel .ctl')].find(c => c.textContent.includes('มุมยิง θ')).querySelector('.ctl-val').textContent,
                 mission: !!document.querySelector('#panel .mission') })""")
             assert r == {'th': '30°', 'mission': True}, r
+            # "back to reading": the lecture opens at the same answer, its link to the sim in the middle of the screen
+            await s.page.click('#panel .mission-back')
+            await s.page.wait_for_timeout(2000)
+            r = await s.page.evaluate("""() => { const a = document.querySelector('#s3 + .predict a.predict-try'), b = a.getBoundingClientRect();
+                return [Math.abs(b.top + b.height / 2 - innerHeight / 2) < 30, document.activeElement === a]; }""")
+            assert r == [True, True], r
             # the same question in the lecture already shows the answer just seen, and so does home on the way back
             await s.page.evaluate(GO, '#mech')
             assert await s.page.evaluate("() => document.querySelector('#s3 + .predict .pa').checkVisibility()")
@@ -94,7 +100,7 @@ async def test_resume_and_reading_bars():
             return { href: a && a.getAttribute('href'), text: a && a.textContent, circuit: bar('circuit'), mech: bar('mech'), waves: bar('waves') }; }""")
         assert r['href'] == '#circuit?s=s3b' and 'บทที่ 05' in r['text'] and 'หัวข้อ 3' in r['text'], r
         assert await s.page.evaluate(PRIMARY) == [['#circuit?s=s3b', 'อ่านต่อ หัวข้อ 3 วงจรอนุกรมและขนาน']]    # it outranks starting chapter 1
-        assert await s.page.evaluate(QUIET) == ['#mech', '#circuit-sim']                # the simulation of the chapter being read
+        assert await s.page.evaluate(QUIET) == ['#circuit-sim']                         # the simulation of the chapter being read; no "start chapter 1" beside it
         assert r['circuit'] == ['อ่านแล้ว 2 จาก 5 หัวข้อ', 40], r
         assert r['mech'] is None, r                                               # looked up, not read
         assert r['waves'] is None, r                                              # never opened: no bar
@@ -176,11 +182,11 @@ async def test_exercises_count_as_having_started():
             (rec(6), ['#mech-quiz', 'ทำโจทย์ต่อ บทที่ 01 รากฐานและกลศาสตร์'], ['#mech', '#mech-sim']),
             (rec(20), ['#thermo', 'ไปต่อ บทที่ 02 สสารและอุณหพลศาสตร์'], ['#mech', '#mech-sim']),
             (rec(6) + read, ['#mech-quiz', 'ทำโจทย์ต่อ บทที่ 01 รากฐานและกลศาสตร์'], ['#circuit?s=s3', '#mech-sim']),      # exercises were later
-            (rec(6, 2) + read, ['#circuit?s=s3', 'อ่านต่อ หัวข้อ 3 วงจรอนุกรมและขนาน'], ['#mech', '#circuit-sim'])):         # reading was later
+            (rec(6, 2) + read, ['#circuit?s=s3', 'อ่านต่อ หัวข้อ 3 วงจรอนุกรมและขนาน'], ['#circuit-sim'])):         # reading was later
         s = await open_page('home', viewport=(390, 844), init_script=init)
         try:
             assert await s.page.evaluate(PRIMARY) == [want] and await s.page.evaluate(QUIET) == quiet, (want, await s.page.evaluate(PRIMARY), await s.page.evaluate(QUIET))
-            assert await s.page.evaluate("() => !document.querySelector('.home-lead')")
+            assert await s.page.evaluate("() => !document.querySelector('.home-lead, .tryq')")      # nor the first visit's taster
             assert not s.errors, s.errors
         finally:
             await s.close()
@@ -188,20 +194,22 @@ async def test_exercises_count_as_having_started():
 
 async def test_what_comes_first_on_a_phone():
     """First visit: the question is met before the nine chapters and starts on the first screen. Returning: the way back
-    in is on the first screen and the chapters come before the question. Nothing runs off a 360 px phone."""
+    in is on the first screen, then the chapters; neither "start chapter 1" nor chapter 1's taster question is offered again.
+    Nothing runs off a 360 px phone."""
     back = MARK(last_ch='"circuit"', sec_circuit='"s3"', sub_circuit='"s3b"', max_circuit=3)
     for w in (360, 390):
         for init in (None, back):
             s = await open_page('home', viewport=(w, 780), init_script=init)
             try:
-                r = await s.page.evaluate("""() => { const y = q => { const b = document.querySelector(q).getBoundingClientRect(); return [b.top, b.bottom]; };
+                r = await s.page.evaluate("""() => { const y = q => { const e = document.querySelector(q), b = e && e.getBoundingClientRect(); return b && [b.top, b.bottom]; };
                     return { q: y('.tryq'), list: y('.home-list'), act: y('.btn-primary'), w: document.documentElement.scrollWidth,
+                             start: [...document.querySelectorAll('.hero a.btn')].filter(a => a.getAttribute('href') === '#mech').length,
                              h1: Math.round(document.querySelector('.hero h1').getBoundingClientRect().height / parseFloat(getComputedStyle(document.querySelector('.hero h1')).lineHeight)) }; }""")
                 assert r['w'] <= w and r['h1'] == 2, (w, r)
                 if init is None:
-                    assert r['act'][1] < r['q'][0] < 780 and r['q'][1] <= r['list'][0], (w, r)
+                    assert r['act'][1] < r['q'][0] < 780 and r['q'][1] <= r['list'][0] and r['start'] == 1, (w, r)
                 else:
-                    assert r['act'][1] < 500 and r['act'][1] < r['list'][0] < 780 and r['list'][1] <= r['q'][0], (w, r)
+                    assert r['act'][1] < 500 and r['act'][1] < r['list'][0] < 780 and r['q'] is None and r['start'] == 0, (w, r)
                 assert not s.errors, s.errors
             finally:
                 await s.close()
