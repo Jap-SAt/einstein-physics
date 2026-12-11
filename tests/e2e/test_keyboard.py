@@ -1,8 +1,9 @@
 """The site without a mouse and without seeing it: what Tab stops at, where the focus goes after a link, headings on every page,
 controls that say what they show, the 3D scenes from the keyboard, and the film as a dialog.
 Run: python3 tests/e2e/test_keyboard.py [test_name ...]"""
-import base64
+import asyncio, base64
 from harness import open_page, run_tests
+from playwright.async_api import Error
 
 MODS = ['mech', 'thermo', 'waves', 'estat', 'circuit', 'particle', 'em', 'atom', 'nuclear']
 GO = """async (h) => { location.hash = h; await new Promise(f => setTimeout(f, 900)); }"""
@@ -238,20 +239,42 @@ RATIO = """async ([png, lines]) => { document.getElementById('nowords').remove()
 async def test_the_film_can_be_read():
     """The first instants are white and the Sun is bright: the words in front of them keep 4.5 to 1."""
     for vp in ((390, 844), (1280, 800)):
-        s = await open_page('home', viewport=vp)
         try:
-            await s.page.click('#heroAtom')
-            await s.page.wait_for_function("() => document.querySelector('.cc-cap.show') && !document.querySelector('.cc').classList.contains('flashing') && getComputedStyle(document.querySelector('.cc-cap')).opacity === '1' && getComputedStyle(document.querySelector('.cc-cap-text')).opacity === '1'", timeout=40000)
-            for at in (0, .85, 1):
-                if at:
-                    await s.page.evaluate("(f) => { const r = document.querySelector('.cc-range'); r.value = +r.min + f * (r.max - r.min); r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); }", at)
-                    await s.page.wait_for_timeout(2500)
-                lines = await s.page.evaluate(CAP)
-                r = await s.page.evaluate(RATIO, [base64.b64encode(await s.page.screenshot()).decode(), lines])
-                assert len(r) >= 3 and min(r)[0] >= 4.5, (vp, at, sorted(r)[:3])
-            assert not s.errors, s.errors
-        finally:
-            await s.close()
+            await read_the_film(vp)
+        except Error as e:
+            # Once, in a full run on a busy machine, the browser went away mid-film (software WebGL at 1280 px is heavy);
+            # twelve runs since, three at a time among them, never did. A browser that is gone says nothing about the
+            # captions, so that viewport is read again in a fresh one; a contrast that fails is never tried twice.
+            if type(e).__name__ != 'TargetClosedError':
+                raise
+            print('note: the browser closed during the film at', vp, '- reading it again in a fresh one')
+            await read_the_film(vp)
+
+
+async def read_the_film(vp):
+    s = await open_page('home', viewport=vp)
+    gone = []
+    s.page.on('crash', lambda *_: gone.append('the page crashed'))
+    s.browser.on('disconnected', lambda *_: gone.append('the browser disconnected'))
+    try:
+        await s.page.click('#heroAtom')
+        await s.page.wait_for_function("() => document.querySelector('.cc-cap.show') && !document.querySelector('.cc').classList.contains('flashing') && getComputedStyle(document.querySelector('.cc-cap')).opacity === '1' && getComputedStyle(document.querySelector('.cc-cap-text')).opacity === '1'", timeout=40000)
+        for at in (0, .85, 1):
+            if at:
+                await s.page.evaluate("(f) => { const r = document.querySelector('.cc-range'); r.value = +r.min + f * (r.max - r.min); r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); }", at)
+                await s.page.wait_for_timeout(2500)
+            lines = await s.page.evaluate(CAP)
+            r = await s.page.evaluate(RATIO, [base64.b64encode(await s.page.screenshot()).decode(), lines])
+            assert len(r) >= 3 and min(r)[0] >= 4.5, (vp, at, sorted(r)[:3])
+        assert not s.errors, s.errors
+    except Error as e:
+        if type(e).__name__ == 'TargetClosedError':   # say what went: the events come in just after the error
+            await asyncio.sleep(0.5)
+            print('note:', ', '.join(gone) or 'no crash or disconnect reported', '| browser still connected:', s.browser.is_connected(),
+                  '| last page errors:', s.errors[-3:])
+        raise
+    finally:
+        await s.close()
 
 
 run_tests(globals())

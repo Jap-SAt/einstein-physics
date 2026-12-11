@@ -740,6 +740,20 @@ FIG_CLASH = """(sel) => { const out = [];
   }); return out; }"""
 
 
+async def new_numbers_until_the_picture_moves(s):
+    """Presses "new numbers" until the picture changes. New numbers can leave it as it was (mech-2-03 draws h but not m:
+    about 1 press in 19), and the new question hides the button until it is answered or its solution read, so a second
+    press reads the solution first."""
+    before = await s.page.inner_html('.px-q + .px-fig')
+    for k in range(4):
+        if k:
+            await s.page.click('.px-solbtn'); await s.page.wait_for_selector('.px-newbtn:not([hidden])')
+        await s.page.click('.px-newbtn'); await s.page.wait_for_timeout(150)
+        if await s.page.inner_html('.px-q + .px-fig') != before:
+            return
+    assert False, (await s.page.evaluate("() => __px.current().id"), 'four sets of new numbers, the same picture')
+
+
 async def test_figures_in_questions():
     """A question that is read from a picture shows it under the question on a 390 px phone: whole, labels apart and
     near 12 px; its solution draws the directions it assumes; new numbers redraw it with the question's numbers."""
@@ -765,11 +779,7 @@ async def test_figures_in_questions():
                     clash = await s.page.evaluate(FIG_CLASH, '.px-solution .px-fig svg')
                     assert not clash, (iid, 'solution', clash)
                 if iid.split('-')[1] == '2':                           # new numbers: the picture follows the question
-                    before = await s.page.inner_html('.px-q + .px-fig')
-                    for _ in range(4):
-                        await s.page.click('.px-newbtn'); await s.page.wait_for_timeout(150)
-                        if await s.page.inner_html('.px-q + .px-fig') != before:
-                            break
+                    await new_numbers_until_the_picture_moves(s)
                     # the question as written: typeset, 1.01×10⁵ reads as the digits 1.01 and 105, which no picture shows
                     nums = await s.page.evaluate("""() => { const N = /\\d+(?:\\.\\d+)?/g, q = __px.current().q.replace(/<[^>]+>/g, ' ').match(N) || [];
                         const f = [...document.querySelectorAll('.px-q + .px-fig text')].map(t => [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join(''));
